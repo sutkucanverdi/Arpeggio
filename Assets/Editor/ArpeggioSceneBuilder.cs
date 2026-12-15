@@ -262,11 +262,11 @@ namespace Arpeggio.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Cool moonlit indigo-lavender twilight matching Bg_03_MoonlitBossSummit
+            // Cool moonlit indigo-lavender twilight matching Bg_03_MoonlitBossSummit (bright enough to read all 3D stonework & sakura!)
             var sun = BuildLightingAndPostProcess(
-                new Color(0.76f, 0.78f, 1.0f), 1.18f,
-                new Color(0.15f, 0.13f, 0.24f),
-                new Color(0.14f, 0.11f, 0.22f));
+                new Color(0.84f, 0.84f, 1.0f), 1.42f,
+                new Color(0.24f, 0.22f, 0.36f),
+                new Color(0.16f, 0.14f, 0.28f));
 
             var cam = BuildMainCamera(new Vector3(3.5f, 6.8f, -17.0f), 4.5f, true);
             var followCam = cam.GetComponent<OriFollowCamera>();
@@ -465,6 +465,24 @@ namespace Arpeggio.Editor
                     imp.SaveAndReimport();
                 }
             }
+
+            if (AssetDatabase.IsValidFolder("Assets/Textures/UI"))
+            {
+                foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Textures/UI" }))
+                {
+                    var imp = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) as TextureImporter;
+                    if (imp != null)
+                    {
+                        imp.textureType = TextureImporterType.Sprite;
+                        imp.spriteImportMode = SpriteImportMode.Single;
+                        imp.alphaIsTransparency = true;
+                        imp.filterMode = FilterMode.Bilinear;
+                        imp.mipmapEnabled = false;
+                        imp.maxTextureSize = 2048;
+                        imp.SaveAndReimport();
+                    }
+                }
+            }
         }
 
         // ==================== MATERIALS ====================
@@ -480,16 +498,16 @@ namespace Arpeggio.Editor
             var bgBoss = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Backdrops/Bg_03_MoonlitBossSummit.jpg");
 
             var d = new Dictionary<string, Material>();
-            d["ParallaxMenu"] = MakeParallaxMat("Mat_ParallaxMenu", parallaxSh, bgValley, bgValley, new Color(0.32f, 0.26f, 0.42f, 0.36f));
-            d["ParallaxSanctuary"] = MakeParallaxMat("Mat_ParallaxSanctuary", parallaxSh, bgValley, bgWaterfall, new Color(0.24f, 0.30f, 0.46f, 0.42f));
-            d["ParallaxBossSummit"] = MakeParallaxMat("Mat_ParallaxBossSummit", parallaxSh, bgBoss, bgBoss, new Color(0.22f, 0.20f, 0.36f, 0.44f));
+            d["ParallaxMenu"] = MakeParallaxMat("Mat_ParallaxMenu", parallaxSh, bgValley, bgValley, new Color(0.32f, 0.26f, 0.42f, 0.24f));
+            d["ParallaxSanctuary"] = MakeParallaxMat("Mat_ParallaxSanctuary", parallaxSh, bgValley, bgWaterfall, new Color(0.24f, 0.30f, 0.46f, 0.26f));
+            d["ParallaxBossSummit"] = MakeParallaxMat("Mat_ParallaxBossSummit", parallaxSh, bgBoss, bgBoss, new Color(0.24f, 0.22f, 0.38f, 0.28f));
 
             d["AnimatedWaterfall"] = MakeWaterfallMat("Mat_AnimatedWaterfall", waterfallSh);
 
-            d["CliffRock"] = MakeSoftMat("Mat_CliffRock", soft, new Color(0.22f, 0.19f, 0.27f), new Color(0.11f, 0.10f, 0.18f), new Color(0.85f, 0.72f, 0.78f), 0.35f, 0.72f);
-            d["MossTop"] = MakeSoftMat("Mat_MossTop", soft, new Color(0.28f, 0.44f, 0.32f), new Color(0.14f, 0.22f, 0.26f), new Color(0.88f, 0.96f, 0.78f), 0.55f, 0.25f);
-            d["RockMossy"] = MakeSoftMat("Mat_RockMossy", soft, new Color(0.36f, 0.34f, 0.40f), new Color(0.16f, 0.15f, 0.24f), new Color(0.95f, 0.84f, 0.86f), 0.42f, 0.52f);
-            d["TempleStone"] = MakeSoftMat("Mat_TempleStone", soft, new Color(0.54f, 0.50f, 0.54f), new Color(0.24f, 0.22f, 0.34f), new Color(1f, 0.90f, 0.84f), 0.45f, 0.38f);
+            d["CliffRock"] = MakeSoftMat("Mat_CliffRock", soft, new Color(0.34f, 0.30f, 0.40f), new Color(0.16f, 0.14f, 0.24f), new Color(0.95f, 0.84f, 0.90f), 0.50f, 0.55f);
+            d["MossTop"] = MakeSoftMat("Mat_MossTop", soft, new Color(0.34f, 0.54f, 0.38f), new Color(0.18f, 0.28f, 0.30f), new Color(0.92f, 1.00f, 0.82f), 0.65f, 0.18f);
+            d["RockMossy"] = MakeSoftMat("Mat_RockMossy", soft, new Color(0.44f, 0.42f, 0.50f), new Color(0.22f, 0.20f, 0.32f), new Color(1.00f, 0.90f, 0.92f), 0.55f, 0.40f);
+            d["TempleStone"] = MakeSoftMat("Mat_TempleStone", soft, new Color(0.64f, 0.60f, 0.64f), new Color(0.30f, 0.28f, 0.40f), new Color(1f, 0.94f, 0.88f), 0.55f, 0.30f);
             d["Bark"] = MakeSoftMat("Mat_TreeBark", soft, new Color(0.25f, 0.17f, 0.17f), new Color(0.12f, 0.09f, 0.16f), new Color(0.85f, 0.65f, 0.68f), 0.28f, 0.48f);
             d["SakuraPink"] = MakeSoftMat("Mat_SakuraPink", soft, new Color(0.98f, 0.68f, 0.78f), new Color(0.46f, 0.28f, 0.46f), new Color(1f, 0.92f, 0.96f), 0.72f, 0.20f);
             d["SakuraDeep"] = MakeSoftMat("Mat_SakuraDeep", soft, new Color(0.86f, 0.52f, 0.66f), new Color(0.36f, 0.20f, 0.38f), new Color(1f, 0.86f, 0.92f), 0.55f, 0.25f);
@@ -538,7 +556,7 @@ namespace Arpeggio.Editor
             if (mat.HasProperty("_SecondTex") && secondTex != null) mat.SetTexture("_SecondTex", secondTex);
             if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
             if (mat.HasProperty("_Tint")) mat.SetColor("_Tint", new Color(1f, 0.99f, 0.98f, 1f));
-            if (mat.HasProperty("_Brightness")) mat.SetFloat("_Brightness", 1.04f);
+            if (mat.HasProperty("_Brightness")) mat.SetFloat("_Brightness", 1.18f);
             if (mat.HasProperty("_MistColor")) mat.SetColor("_MistColor", mistCol);
             if (mat.HasProperty("_MistHeight")) mat.SetFloat("_MistHeight", 0.20f);
             if (mat.HasProperty("_MistSpeed")) mat.SetFloat("_MistSpeed", 0.06f);
@@ -2029,61 +2047,92 @@ namespace Arpeggio.Editor
 
         private static BambooFluteRhythmUI BuildBambooFluteRhythmUI(Transform canvasT, Font font)
         {
-            var rootImg = MakeImage("BambooFluteRhythmRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.05f, 0.06f, 0.11f, 0.94f));
+            // Soft moonlit translucent vignette so the painterly sakura world softly glows behind (ZERO ugly solid boxes!)
+            var rootImg = MakeImage("BambooFluteRhythmRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.05f, 0.04f, 0.10f, 0.72f));
             var ui = rootImg.gameObject.AddComponent<BambooFluteRhythmUI>();
 
-            AddSoftShadow(MakeText("RhythmTitle", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(980f, 44f),
-                "BAMBOO FLUTE HARMONY — SHATTER THE SILENCE ARMOR", font, 28, TextAnchor.MiddleCenter, new Color(1f, 0.90f, 0.56f)).gameObject);
+            var branchSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/UI/Rhythm_SakuraBranch.png");
+            var fluteSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/UI/Rhythm_KuroNekoFlute.png");
 
-            // Top Harmony Bar with crisp 75% Golden Threshold Marker
-            var barBg = MakeImage("HarmonyBarBg", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -104f), new Vector2(720f, 30f), new Color(0.14f, 0.16f, 0.24f, 0.95f));
-            var barFill = MakeImage("HarmonyBarFill", barBg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.36f, 0.84f, 0.96f));
+            // 1. Hand-Painted Sakura Tree Branch overhanging across the upper frame (petals drift down from its blossoms!)
+            if (branchSprite != null)
+            {
+                var branchImg = MakeImage("SakuraBranchArt", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(40f, 255f), new Vector2(1280f, 485f), Color.white);
+                branchImg.sprite = branchSprite;
+                branchImg.preserveAspect = true;
+                branchImg.raycastTarget = false;
+            }
+
+            // 2. Hand-Painted Kuro-Neko Playing Realistic Segmented Bamboo Flute (aligned to exact 4 circular holes!)
+            if (fluteSprite != null)
+            {
+                var fluteImg = MakeImage("KuroNekoBambooFluteArt", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-40f, -210f), new Vector2(1960f, 1102f), Color.white);
+                fluteImg.sprite = fluteSprite;
+                fluteImg.preserveAspect = true;
+                fluteImg.raycastTarget = false;
+            }
+
+            // 3. Delicate silvery-pink vertical wind threads + glowing hole target rings + crisp bottom labels (Do [D], Mi [F], Sol [J], Si [K])
+            float[] holeXs = BambooFluteRhythmUI.FluteHoleXs;
+            string[] noteNames = { "Do", "Mi", "Sol", "Si" };
+            string[] keyTags = { "[D]", "[F]", "[J]", "[K]" };
+            var holeRings = new Image[4];
+
+            for (int i = 0; i < 4; i++)
+            {
+                // Subtle translucent vertical drop line from Sakura Branch (Y=+225) down to Bamboo Flute hole (Y=-190)
+                var thread = MakeImage($"WindThread_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], 18f), new Vector2(2.5f, 415f), new Color(1f, 0.88f, 0.94f, 0.28f));
+                thread.raycastTarget = false;
+
+                // Glowing circular halo centered directly over each dark circular bamboo finger hole
+                holeRings[i] = MakeImage($"FluteHoleRing_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], BambooFluteRhythmUI.FluteHitY), new Vector2(46f, 46f), new Color(1f, 0.92f, 0.72f, 0.52f));
+                holeRings[i].raycastTarget = false;
+
+                // Small pointer tick below the bamboo shaft
+                var tick = MakeImage($"HoleTick_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], -238f), new Vector2(2f, 26f), new Color(1f, 0.92f, 0.78f, 0.72f));
+                tick.raycastTarget = false;
+
+                // Crisp note + key label directly underneath each flute hole (just like Group 6's sketch!)
+                var lbl = MakeText($"HoleLabel_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], -282f), new Vector2(96f, 64f),
+                    $"{noteNames[i]}\n{keyTags[i]}", font, 23, TextAnchor.MiddleCenter, new Color(1f, 0.96f, 0.88f));
+                lbl.fontStyle = FontStyle.Bold;
+                AddSoftShadow(lbl.gameObject);
+            }
+
+            // 4. Falling Sakura Petals container (sits cleanly over the wind threads & flute holes!)
+            var noteContainer = MakeRect("FallingSakuraPetals", rootImg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            // 5. Sleek Top Harmony Bar (with Sprite assigned at runtime so fillAmount works 0% -> 100%!)
+            var titleTxt = MakeText("RhythmTitle", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(980f, 40f),
+                "PLAY THE BAMBOO FLUTE — SHATTER THE SILENCE ARMOR", font, 26, TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.68f));
+            titleTxt.fontStyle = FontStyle.Bold;
+            AddSoftShadow(titleTxt.gameObject);
+
+            var barBg = MakeImage("HarmonyBarBg", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(680f, 22f), new Color(0.10f, 0.08f, 0.16f, 0.85f));
+            var barFill = MakeImage("HarmonyBarFill", barBg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.96f, 0.56f, 0.76f, 1f));
             barFill.type = Image.Type.Filled;
             barFill.fillMethod = Image.FillMethod.Horizontal;
+            barFill.fillOrigin = 0;
             barFill.fillAmount = 0f;
 
-            // Red 75% vertical marker line (x = +180 on 720-wide bar)
-            MakeImage("Threshold75Line", barBg.transform, new Vector2(0.75f, 0.5f), new Vector2(0.75f, 0.5f), Vector2.zero, new Vector2(4f, 40f), new Color(1f, 0.30f, 0.30f, 1f));
-            var headerTxt = MakeText("HarmonyHeader", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -142f), new Vector2(900f, 30f),
-                "HARMONY BAR: 0/16 (0%)  |  Goal: 75% (12/16) to Shatter Silence Armor", font, 19, TextAnchor.MiddleCenter, Color.white);
+            // 75% Golden Threshold vertical tick on the Harmony Bar
+            MakeImage("Threshold75Line", barBg.transform, new Vector2(0.75f, 0.5f), new Vector2(0.75f, 0.5f), Vector2.zero, new Vector2(4f, 32f), new Color(1f, 0.86f, 0.24f, 1f));
+            var headerTxt = MakeText("HarmonyHeader", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(920f, 28f),
+                "HARMONY BAR: 0/16 (0%)  •  Reach 75% (12/16) to Shatter Silence Armor", font, 18, TextAnchor.MiddleCenter, Color.white);
+            AddSoftShadow(headerTxt.gameObject);
 
-            // 4-Lane Vertical Track Area
-            var trackBg = MakeImage("TrackArea", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(700f, 560f), new Color(0.08f, 0.09f, 0.16f, 0.96f));
-            float[] laneXs = { -255f, -85f, 85f, 255f };
-            Color[] laneTints =
-            {
-                new Color(0.95f, 0.45f, 0.72f, 0.10f),
-                new Color(0.24f, 0.76f, 0.98f, 0.10f),
-                new Color(0.22f, 0.84f, 0.48f, 0.10f),
-                new Color(0.98f, 0.80f, 0.22f, 0.10f)
-            };
-            string[] laneTitles = { "Do\n[D]", "Mi\n[F]", "Sol\n[J]", "Si\n[K]" };
-            for (int i = 0; i < 4; i++)
-            {
-                MakeImage($"Lane_{i}", trackBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(laneXs[i], 0f), new Vector2(158f, 550f), laneTints[i]);
-            }
+            var fbTxt = MakeText("FeedbackText", rootImg.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(1020f, 36f),
+                "Catch each falling sakura petal on the bamboo flute: D (Do) • F (Mi) • J (Sol) • K (Si)", font, 21, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.84f));
+            AddSoftShadow(fbTxt.gameObject);
 
-            // Bottom Bamboo Flute Bar + 4 Labeled Flute Holes at Y = -220
-            MakeImage("BambooFluteBody", trackBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -220f), new Vector2(680f, 76f), new Color(0.46f, 0.72f, 0.34f, 0.92f));
-            var holeImgs = new Image[4];
-            for (int i = 0; i < 4; i++)
-            {
-                holeImgs[i] = MakeImage($"FluteHole_{i}", trackBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(laneXs[i], -220f), new Vector2(118f, 58f), new Color(0.96f, 0.95f, 0.92f, 0.95f));
-                MakeText($"HoleLabel_{i}", holeImgs[i].transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, laneTitles[i], font, 19, TextAnchor.MiddleCenter, new Color(0.08f, 0.10f, 0.14f));
-            }
-
-            var noteContainer = MakeRect("FallingNotesContainer", trackBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 560f));
-            var fbTxt = MakeText("FeedbackText", rootImg.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 56f), new Vector2(960f, 36f),
-                "Match falling notes: D (Do) • F (Mi) • J (Sol) • K (Si)", font, 22, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.76f));
-
-            // End-of-Song Result Panel
-            var resPanel = MakeImage("RhythmResultPanel", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 370f), new Color(0.07f, 0.08f, 0.14f, 0.97f)).gameObject;
-            var resTitle = MakeText("ResTitle", resPanel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(760f, 44f), "FULL GOLDEN HARMONY!", font, 30, TextAnchor.MiddleCenter, new Color(1f, 0.86f, 0.32f));
-            var resDetail = MakeText("ResDetail", resPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(740f, 175f), "", font, 19, TextAnchor.MiddleCenter, new Color(0.95f, 0.96f, 0.98f));
+            // 6. Clean End-of-Song Result Overlay
+            var resPanel = MakeImage("RhythmResultPanel", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(840f, 370f), new Color(0.06f, 0.05f, 0.12f, 0.95f)).gameObject;
+            var resTitle = MakeText("ResTitle", resPanel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(780f, 44f), "FULL GOLDEN HARMONY!", font, 30, TextAnchor.MiddleCenter, new Color(1f, 0.86f, 0.32f));
+            var resDetail = MakeText("ResDetail", resPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(760f, 175f), "", font, 19, TextAnchor.MiddleCenter, new Color(0.95f, 0.96f, 0.98f));
             var enterBtn = MakeButton("BtnEnterBoss", resPanel.transform, new Vector2(0.34f, 0.16f), new Vector2(240f, 50f), "Enter Boss Duel", font, new Color(0.76f, 0.30f, 0.42f, 0.95f));
             var replayBtn = MakeButton("BtnReplaySong", resPanel.transform, new Vector2(0.66f, 0.16f), new Vector2(240f, 50f), "Replay Song [R]", font, new Color(0.22f, 0.48f, 0.62f, 0.95f));
 
-            ui.BindUI(rootImg.gameObject, noteContainer, barFill, headerTxt, fbTxt, holeImgs, resPanel, resTitle, resDetail, enterBtn, replayBtn);
+            ui.BindUI(rootImg.gameObject, noteContainer, barFill, headerTxt, fbTxt, holeRings, resPanel, resTitle, resDetail, enterBtn, replayBtn);
             return ui;
         }
 

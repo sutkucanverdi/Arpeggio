@@ -17,6 +17,7 @@ namespace Arpeggio
         private static Sprite _arcGlyph;
         private static Sprite _smashGlyph;
         private static Sprite _petalSprite;
+        private static Sprite _whiteRect;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCachedSprites()
@@ -30,6 +31,7 @@ namespace Arpeggio
             _arcGlyph = null;
             _smashGlyph = null;
             _petalSprite = null;
+            _whiteRect = null;
         }
 
         public static Sprite GlowOrb => _glowOrb != null ? _glowOrb : (_glowOrb = CreateGlowOrb(64));
@@ -40,7 +42,8 @@ namespace Arpeggio
         public static Sprite DashGlyph => _dashGlyph != null ? _dashGlyph : (_dashGlyph = CreateDashGlyph(64));
         public static Sprite ArcGlyph => _arcGlyph != null ? _arcGlyph : (_arcGlyph = CreateArcGlyph(64));
         public static Sprite SmashGlyph => _smashGlyph != null ? _smashGlyph : (_smashGlyph = CreateSmashGlyph(64));
-        public static Sprite Petal => _petalSprite != null ? _petalSprite : (_petalSprite = CreatePetal(32));
+        public static Sprite Petal => _petalSprite != null ? _petalSprite : (_petalSprite = CreatePetal(64));
+        public static Sprite WhiteRect => _whiteRect != null ? _whiteRect : (_whiteRect = CreateWhiteRect());
 
         private static Sprite MakeSprite(Texture2D tex)
         {
@@ -105,18 +108,34 @@ namespace Arpeggio
             return MakeSprite(tex);
         }
 
+        private static Sprite CreateWhiteRect()
+        {
+            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            var px = new Color[16];
+            for (int i = 0; i < px.Length; i++) px[i] = Color.white;
+            tex.SetPixels(px);
+            return MakeSprite(tex);
+        }
+
         private static Sprite CreatePetal(int sz)
         {
+            // Authentic notched Japanese sakura cherry-blossom petal with soft pink gradient & crisp silhouette
             var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
             float half = sz * 0.5f;
             for (int y = 0; y < sz; y++)
             for (int x = 0; x < sz; x++)
             {
-                float nx = (x - half + 0.5f) / (half * 0.65f);
-                float ny = (y - half + 0.5f) / (half * 0.92f);
-                float d = nx * nx + ny * ny;
-                float a = Mathf.SmoothStep(1.0f, 0.55f, d);
-                tex.SetPixel(x, y, new Color(1f, 0.86f, 0.92f, a));
+                float nx = (x - half + 0.5f) / (half * 0.72f);
+                float ny = (y - half + 0.5f) / (half * 0.88f);
+                // Taper toward bottom stem, slightly wider upper lobes with a classic sakura top notch
+                float widthMod = Mathf.Lerp(0.45f, 1.05f, Mathf.Clamp01((ny + 1f) * 0.55f));
+                float adjX = nx / Mathf.Max(0.25f, widthMod);
+                float d = adjX * adjX + ny * ny;
+                // Classic sakura V-notch at top center (ny > 0.45, |nx| small)
+                float notch = (ny > 0.45f) ? Mathf.SmoothStep(0.32f, 0.0f, Mathf.Abs(nx)) * (ny - 0.45f) * 1.4f : 0f;
+                float a = Mathf.SmoothStep(0.96f, 0.74f, d + notch);
+                Color basePink = Color.Lerp(new Color(0.98f, 0.62f, 0.76f), new Color(1.0f, 0.90f, 0.94f), Mathf.Clamp01((ny + 0.6f) * 0.75f));
+                tex.SetPixel(x, y, new Color(basePink.r, basePink.g, basePink.b, a));
             }
             return MakeSprite(tex);
         }

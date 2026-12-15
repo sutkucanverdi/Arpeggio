@@ -90,6 +90,7 @@ namespace Arpeggio
             foreach (var img in energyOrbs) if (img != null) img.sprite = ProceduralUiIcons.GlowOrb;
             foreach (var img in abilityRings) if (img != null) img.sprite = ProceduralUiIcons.SoftRing;
             foreach (var img in sackNoteDots) if (img != null) img.sprite = ProceduralUiIcons.NoteGlyph;
+            if (bossHpFill != null) bossHpFill.sprite = ProceduralUiIcons.WhiteRect;
 
             Sprite[] glyphs = { ProceduralUiIcons.SlashGlyph, ProceduralUiIcons.DashGlyph, ProceduralUiIcons.ArcGlyph, ProceduralUiIcons.SmashGlyph };
             for (int i = 0; i < abilityGlyphs.Length && i < glyphs.Length; i++)
