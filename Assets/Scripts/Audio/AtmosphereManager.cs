@@ -11,6 +11,9 @@ namespace Arpeggio
     {
         public static AtmosphereManager Instance { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
+
         [Header("Scene Lighting References")]
         [SerializeField] private Light directionalLight;
         [SerializeField] private Material skyMaterial;
@@ -140,13 +143,13 @@ namespace Arpeggio
                     sunInt = 1.35f;
                     break;
                 case SanctuaryZone.ChimeGorge:
-                    fog = Color.Lerp(new Color(0.20f, 0.24f, 0.34f), new Color(0.34f, 0.36f, 0.48f), bloomT);
-                    amb = new Color(0.18f, 0.22f, 0.30f);
+                    fog = Color.Lerp(new Color(0.16f, 0.27f, 0.34f), new Color(0.24f, 0.36f, 0.44f), bloomT);
+                    amb = new Color(0.16f, 0.24f, 0.30f);
                     skyTop = new Color(0.11f, 0.16f, 0.30f);
-                    skyMid = new Color(0.34f, 0.42f, 0.56f);
-                    skyHor = new Color(0.82f, 0.74f, 0.66f);
-                    sunCol = new Color(0.98f, 0.90f, 0.74f);
-                    sunInt = 1.32f;
+                    skyMid = new Color(0.26f, 0.44f, 0.52f);
+                    skyHor = new Color(0.76f, 0.84f, 0.78f);
+                    sunCol = new Color(0.92f, 0.96f, 0.90f);
+                    sunInt = 1.36f;
                     break;
                 default: // Courtyard & SpringGarden — warm misty cherry-blossom golden twilight (Ori contrast!)
                     fog = Color.Lerp(new Color(0.26f, 0.20f, 0.28f), new Color(0.44f, 0.30f, 0.38f), bloomT);

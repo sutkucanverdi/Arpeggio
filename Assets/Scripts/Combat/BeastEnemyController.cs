@@ -87,7 +87,7 @@ namespace Arpeggio
                 }
             }
 
-            _player = FindFirstObjectByType<SamuraiCatController>();
+            _player = FindAnyObjectByType<SamuraiCatController>();
             if (_player != null) _playerT = _player.transform;
         }
 
@@ -106,7 +106,7 @@ namespace Arpeggio
 
             if (_playerT == null)
             {
-                _player = FindFirstObjectByType<SamuraiCatController>();
+                _player = FindAnyObjectByType<SamuraiCatController>();
                 if (_player != null) _playerT = _player.transform;
                 return;
             }

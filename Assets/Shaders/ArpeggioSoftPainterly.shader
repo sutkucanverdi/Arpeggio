@@ -16,6 +16,20 @@ Shader "Arpeggio/SoftPainterly"
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
         LOD 200
 
+        HLSLINCLUDE
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                half4 _ShadowTint;
+                half4 _RimColor;
+                half  _RimPower;
+                half  _RimStrength;
+                half  _BottomDarken;
+                half4 _EmissionColor;
+            CBUFFER_END
+        ENDHLSL
+
         Pass
         {
             Name "ForwardLit"
@@ -26,7 +40,6 @@ Shader "Arpeggio/SoftPainterly"
             #pragma fragment frag
             #pragma multi_compile_fog
 
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes
@@ -43,16 +56,6 @@ Shader "Arpeggio/SoftPainterly"
                 float  fogFactor  : TEXCOORD2;
                 float  localY     : TEXCOORD3;
             };
-
-            CBUFFER_START(UnityPerMaterial)
-                half4 _BaseColor;
-                half4 _ShadowTint;
-                half4 _RimColor;
-                half  _RimPower;
-                half  _RimStrength;
-                half  _BottomDarken;
-                half4 _EmissionColor;
-            CBUFFER_END
 
             Varyings vert(Attributes IN)
             {
@@ -108,7 +111,6 @@ Shader "Arpeggio/SoftPainterly"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings { float4 positionCS : SV_POSITION; };

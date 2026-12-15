@@ -21,8 +21,21 @@ namespace Arpeggio
 
         [Header("World-to-Map Mapping")]
         [SerializeField] private float worldMinX = -10f;
-        [SerializeField] private float worldMaxX = 160f;
+        [SerializeField] private float worldMaxX = 134f;
         [SerializeField] private float mapSpanX = 940f;
+        [SerializeField] private bool isBossSanctumScene;
+        [SerializeField] private float bossSceneMinX = -4f;
+        [SerializeField] private float bossSceneMaxX = 34f;
+
+        public void ConfigureBounds(float minX, float maxX, float spanX, bool bossScene = false, float bossMin = -4f, float bossMax = 34f)
+        {
+            worldMinX = minX;
+            worldMaxX = maxX;
+            mapSpanX = spanX;
+            isBossSanctumScene = bossScene;
+            bossSceneMinX = bossMin;
+            bossSceneMaxX = bossMax;
+        }
 
         private float _zoom = 1f;
         private Vector2 _panOffset;
@@ -48,18 +61,29 @@ namespace Arpeggio
             statusFooterText = footer;
         }
 
+        private bool _iconsApplied;
+        private bool _hasShownOnce;
+
         private void Start()
         {
+            EnsureIcons();
+            if (mapRoot != null && !_hasShownOnce) mapRoot.SetActive(false);
+        }
+
+        private void EnsureIcons()
+        {
+            if (_iconsApplied) return;
+            _iconsApplied = true;
             if (playerMarker != null && playerMarker.TryGetComponent<Image>(out var pm))
                 pm.sprite = ProceduralUiIcons.GlowOrb;
             foreach (var n in noteMarkers) if (n != null) n.sprite = ProceduralUiIcons.NoteGlyph;
             foreach (var s in shrineMarkers) if (s != null) s.sprite = ProceduralUiIcons.Diamond;
-
-            if (mapRoot != null) mapRoot.SetActive(false);
         }
 
         public void SetMapVisible(bool visible)
         {
+            _hasShownOnce = true;
+            EnsureIcons();
             if (mapRoot != null) mapRoot.SetActive(visible);
             if (visible)
             {
@@ -167,10 +191,20 @@ namespace Arpeggio
 
             if (playerMarker != null && gm.Player != null)
             {
-                float t = Mathf.InverseLerp(worldMinX, worldMaxX, gm.Player.transform.position.x);
-                float mx = Mathf.Lerp(-mapSpanX * 0.5f, mapSpanX * 0.5f, t);
-                float my = Mathf.Clamp((gm.Player.transform.position.y - 1.5f) * 14f, -70f, 85f);
-                playerMarker.anchoredPosition = new Vector2(mx, my);
+                if (isBossSanctumScene)
+                {
+                    float bt = Mathf.InverseLerp(bossSceneMinX, bossSceneMaxX, gm.Player.transform.position.x);
+                    float mx = Mathf.Lerp(355f, 470f, bt);
+                    float my = Mathf.Clamp(62f + (gm.Player.transform.position.y - 4.2f) * 8f, 40f, 95f);
+                    playerMarker.anchoredPosition = new Vector2(mx, my);
+                }
+                else
+                {
+                    float t = Mathf.InverseLerp(worldMinX, worldMaxX, gm.Player.transform.position.x);
+                    float mx = Mathf.Lerp(-mapSpanX * 0.5f, 340f, t);
+                    float my = Mathf.Clamp((gm.Player.transform.position.y - 1.5f) * 14f, -70f, 85f);
+                    playerMarker.anchoredPosition = new Vector2(mx, my);
+                }
             }
 
             if (statusFooterText != null)

@@ -37,10 +37,12 @@ namespace Arpeggio
             if (playButton != null) playButton.onClick.AddListener(OnPlayClicked);
             if (controlsButton != null) controlsButton.onClick.AddListener(OnToggleControls);
             if (muteButton != null) muteButton.onClick.AddListener(OnToggleMute);
-            if (replayButton != null) replayButton.onClick.AddListener(() => GameManager.Instance?.ResetRun());
+            if (replayButton != null) replayButton.onClick.AddListener(() => GameManager.Instance?.ReturnToMainMenu());
 
             if (controlsPanel != null) controlsPanel.SetActive(false);
             if (victoryOverlay != null) victoryOverlay.SetActive(false);
+            if (muteButtonLabel != null && ArpeggioMusicManager.Instance != null)
+                muteButtonLabel.text = ArpeggioMusicManager.Instance.IsMuted ? "Audio: Muted" : "Audio: On";
 
             if (GameManager.Instance != null)
                 GameManager.Instance.OnStateChanged += OnGameStateChanged;

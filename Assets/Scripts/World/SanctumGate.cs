@@ -36,6 +36,11 @@ namespace Arpeggio
             {
                 GameManager.Instance.OnStateChanged -= RefreshSockets;
                 GameManager.Instance.OnStateChanged += RefreshSockets;
+                if (GameManager.Instance.CollectedNoteCount >= 4)
+                {
+                    _opened = true;
+                    if (barrierObject != null) barrierObject.SetActive(false);
+                }
             }
             RefreshSockets();
         }

@@ -43,6 +43,13 @@ namespace Arpeggio
         Victory = 2
     }
 
+    public enum ArpeggioSceneRole
+    {
+        MainMenu = 0,
+        MountainSanctuary = 1,
+        BossSanctum = 2
+    }
+
     public interface IInteractable
     {
         void Interact(SamuraiCatController player);

@@ -30,8 +30,8 @@ Material:
     - _RimStrength: 0.95
     m_Colors:
     - _BaseColor: {r: 0.96, g: 0.78, b: 0.34, a: 1}
-    - _EmissionColor: {r: 0.9, g: 0.70199996, b: 0.23399998, a: 0.9}
-    - _RimColor: {r: 1, g: 0.92, b: 0.68, a: 1}
+    - _EmissionColor: {r: 0.95, g: 0.74099994, b: 0.266, a: 0.95}
+    - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ShadowTint: {r: 0.45, g: 0.32, b: 0.16, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

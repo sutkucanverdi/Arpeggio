@@ -1,18 +1,27 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 namespace Arpeggio
 {
     /// <summary>
-    /// Central coordinator for Arpeggio: tracks the 4 Sacred Notes stored inside the Samurai Cat's
-    /// woven backpack sack, unlocked Ori-style abilities, discovered map zones, story cutscenes,
-    /// Boss encounter, and Resonance Altar victory flow.
+    /// Central coordinator for Arpeggio across all 3 scenes (00_MainMenu, 01_MountainSanctuary, 02_BossSanctum):
+    /// syncs with persistent ArpeggioSession state, works seamlessly both sequentially and standalone,
+    /// drives cutscenes, Sanctum Gate unsealing, Boss encounter, and Resonance Altar victory flow.
     /// </summary>
     public class GameManager : MonoBehaviour
     {
+        public const string SceneMainMenu = "00_MainMenu";
+        public const string SceneMountainSanctuary = "01_MountainSanctuary";
+        public const string SceneBossSanctum = "02_BossSanctum";
+
         public static GameManager Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
+
+        [Header("Scene Identity")]
+        [SerializeField] private ArpeggioSceneRole sceneRole = ArpeggioSceneRole.MountainSanctuary;
 
         [Header("Scene Links")]
         [SerializeField] private SamuraiCatController player;
@@ -29,13 +38,21 @@ namespace Arpeggio
         private bool _chordSmashUnlocked;
         private bool _preBossCutscenePlayed;
 
+        public ArpeggioSceneRole SceneRole => sceneRole;
         public bool IsTitleOpen { get; private set; } = true;
         public bool IsCutsceneOpen { get; private set; }
         public bool IsMapOpen { get; private set; }
         public bool IsBossDefeated { get; private set; }
         public bool IsVictory { get; private set; }
+        public bool IsTransitioning { get; private set; }
 
-        public bool IsGameplayActive => !IsTitleOpen && !IsCutsceneOpen && !IsMapOpen && !IsVictory;
+        public bool IsGameplayActive =>
+            sceneRole != ArpeggioSceneRole.MainMenu
+            && !IsTitleOpen
+            && !IsCutsceneOpen
+            && !IsMapOpen
+            && !IsVictory
+            && !IsTransitioning;
 
         public SanctuaryZone CurrentZone { get; private set; } = SanctuaryZone.Courtyard;
         public SamuraiCatController Player => player;
@@ -55,20 +72,88 @@ namespace Arpeggio
                 return;
             }
             Instance = this;
-            _discoveredZones[(int)SanctuaryZone.Courtyard] = true;
+
+            InitializeForSceneRole();
+        }
+
+        private void InitializeForSceneRole()
+        {
+            if (sceneRole == ArpeggioSceneRole.MainMenu)
+            {
+                IsTitleOpen = true;
+                CurrentZone = SanctuaryZone.Courtyard;
+                ArpeggioSession.ResetNewRun();
+            }
+            else if (sceneRole == ArpeggioSceneRole.MountainSanctuary)
+            {
+                IsTitleOpen = false;
+                CurrentZone = SanctuaryZone.Courtyard;
+                if (!ArpeggioSession.HasActiveSession)
+                    ArpeggioSession.ResetNewRun();
+            }
+            else // BossSanctum
+            {
+                IsTitleOpen = false;
+                CurrentZone = SanctuaryZone.BossSanctum;
+                if (!ArpeggioSession.HasActiveSession)
+                    ArpeggioSession.GrantBossStandaloneLoadout();
+                else
+                {
+                    ArpeggioSession.EnsureAllNotesInSack();
+                    ArpeggioSession.DiscoverZone(SanctuaryZone.BossSanctum);
+                }
+            }
+
+            PullFromSession();
+        }
+
+        private void PullFromSession()
+        {
+            for (int i = 0; i < _notesInSack.Length; i++)
+                _notesInSack[i] = ArpeggioSession.NotesInSack[i];
+            for (int i = 0; i < _discoveredZones.Length; i++)
+                _discoveredZones[i] = ArpeggioSession.DiscoveredZones[i];
+
+            _windDashUnlocked = ArpeggioSession.WindDashUnlocked;
+            _spiritArcUnlocked = ArpeggioSession.SpiritArcUnlocked;
+            _chordSmashUnlocked = ArpeggioSession.ChordSmashUnlocked;
         }
 
         private void Start()
         {
+            ArpeggioMusicManager.Instance?.SyncWithSession();
+            AtmosphereManager.Instance?.SetZone(CurrentZone);
+            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount);
+
+            if (sceneRole == ArpeggioSceneRole.MountainSanctuary)
+            {
+                if (CollectedNoteCount >= 4)
+                    sanctumGate?.UnsealGate();
+                ShowSubtleToast("Venture East — recover the 4 Sacred Notes for your pack.", 3.6f);
+            }
+            else if (sceneRole == ArpeggioSceneRole.BossSanctum)
+            {
+                if (!_preBossCutscenePlayed && boss != null && !boss.IsDead)
+                {
+                    _preBossCutscenePlayed = true;
+                    PlayCutscene(CutsceneId.PreBoss, () =>
+                    {
+                        boss.ActivateBoss();
+                        ShowSubtleToast("Shogun Kurokiba — Break his guard with Chord Smash [Q]", 3.8f);
+                        NotifyStateChanged();
+                    });
+                }
+            }
+
             NotifyStateChanged();
         }
 
         private void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null) return;
+            if (kb == null || IsTransitioning) return;
 
-            if (!IsTitleOpen && !IsCutsceneOpen && !IsVictory)
+            if (sceneRole != ArpeggioSceneRole.MainMenu && !IsTitleOpen && !IsCutsceneOpen && !IsVictory)
             {
                 if (kb.mKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)
                 {
@@ -84,6 +169,11 @@ namespace Arpeggio
             {
                 ResetRun();
             }
+        }
+
+        public void ConfigureSceneRole(ArpeggioSceneRole role)
+        {
+            sceneRole = role;
         }
 
         public void ConfigureSceneRefs(
@@ -104,7 +194,26 @@ namespace Arpeggio
 
         public void BeginStoryFromTitle(bool playIntroCutscene = true)
         {
+            ArpeggioSession.ResetNewRun();
+            PullFromSession();
+            ArpeggioMusicManager.Instance?.SyncWithSession();
+
             IsTitleOpen = false;
+            NotifyStateChanged();
+
+            if (sceneRole == ArpeggioSceneRole.MainMenu)
+            {
+                if (playIntroCutscene && cutsceneUI != null)
+                {
+                    PlayCutscene(CutsceneId.Intro, () => LoadSceneWithFade(SceneMountainSanctuary));
+                }
+                else
+                {
+                    LoadSceneWithFade(SceneMountainSanctuary);
+                }
+                return;
+            }
+
             if (playIntroCutscene && cutsceneUI != null)
             {
                 PlayCutscene(CutsceneId.Intro, () =>
@@ -116,7 +225,26 @@ namespace Arpeggio
             {
                 ShowSubtleToast("Venture East — recover the 4 Sacred Notes.", 3.0f);
             }
+        }
+
+        public void LoadSceneWithFade(string sceneName)
+        {
+            if (IsTransitioning || string.IsNullOrEmpty(sceneName)) return;
+            IsTransitioning = true;
+            SetMapOpen(false);
+            if (player != null && sceneRole == ArpeggioSceneRole.MountainSanctuary)
+                ArpeggioSession.SavePlayerVitals(player);
+
             NotifyStateChanged();
+            ScreenFader.EnsureInstance().TransitionToScene(sceneName);
+        }
+
+        public void ReturnToMainMenu()
+        {
+            Time.timeScale = 1f;
+            ArpeggioSession.ResetNewRun();
+            ArpeggioMusicManager.Instance?.SyncWithSession();
+            LoadSceneWithFade(SceneMainMenu);
         }
 
         public void PlayCutscene(CutsceneId id, Action onComplete = null)
@@ -192,6 +320,7 @@ namespace Arpeggio
                 case AbilityType.SpiritArc: _spiritArcUnlocked = true; break;
                 case AbilityType.ChordSmash: _chordSmashUnlocked = true; break;
             }
+            ArpeggioSession.UnlockAbility(ability);
 
             ArpeggioMusicManager.Instance?.PlayShrineChime();
             if (player != null)
@@ -210,6 +339,8 @@ namespace Arpeggio
             if (idx < 0 || idx >= _notesInSack.Length || _notesInSack[idx]) return;
 
             _notesInSack[idx] = true;
+            ArpeggioSession.SetNoteCollected(note);
+
             ArpeggioMusicManager.Instance?.PlayNoteTone(note, 0.9f);
             ArpeggioMusicManager.Instance?.UnlockNoteLayer(idx);
             AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount);
@@ -227,7 +358,7 @@ namespace Arpeggio
             {
                 sanctumGate?.UnsealGate();
                 ArpeggioMusicManager.Instance?.PlayGateUnseal();
-                ShowSubtleToast($"Note {note} stored in pack (4/4) — The Sanctum Gate opens!", 4.0f);
+                ShowSubtleToast($"Note {note} stored in pack (4/4) — Step through the Summit Portal!", 4.2f);
             }
             else
             {
@@ -241,6 +372,7 @@ namespace Arpeggio
         {
             CurrentZone = zone;
             _discoveredZones[(int)zone] = true;
+            ArpeggioSession.DiscoverZone(zone);
             AtmosphereManager.Instance?.SetZone(zone);
             NotifyStateChanged();
 
@@ -298,7 +430,23 @@ namespace Arpeggio
         public void ResetRun()
         {
             Time.timeScale = 1f;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            if (IsVictory || sceneRole == ArpeggioSceneRole.MainMenu)
+            {
+                ReturnToMainMenu();
+                return;
+            }
+
+            if (sceneRole == ArpeggioSceneRole.BossSanctum)
+            {
+                ArpeggioSession.ResetVitalsForBossRetry();
+                ArpeggioMusicManager.Instance?.SyncWithSession();
+                LoadSceneWithFade(SceneBossSanctum);
+                return;
+            }
+
+            ArpeggioSession.ResetNewRun();
+            ArpeggioMusicManager.Instance?.SyncWithSession();
+            LoadSceneWithFade(SceneMountainSanctuary);
         }
 
         private static string FormatAbility(AbilityType ability)

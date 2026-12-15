@@ -11,6 +11,9 @@ namespace Arpeggio
     {
         public static GameFeelManager Instance { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
+
         private Material _sparkMat;
         private Mesh _quadMesh;
         private Coroutine _hitStopRoutine;

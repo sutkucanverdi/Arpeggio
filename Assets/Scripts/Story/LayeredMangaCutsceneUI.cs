@@ -74,17 +74,20 @@ namespace Arpeggio
 
         private void Start()
         {
-            if (foregroundPetals != null)
+            EnsurePetalsInitialized();
+            if (rootObj != null && !_playing) rootObj.SetActive(false);
+        }
+
+        private void EnsurePetalsInitialized()
+        {
+            if (_petalVelocities != null || foregroundPetals == null) return;
+            _petalVelocities = new Vector2[foregroundPetals.Length];
+            for (int i = 0; i < foregroundPetals.Length; i++)
             {
-                _petalVelocities = new Vector2[foregroundPetals.Length];
-                for (int i = 0; i < foregroundPetals.Length; i++)
-                {
-                    if (foregroundPetals[i] != null && foregroundPetals[i].TryGetComponent<Image>(out var im))
-                        im.sprite = ProceduralUiIcons.Petal;
-                    _petalVelocities[i] = new Vector2(UnityEngine.Random.Range(-75f, -35f), UnityEngine.Random.Range(-42f, -18f));
-                }
+                if (foregroundPetals[i] != null && foregroundPetals[i].TryGetComponent<Image>(out var im))
+                    im.sprite = ProceduralUiIcons.Petal;
+                _petalVelocities[i] = new Vector2(UnityEngine.Random.Range(-75f, -35f), UnityEngine.Random.Range(-42f, -18f));
             }
-            if (rootObj != null) rootObj.SetActive(false);
         }
 
         private void Update()
@@ -139,6 +142,9 @@ namespace Arpeggio
                 return;
             }
 
+            _playing = true;
+            if (!rootObj.activeSelf) rootObj.SetActive(true);
+            EnsurePetalsInitialized();
             StartCoroutine(RunSequence(seq, title, onComplete));
         }
 

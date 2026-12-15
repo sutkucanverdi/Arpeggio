@@ -1,33 +1,18 @@
 # Arpeggio — SENG216 Milestone 2 Prototype
 
-A stylized **2.5D Samurai Cat musical action-exploration platformer** built in **Unity 6 (`6000.6.6f1`, URP)** alongside a printable **1-Page Simple Paper Prototype** and **Milestone 2 Report**.
+A stylized **3-Scene 2.5D Samurai Cat musical action-exploration platformer** built in **Unity 6 (`6000.6.6f1`, URP)** with *Ori*-inspired painted parallax backdrops, custom animated URP shaders, sculpted mountainous terrain, free **CC0 Quaternius 3D models**, **HD-2D hand-painted watercolor characters**, a **Chapter 9 textbook-faithful Paper Prototype**, and the **Milestone 2 Report**.
 
-## Core Features
-* **Samurai Cat Hero (`Kuro-Neko`):** Conical woven straw hat (`kasa`), crimson scarf, indigo cloak, katana, bamboo staff, and a **woven backpack sack** that stores recovered Sacred Notes (notes fly directly into the pack!).
-* **Snappy *Ori*-Flow Movement:** Zero-sluggish horizontal response, variable jump height, Double Jump, Coyote Time, Jump Buffer, Wind Dash, and signature **Arpeggio Bounce** (chain rhythmic mid-air leaps off glowing Chime Bells playing `Do → Mi → Sol → Si`).
-* **3D Layered Animated Manga Story Cutscenes:** Colorized watercolor-manga panels (Prologue, Pre-Boss Standoff, Victory Epilogue) with Ken Burns drift, subtle 3D frame tilt, and drifting foreground cherry-blossom petals.
-* **Japanese Beast-Warrior Bandits & Boss:** Lynx Ronin, Wolf Archer, shielded Boar Brute, Ferret Ninja, and **Shogun Kurokiba (Silence Warlord)** guarding the Great Sakura Music Tree and Resonance Altar.
-* **Zero-Clutter *Ori* HUD & Translucent World Map (`[M]` / `[Tab]`):** Borderless floating Life/Energy orbs, compact 4-ability diamond, minimal 4-note pack tracker, and an interactive fog-of-war Sanctuary Map with Pan & Zoom.
-* **Adaptive & Boss-Proximity Music:** Synchronized pentatonic layers unlock permanently with each Sacred Note, plus distance-based Boss tension crossfade as you approach the Sanctum.
+## 3-Scene Architecture
+1. **`Assets/Scenes/00_MainMenu.unity`:** Live animated cherry-blossom valley backdrop, drifting sakura petals, ambient pentatonic music, sleek Title UI, and 3-panel **3D Layered Animated Manga Prologue** fading smoothly into Scene 1.
+2. **`Assets/Scenes/01_MountainSanctuary.unity`:** Sculpted multi-elevation mountainous 2.5D world (`Courtyard → Spring Mountain → Chime Waterfall Gorge → Lantern Terrace → Silent Summit Ascent`) with custom URP parallax Valley-to-Waterfall backdrop blending, animated waterfall cascades, CC0 Quaternius 3D trees/rocks/arches/torches, HD-2D watercolor Samurai Cat (storing all 4 Sacred Notes inside his **woven backpack sack**) & 4 beast-warrior bandit types, **Arpeggio Bounce** Chime Bells, zero-clutter *Ori* HUD, translucent *Ori* World Map (`[M]`/`[Tab]`), and the 4-socket **Sanctum Gate & Portal**.
+3. **`Assets/Scenes/02_BossSanctum.unity`:** Dedicated moonlit mountain peak Boss Arena backed by the Great Sakura Spirit Tree beneath a full moon, **Pre-Boss Manga Standoff Cutscene**, **Shogun Kurokiba** Boss battle, 4-Pedestal **Resonance Altar** (`Do → Mi → Sol → Si` emerging from the woven pack), and **Victory Epilogue Manga Cutscene**.
 
-## How to Play (Unity 6)
+## How to Open & Build All 3 Scenes (Unity 6 `6000.6.6f1`)
 1. Open this folder in **Unity Hub** using **Unity `6000.6.6f1`**.
-2. Open `Assets/Scenes/MainGame.unity` and press **Play (▶)**.
-3. *(Optional)* Use menu **`Arpeggio → Rebuild Complete Sanctuary Scene`** to regenerate the scene & screenshots.
-
-| Input | Action |
-| :--- | :--- |
-| `A / D` or Arrow Keys | Move Left / Right |
-| `Space` / `W` | Jump / Double Jump / **Arpeggio Bounce** near Chime Bells |
-| `Left Click` / `J` | 3-Hit Katana Spirit Slash (`+1 Energy` on hit) |
-| `Shift` / `K` | Wind Dash (`1 Energy`, unlockable) |
-| `Right Click` / `L` | Spirit Arc ranged bolt (`1 Energy`, unlockable; rings Golden Bell) |
-| `Q` | Chord Smash AoE (`2 Energy`, unlockable; shatters shields) |
-| `E` / `1–4` | Attune Shrines / Play Resonance Altar (`Do → Mi → Sol → Si`) |
-| `M` / `Tab` | Toggle *Ori*-style Sanctuary World Map |
-| `R` | Restart Prototype |
+2. Click **`Arpeggio → Rebuild All 3 Scenes`** from the top menu bar *(generates all 3 `.unity` scenes, sets `EditorBuildSettings` order `0 → 1 → 2`, and captures 1920×1080 screenshots into `Docs/Screenshots/`)*.
+3. Open `Assets/Scenes/00_MainMenu.unity` (or play any of the 3 scenes standalone!) and press **Play (▶)**.
 
 ## Milestone 2 Deliverables (`Docs/`)
-* `Docs/Arpeggio_Milestone2_Report.docx` — Complete English Milestone 2 Word report aligned with SENG216 rubric & Jeremy Gibson Bond (Ch. 7–10, Fig. 10.1), with real Unity screenshots and Paper Prototype embedded.
-* `Docs/Arpeggio_Simple_Paper_Prototype.pdf` & `.png` — Printable 1-page simple paper prototype kit.
+* `Docs/Arpeggio_Milestone2_Report.docx` — Complete English Milestone 2 Word report aligned with SENG216 rubric & Jeremy Gibson Bond (Ch. 7–10, Fig. 10.1).
+* `Docs/Arpeggio_Chapter9_Paper_Prototype.pdf` — 2-page textbook-faithful Paper Prototype Kit (Page 1: `A–F × 1–4` branching mountain grid + Fig. 9.3–9.5 path/softlock audit; Page 2: Fig. 9.2 screen-swapping Paper GUI usability mockup).
 * `Docs/Screenshots/` — Real 1920×1080 Unity 6 gameplay screenshots.

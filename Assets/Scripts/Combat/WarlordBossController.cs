@@ -62,7 +62,7 @@ namespace Arpeggio
                     _origColors[i] = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.color;
                 }
             }
-            _player = FindFirstObjectByType<SamuraiCatController>();
+            _player = FindAnyObjectByType<SamuraiCatController>();
         }
 
         public void ActivateBoss()
@@ -85,7 +85,7 @@ namespace Arpeggio
                 if (_flashTimer <= 0f) RestoreColors();
             }
 
-            if (_player == null) _player = FindFirstObjectByType<SamuraiCatController>();
+            if (_player == null) _player = FindAnyObjectByType<SamuraiCatController>();
             if (_player == null) return;
 
             float dx = _player.transform.position.x - transform.position.x;

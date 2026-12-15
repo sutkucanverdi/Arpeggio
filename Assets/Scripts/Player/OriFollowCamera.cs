@@ -10,6 +10,9 @@ namespace Arpeggio
     {
         public static OriFollowCamera Instance { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
+
         [Header("Ori 2.5D Framing")]
         [SerializeField] private Transform target;
         [SerializeField] private Transform skyBackdrop;
@@ -39,7 +42,7 @@ namespace Arpeggio
         {
             if (target == null)
             {
-                _cat = FindFirstObjectByType<SamuraiCatController>();
+                _cat = FindAnyObjectByType<SamuraiCatController>();
                 if (_cat != null) target = _cat.transform;
             }
             else
@@ -99,8 +102,13 @@ namespace Arpeggio
 
         private void SyncSky()
         {
-            if (skyBackdrop != null)
-                skyBackdrop.position = new Vector3(transform.position.x, transform.position.y + 3.5f, 44f);
+            if (skyBackdrop == null) return;
+            if (skyBackdrop.TryGetComponent<ParallaxBackdropRig>(out var rig))
+            {
+                if (TryGetComponent<Camera>(out var cam)) rig.SyncImmediate(cam);
+                return;
+            }
+            skyBackdrop.position = new Vector3(transform.position.x, transform.position.y + 3.5f, 44f);
         }
     }
 }

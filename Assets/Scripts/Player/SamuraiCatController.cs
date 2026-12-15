@@ -97,6 +97,11 @@ namespace Arpeggio
             _cc = GetComponent<CharacterController>();
             LifeCells = maxLifeCells;
             EnergyCells = Mathf.Clamp(startingEnergy, 0, maxEnergyCells);
+            if (ArpeggioSession.HasSavedVitals)
+            {
+                LifeCells = Mathf.Clamp(ArpeggioSession.SavedLifeCells, 1, maxLifeCells);
+                EnergyCells = Mathf.Clamp(ArpeggioSession.SavedEnergyCells, 0, maxEnergyCells);
+            }
             _lastSafePos = transform.position;
         }
 

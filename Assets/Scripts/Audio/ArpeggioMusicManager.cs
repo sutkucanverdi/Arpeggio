@@ -12,6 +12,9 @@ namespace Arpeggio
     {
         public static ArpeggioMusicManager Instance { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
+
         [Header("Mix Settings")]
         [Range(0f, 1f)] [SerializeField] private float musicVolume = 0.30f;
         [Range(0f, 1f)] [SerializeField] private float sfxVolume = 0.48f;
@@ -43,6 +46,9 @@ namespace Arpeggio
                 return;
             }
             Instance = this;
+            transform.SetParent(null);
+            DontDestroyOnLoad(gameObject);
+            AudioListener.volume = 1f;
 
             _sfxSource = gameObject.AddComponent<AudioSource>();
             _sfxSource.playOnAwake = false;
@@ -90,12 +96,34 @@ namespace Arpeggio
         {
             if (_bossDefeated || _victoryPlayed) return 0f;
             var gm = GameManager.Instance;
-            if (gm == null || gm.Player == null || gm.Boss == null || gm.Boss.IsDead) return 0f;
+            if (gm == null || gm.SceneRole == ArpeggioSceneRole.MainMenu) return 0f;
 
-            if (gm.Boss.IsActive) return 1f;
+            if (gm.Boss != null && !gm.Boss.IsDead)
+            {
+                if (gm.Boss.IsActive) return 1f;
+                if (gm.Player == null) return 0.65f;
 
-            float dist = Mathf.Abs(gm.Boss.transform.position.x - gm.Player.transform.position.x);
-            return 1f - Mathf.InverseLerp(bossProximityFullDist, bossProximityStartDist, dist);
+                float bossDist = Mathf.Abs(gm.Boss.transform.position.x - gm.Player.transform.position.x);
+                float prox = 1f - Mathf.InverseLerp(bossProximityFullDist, bossProximityStartDist, bossDist);
+                return gm.SceneRole == ArpeggioSceneRole.BossSanctum ? Mathf.Max(0.60f, prox) : prox;
+            }
+
+            if (gm.Gate != null && gm.Player != null)
+            {
+                float gateDist = Mathf.Abs(gm.Gate.transform.position.x - gm.Player.transform.position.x);
+                float gateProx = 1f - Mathf.InverseLerp(bossProximityFullDist, bossProximityStartDist, gateDist);
+                return gateProx * 0.68f;
+            }
+
+            return 0f;
+        }
+
+        public void SyncWithSession()
+        {
+            _bossDefeated = false;
+            _victoryPlayed = false;
+            for (int i = 0; i < _unlockedLayers.Length; i++)
+                _unlockedLayers[i] = ArpeggioSession.NotesInSack[i];
         }
 
         public void ToggleMute()

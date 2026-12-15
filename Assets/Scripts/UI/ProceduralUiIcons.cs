@@ -18,6 +18,20 @@ namespace Arpeggio
         private static Sprite _smashGlyph;
         private static Sprite _petalSprite;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetCachedSprites()
+        {
+            _glowOrb = null;
+            _softRing = null;
+            _diamondIcon = null;
+            _noteGlyph = null;
+            _slashGlyph = null;
+            _dashGlyph = null;
+            _arcGlyph = null;
+            _smashGlyph = null;
+            _petalSprite = null;
+        }
+
         public static Sprite GlowOrb => _glowOrb != null ? _glowOrb : (_glowOrb = CreateGlowOrb(64));
         public static Sprite SoftRing => _softRing != null ? _softRing : (_softRing = CreateSoftRing(96));
         public static Sprite Diamond => _diamondIcon != null ? _diamondIcon : (_diamondIcon = CreateDiamond(64));

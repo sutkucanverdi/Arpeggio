@@ -69,6 +69,7 @@ namespace Arpeggio
             if (promptText != null) promptText.text = string.Empty;
             if (toastText != null) toastText.text = string.Empty;
             if (bossBarRoot != null) bossBarRoot.SetActive(false);
+            if (hudGroup != null && gm != null) hudGroup.alpha = gm.IsGameplayActive ? 1f : 0f;
             Refresh();
         }
 
@@ -136,7 +137,7 @@ namespace Arpeggio
             var gm = GameManager.Instance;
             if (gm == null) return;
 
-            var cat = gm.Player != null ? gm.Player : FindFirstObjectByType<SamuraiCatController>();
+            var cat = gm.Player != null ? gm.Player : FindAnyObjectByType<SamuraiCatController>();
             if (cat != null)
             {
                 for (int i = 0; i < lifeOrbs.Length; i++)

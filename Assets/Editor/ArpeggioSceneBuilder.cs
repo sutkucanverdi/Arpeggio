@@ -12,19 +12,21 @@ using UnityEngine.UI;
 namespace Arpeggio.Editor
 {
     /// <summary>
-    /// Builds the complete mountainous 2.5D Ori-inspired Arpeggio sanctuary in Unity 6 URP:
-    /// - Sculpted undulating multi-elevation mountain slopes, rocky valleys, waterfall canyon, and high Boss summit (ZERO flat Mario ground!)
-    /// - Real CC0 Quaternius 3D .fbx trees (sakura-tinted), boulders, arches, columns, stairs, torches, bushes, flowers & mushrooms
-    /// - HD-2D hand-painted watercolor character sprites (Samurai Cat with woven pack, 4 beast bandits, Shogun Kurokiba)
-    /// - Zero-clutter Ori HUD, Ori-style Sanctuary World Map, and 3D Layered Animated Manga Story Cutscenes
+    /// Builds the complete 3-Scene Unity 6 URP 2.5D Ori-inspired Arpeggio game:
+    /// 0. Assets/Scenes/00_MainMenu.unity         — Live animated painted valley backdrop, petals, koto music, Title + 3-panel Manga Prologue
+    /// 1. Assets/Scenes/01_MountainSanctuary.unity — Sculpted mountain climb, Valley -> Chime Gorge Waterfall parallax crossfade,
+    ///                                               animated waterfalls, Quaternius 3D props, HD-2D heroes & enemies, Shrines, Notes, Gate + Portal
+    /// 2. Assets/Scenes/02_BossSanctum.unity       — Moonlit Boss Summit backed by Bg_03_MoonlitBossSummit, Shogun Kurokiba, Resonance Altar, Cutscenes
     /// </summary>
     public static class ArpeggioSceneBuilder
     {
-        private const string ScenePath = "Assets/Scenes/MainGame.unity";
+        private const string MainMenuScenePath = "Assets/Scenes/00_MainMenu.unity";
+        private const string MountainScenePath = "Assets/Scenes/01_MountainSanctuary.unity";
+        private const string BossScenePath = "Assets/Scenes/02_BossSanctum.unity";
         private const string MatDir = "Assets/Materials";
         private const string SettingsDir = "Assets/Settings";
 
-        // Three sculpted mountainous terrain ribbons (smooth uphill/downhill slopes + waterfall gorge gap!)
+        // 01_MountainSanctuary sculpted mountainous terrain ribbons (climbing cleanly up to X = 134)
         private static readonly Vector2[] WestMountainProfile =
         {
             new Vector2(-12f, 4.2f), new Vector2(-6f, 3.6f), new Vector2(0f, 3.0f), new Vector2(6f, 2.2f),
@@ -37,164 +39,336 @@ namespace Arpeggio.Editor
             new Vector2(56f, 6.0f), new Vector2(60f, 6.4f), new Vector2(65f, 6.1f)
         };
 
-        private static readonly Vector2[] EastSummitProfile =
+        private static readonly Vector2[] EastMountainProfile =
         {
             new Vector2(73f, 8.2f),  new Vector2(79f, 7.6f), new Vector2(85f, 5.6f), new Vector2(91f, 4.0f),
             new Vector2(97f, 3.0f),  new Vector2(104f, 3.2f), new Vector2(110f, 4.8f), new Vector2(116f, 7.2f),
-            new Vector2(122f, 9.4f), new Vector2(128f, 10.4f), new Vector2(138f, 10.5f), new Vector2(150f, 10.5f),
-            new Vector2(162f, 11.2f)
+            new Vector2(122f, 9.4f), new Vector2(127f, 10.2f), new Vector2(130f, 10.3f), new Vector2(134f, 10.6f)
         };
 
-        [MenuItem("Arpeggio/Rebuild Complete Mountain Sanctuary Scene")]
-        public static void BuildCompleteSceneMenu()
+        // 02_BossSanctum sculpted moonlit mountain peak terrace
+        private static readonly Vector2[] BossSummitProfile =
         {
-            BuildCompleteScene();
+            new Vector2(-10f, 2.4f), new Vector2(-4f, 3.8f), new Vector2(1f, 4.4f), new Vector2(9f, 4.5f),
+            new Vector2(17f, 4.6f),  new Vector2(25f, 4.8f), new Vector2(31f, 4.4f), new Vector2(37f, 3.0f)
+        };
+
+        // 00_MainMenu scenic overlook terrace
+        private static readonly Vector2[] MainMenuOverlookProfile =
+        {
+            new Vector2(-12f, 0.2f), new Vector2(-7f, 0.7f), new Vector2(-3f, 0.85f), new Vector2(1f, 0.25f),
+            new Vector2(7f, -0.6f),  new Vector2(13f, -1.2f)
+        };
+
+        [MenuItem("Arpeggio/Rebuild All 3 Scenes")]
+        public static void BuildAllScenesMenu()
+        {
+            BuildAllScenes();
             CaptureEditorPreviewScreenshots();
-        }
-
-        public static void BuildCompleteScene()
-        {
-            EnsureFolders();
-            ConfigureTextureImporters();
-
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
-            var slashMesh = ArpeggioMeshFactory.GetOrCreateSlashArc();
-            var ridgeMesh = ArpeggioMeshFactory.GetOrCreateMountainRidge();
-            var bellMesh = ArpeggioMeshFactory.GetOrCreateChimeBell();
-            var crystalMesh = ArpeggioMeshFactory.GetOrCreateCrystal();
-            var blossomMesh = ArpeggioMeshFactory.GetOrCreateBlossomCluster();
-
-            var mats = CreateMaterials();
-
-            // 1. Lighting, Sky & URP Post-Processing (Ori contrast + soft Bloom & Vignette)
-            var sun = BuildLightingAndPostProcess();
-            var skyBackdrop = BuildSkyBackdrop(mats["Sky"]);
-
-            // 2. Ori 2.5D Follow Camera
-            var camObj = new GameObject("Main Camera") { tag = "MainCamera" };
-            var cam = camObj.AddComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.10f, 0.11f, 0.22f);
-            cam.fieldOfView = 42f;
-            cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 180f;
-            var camData = camObj.AddComponent<UniversalAdditionalCameraData>();
-            camData.renderPostProcessing = true;
-            camObj.AddComponent<AudioListener>();
-            var followCam = camObj.AddComponent<OriFollowCamera>();
-
-            // 3. Managers
-            var mgrRoot = new GameObject("_Managers");
-            var gm = mgrRoot.AddComponent<GameManager>();
-            mgrRoot.AddComponent<GameFeelManager>();
-            mgrRoot.AddComponent<ArpeggioMusicManager>();
-            var atmo = mgrRoot.AddComponent<AtmosphereManager>();
-
-            var petalPs = BuildSakuraPetalSystem(camObj.transform, mats["GlowPink"]);
-            atmo.Configure(sun, mats["Sky"], petalPs);
-
-            // 4. Sculpted Mountainous World + Real CC0 Quaternius 3D Assets!
-            var worldRoot = new GameObject("SanctuaryWorld_Mountain25D");
-            BuildParallaxMountainsAndWaterfall(worldRoot.transform, ridgeMesh, mats);
-            BuildMountainTerrain(worldRoot.transform, mats);
-            DecorateWithQuaterniusCC0Assets(worldRoot.transform, mats);
-            BuildForegroundSilhouettes(worldRoot.transform, mats);
-
-            // Chime Bounce Bells arching high across the Waterfall Canyon & Summit Climb!
-            BuildChimeBounceChain(worldRoot.transform, bellMesh, mats);
-
-            // 3 Ability Shrines perched organically on mountain ridges
-            BuildAbilityShrine(worldRoot.transform, new Vector3(29f, SampleTerrainY(29f), 0f), AbilityType.WindDash, "[E] Attune Wind Dash Shrine", crystalMesh, mats);
-            BuildAbilityShrine(worldRoot.transform, new Vector3(60.5f, SampleTerrainY(60.5f), 0f), AbilityType.SpiritArc, "[E] Attune Spirit Arc Shrine", crystalMesh, mats);
-            BuildAbilityShrine(worldRoot.transform, new Vector3(88f, SampleTerrainY(88f), 0f), AbilityType.ChordSmash, "[E] Attune Chord Smash Shrine", crystalMesh, mats);
-
-            // High Golden Bell Target overhanging Chime Waterfall Gorge (unseals Note Mi!)
-            var targetBell = BuildResonanceBellTarget(worldRoot.transform, new Vector3(71.5f, 11.4f, 0f), bellMesh, NoteId.Mi, mats);
-
-            // 4 Sacred Notes (Do, Mi, Sol, Si — fly directly into Kuro-Neko's woven backpack sack!)
-            BuildSacredNote(worldRoot.transform, new Vector3(40f, SampleTerrainY(40f) + 1.6f, 0f), NoteId.Do, false, null, mats);
-            BuildSacredNote(worldRoot.transform, new Vector3(76f, SampleTerrainY(76f) + 1.7f, 0f), NoteId.Mi, true, targetBell, mats);
-            BuildSacredNote(worldRoot.transform, new Vector3(102f, SampleTerrainY(102f) + 1.8f, 0f), NoteId.Sol, false, null, mats);
-            BuildSacredNote(worldRoot.transform, new Vector3(122f, SampleTerrainY(122f) + 2.0f, 0f), NoteId.Si, false, null, mats);
-
-            // HD-2D Hand-Painted Japanese Beast-Warrior Bandits standing on the sculpted mountain terrain!
-            BuildBeastEnemy(worldRoot.transform, new Vector3(20f, SampleTerrainY(20f), 0f), EnemyArchetype.LynxRonin, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(34f, SampleTerrainY(34f), 0f), EnemyArchetype.FerretNinja, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(69f, 9.2f, 0f), EnemyArchetype.WolfArcher, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(96f, SampleTerrainY(96f), 0f), EnemyArchetype.BoarBrute, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(111f, SampleTerrainY(111f), 0f), EnemyArchetype.LynxRonin, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(118f, SampleTerrainY(118f), 0f), EnemyArchetype.WolfArcher, mats);
-
-            // Towering Sanctum Arch Gate at the Mountain Summit Entrance (X = 127)
-            var gate = BuildSanctumGate(worldRoot.transform, new Vector3(127f, SampleTerrainY(127f), 0f), mats);
-
-            // Moonlit Boss Summit: Giant Sakura Tree + Shogun Kurokiba + 4-Pedestal Resonance Altar!
-            BuildSummitGreatSakura(worldRoot.transform, new Vector3(148f, SampleTerrainY(148f) - 0.5f, 8.2f), blossomMesh, mats);
-            var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(140f, SampleTerrainY(140f), 0f), mats);
-            var altar = BuildResonanceAltar(worldRoot.transform, new Vector3(149f, SampleTerrainY(149f), 0f), mats);
-
-            // 5. HD-2D Hand-Painted Samurai Cat Hero (with Woven Backpack Sack!)
-            var cat = BuildSamuraiCat(new Vector3(2f, SampleTerrainY(2f) + 0.1f, 0f), slashMesh, mats);
-            followCam.Configure(cat.transform, skyBackdrop.transform);
-
-            // 6. Complete UI (Zero-Clutter Ori HUD + Ori World Map + 3D Layered Animated Manga Cutscenes + Title)
-            BuildEventSystem();
-            var ui = BuildCompleteUI();
-            gm.ConfigureSceneRefs(cat, gate, boss, altar, ui.cutscene, ui.worldMap);
-
-            AssetDatabase.SaveAssets();
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            Debug.Log("[ArpeggioSceneBuilder] Successfully built mountainous 2.5D scene with CC0 Quaternius assets & HD-2D watercolor characters!");
         }
 
         public static void BuildFromCommandLine()
         {
-            BuildCompleteScene();
+            BuildAllScenes();
             CaptureEditorPreviewScreenshots();
         }
 
+        public static void BuildAllScenes()
+        {
+            EnsureFolders();
+            ConfigureTextureImporters();
+
+            var slashMesh = ArpeggioMeshFactory.GetOrCreateSlashArc();
+            var bellMesh = ArpeggioMeshFactory.GetOrCreateChimeBell();
+            var crystalMesh = ArpeggioMeshFactory.GetOrCreateCrystal();
+            var mats = CreateMaterials();
+
+            BuildMainMenuScene(mats);
+            BuildMountainSanctuaryScene(slashMesh, bellMesh, crystalMesh, mats);
+            BuildBossSanctumScene(slashMesh, mats);
+
+            // Register all 3 scenes in exact order, removing obsolete MainGame.unity / SampleScene.unity
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(MainMenuScenePath, true),
+                new EditorBuildSettingsScene(MountainScenePath, true),
+                new EditorBuildSettingsScene(BossScenePath, true)
+            };
+
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.OpenScene(MainMenuScenePath, OpenSceneMode.Single);
+            Debug.Log("[ArpeggioSceneBuilder] Successfully built all 3 scenes (00_MainMenu, 01_MountainSanctuary, 02_BossSanctum)!");
+        }
+
+        // ==================== SCENE 0: 00_MainMenu ====================
+        private static void BuildMainMenuScene(Dictionary<string, Material> mats)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var sun = BuildLightingAndPostProcess(
+                new Color(1.0f, 0.88f, 0.78f), 1.40f,
+                new Color(0.24f, 0.19f, 0.28f),
+                new Color(0.32f, 0.23f, 0.33f));
+
+            var cam = BuildMainCamera(new Vector3(0f, 3.6f, -15.0f), 2.5f, false);
+            var backdrop = BuildParallaxBackdrop(
+                cam, mats["ParallaxMenu"], zDepth: 52f, parallax: 0.08f,
+                refX: 0f, refY: 3.6f, vertOffset: 1.0f,
+                enableCrossfade: false, breathingDrift: true);
+
+            var petalPs = BuildSakuraPetalSystem(cam.transform, mats["GlowPink"], 24f);
+
+            var mgrRoot = new GameObject("_Managers");
+            var gm = mgrRoot.AddComponent<GameManager>();
+            gm.ConfigureSceneRole(ArpeggioSceneRole.MainMenu);
+            mgrRoot.AddComponent<GameFeelManager>();
+            var atmo = mgrRoot.AddComponent<AtmosphereManager>();
+            atmo.Configure(sun, mats["ParallaxMenu"], petalPs);
+
+            BuildStandaloneMusicManager();
+
+            // Scenic foreground mountain overlook framing the live painted valley
+            var scenicRoot = new GameObject("MainMenuScenicOverlook");
+            SpawnRibbon(scenicRoot.transform, "Menu_OverlookTerrace", MainMenuOverlookProfile, mats, depthZ: 4.8f, bottomY: -10f);
+
+            var treeLeft = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/FantasyNature/BigTree2.fbx", scenicRoot.transform, new Vector3(-7.4f, 0.35f, 2.4f), Quaternion.Euler(0f, 28f, 0f), 1.55f);
+            if (treeLeft != null) RetintTreeToSakura(treeLeft, mats["Bark"], mats["SakuraPink"]);
+
+            var treeRight = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/FantasyNature/SmallTree.fbx", scenicRoot.transform, new Vector3(8.5f, -0.85f, 3.4f), Quaternion.Euler(0f, -35f, 0f), 1.35f);
+            if (treeRight != null) RetintTreeToSakura(treeRight, mats["Bark"], mats["SakuraDeep"]);
+
+            float[] rockXs = { -9.2f, -6.0f, -2.2f, 4.5f, 8.2f };
+            for (int i = 0; i < rockXs.Length; i++)
+            {
+                float rx = rockXs[i];
+                float ry = SampleProfile(MainMenuOverlookProfile, rx) - 0.25f;
+                var rock = SpawnQuaterniusModel($"Assets/ThirdParty/Quaternius/Platformer/Rock{(i % 4) + 1}.fbx", scenicRoot.transform, new Vector3(rx, ry, 2.1f), Quaternion.Euler(0f, i * 42f, 0f), 1.25f);
+                if (rock != null) ApplyMaterialAll(rock, mats["RockMossy"]);
+            }
+
+            var torch = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Torch.fbx", scenicRoot.transform, new Vector3(-3.8f, 0.72f, 1.5f), Quaternion.identity, 1.25f);
+            if (torch != null) ApplyMaterialAll(torch, mats["TempleStone"]);
+            Prim(PrimitiveType.Sphere, scenicRoot.transform, new Vector3(-3.8f, 1.45f, 1.5f), Vector3.one * 0.26f, mats["LanternGlow"], false);
+            var tl = new GameObject("MenuTorchLight").AddComponent<Light>();
+            tl.transform.SetParent(scenicRoot.transform);
+            tl.transform.position = new Vector3(-3.8f, 1.65f, 0.8f);
+            tl.type = LightType.Point; tl.color = new Color(1f, 0.78f, 0.42f); tl.range = 9f; tl.intensity = 2.6f;
+
+            // Hero Samurai Cat standing peacefully on the overlook gazing east
+            var heroGo = new GameObject("MenuSamuraiCat");
+            heroGo.transform.SetParent(scenicRoot.transform);
+            heroGo.transform.position = new Vector3(-5.2f, SampleProfile(MainMenuOverlookProfile, -5.2f), 0f);
+            var vis = new GameObject("Visuals").transform;
+            vis.SetParent(heroGo.transform, false);
+            var spr = new GameObject("CatSprite");
+            spr.transform.SetParent(vis, false);
+            spr.transform.localScale = Vector3.one * 0.85f;
+            var sr = spr.AddComponent<SpriteRenderer>();
+            sr.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/Characters/Char_SamuraiCat.png");
+            sr.sortingOrder = 10;
+            Prim(PrimitiveType.Cylinder, heroGo.transform, new Vector3(0f, 0.03f, 0f), new Vector3(1.2f, 0.02f, 0.8f), mats["ContactShadow"], false);
+            heroGo.AddComponent<SamuraiCatAnimator>().Configure(vis, null, null, null, null, null, null);
+
+            BuildEventSystem();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var canvasObj = CreateCanvasRoot();
+
+            var cutscene = BuildLayeredMangaCutscene(canvasObj.transform, font, includeIntro: true, includePreBoss: false, includeVictory: false);
+            var title = BuildTitleOverlay(canvasObj.transform, font);
+
+            gm.ConfigureSceneRefs(null, null, null, null, cutscene, null);
+            backdrop.GetComponent<ParallaxBackdropRig>().SyncImmediate(cam);
+
+            EditorSceneManager.SaveScene(scene, MainMenuScenePath);
+        }
+
+        // ==================== SCENE 1: 01_MountainSanctuary ====================
+        private static void BuildMountainSanctuaryScene(Mesh slashMesh, Mesh bellMesh, Mesh crystalMesh, Dictionary<string, Material> mats)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var sun = BuildLightingAndPostProcess(
+                new Color(1.0f, 0.88f, 0.78f), 1.42f,
+                new Color(0.24f, 0.19f, 0.28f),
+                new Color(0.32f, 0.23f, 0.33f));
+
+            var cam = BuildMainCamera(new Vector3(2f, 5.2f, -14.8f), 4.5f, true);
+            var followCam = cam.GetComponent<OriFollowCamera>();
+
+            var backdrop = BuildParallaxBackdrop(
+                cam, mats["ParallaxSanctuary"], zDepth: 52f, parallax: 0.12f,
+                refX: 64f, refY: 6f, vertOffset: 1.4f,
+                enableCrossfade: true, startX: 42f, endX: 74f, breathingDrift: false);
+
+            var petalPs = BuildSakuraPetalSystem(cam.transform, mats["GlowPink"], 18f);
+
+            var mgrRoot = new GameObject("_Managers");
+            var gm = mgrRoot.AddComponent<GameManager>();
+            gm.ConfigureSceneRole(ArpeggioSceneRole.MountainSanctuary);
+            mgrRoot.AddComponent<GameFeelManager>();
+            var atmo = mgrRoot.AddComponent<AtmosphereManager>();
+            atmo.Configure(sun, mats["ParallaxSanctuary"], petalPs);
+
+            BuildStandaloneMusicManager();
+
+            var worldRoot = new GameObject("SanctuaryWorld_Mountain25D");
+            BuildChimeGorgeWaterfalls(worldRoot.transform, mats);
+            BuildMountainSanctuaryTerrain(worldRoot.transform, mats);
+            DecorateSanctuaryWithQuaternius(worldRoot.transform, mats);
+            BuildForegroundSilhouettes(worldRoot.transform, new[] { -4f, 16f, 42f, 74f, 102f, 125f }, SampleSanctuaryY, mats);
+
+            BuildChimeBounceChain(worldRoot.transform, bellMesh, mats);
+
+            BuildAbilityShrine(worldRoot.transform, new Vector3(29f, SampleSanctuaryY(29f), 0f), AbilityType.WindDash, "[E] Attune Wind Dash Shrine", crystalMesh, mats);
+            BuildAbilityShrine(worldRoot.transform, new Vector3(60.5f, SampleSanctuaryY(60.5f), 0f), AbilityType.SpiritArc, "[E] Attune Spirit Arc Shrine", crystalMesh, mats);
+            BuildAbilityShrine(worldRoot.transform, new Vector3(88f, SampleSanctuaryY(88f), 0f), AbilityType.ChordSmash, "[E] Attune Chord Smash Shrine", crystalMesh, mats);
+
+            var targetBell = BuildResonanceBellTarget(worldRoot.transform, new Vector3(71.5f, 11.4f, 0f), bellMesh, NoteId.Mi, mats);
+
+            BuildSacredNote(worldRoot.transform, new Vector3(40f, SampleSanctuaryY(40f) + 1.6f, 0f), NoteId.Do, false, null, mats);
+            BuildSacredNote(worldRoot.transform, new Vector3(76f, SampleSanctuaryY(76f) + 1.7f, 0f), NoteId.Mi, true, targetBell, mats);
+            BuildSacredNote(worldRoot.transform, new Vector3(102f, SampleSanctuaryY(102f) + 1.8f, 0f), NoteId.Sol, false, null, mats);
+            BuildSacredNote(worldRoot.transform, new Vector3(122f, SampleSanctuaryY(122f) + 2.0f, 0f), NoteId.Si, false, null, mats);
+
+            BuildBeastEnemy(worldRoot.transform, new Vector3(20f, SampleSanctuaryY(20f), 0f), EnemyArchetype.LynxRonin, mats);
+            BuildBeastEnemy(worldRoot.transform, new Vector3(34f, SampleSanctuaryY(34f), 0f), EnemyArchetype.FerretNinja, mats);
+            BuildBeastEnemy(worldRoot.transform, new Vector3(69f, 9.2f, 0f), EnemyArchetype.WolfArcher, mats);
+            BuildBeastEnemy(worldRoot.transform, new Vector3(96f, SampleSanctuaryY(96f), 0f), EnemyArchetype.BoarBrute, mats);
+            BuildBeastEnemy(worldRoot.transform, new Vector3(111f, SampleSanctuaryY(111f), 0f), EnemyArchetype.LynxRonin, mats);
+            BuildBeastEnemy(worldRoot.transform, new Vector3(118f, SampleSanctuaryY(118f), 0f), EnemyArchetype.WolfArcher, mats);
+
+            // Towering Sanctum Gate & glowing Summit Portal right behind it at X ~ 128.5
+            var gate = BuildSanctumGate(worldRoot.transform, new Vector3(127f, SampleSanctuaryY(127f), 0f), mats);
+            BuildSanctumPortal(worldRoot.transform, new Vector3(129.0f, SampleSanctuaryY(129.0f) + 1.85f, 0f), crystalMesh, mats);
+
+            var cat = BuildSamuraiCat(new Vector3(2f, SampleSanctuaryY(2f) + 0.1f, 0f), slashMesh, mats);
+            followCam.Configure(cat.transform, backdrop.transform);
+
+            BuildEventSystem();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var canvasObj = CreateCanvasRoot();
+            BuildOriHud(canvasObj.transform, font);
+            var mapUi = BuildOriWorldMap(canvasObj.transform, font, isBossScene: false);
+
+            gm.ConfigureSceneRefs(cat, gate, null, null, null, mapUi);
+
+            EditorSceneManager.SaveScene(scene, MountainScenePath);
+        }
+
+        // ==================== SCENE 2: 02_BossSanctum ====================
+        private static void BuildBossSanctumScene(Mesh slashMesh, Dictionary<string, Material> mats)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Cool moonlit indigo-lavender twilight matching Bg_03_MoonlitBossSummit
+            var sun = BuildLightingAndPostProcess(
+                new Color(0.76f, 0.78f, 1.0f), 1.18f,
+                new Color(0.15f, 0.13f, 0.24f),
+                new Color(0.14f, 0.11f, 0.22f));
+
+            var cam = BuildMainCamera(new Vector3(3.5f, 6.8f, -17.0f), 4.5f, true);
+            var followCam = cam.GetComponent<OriFollowCamera>();
+
+            var backdrop = BuildParallaxBackdrop(
+                cam, mats["ParallaxBossSummit"], zDepth: 52f, parallax: 0.12f,
+                refX: 16f, refY: 6.5f, vertOffset: 1.6f,
+                enableCrossfade: false, breathingDrift: false);
+
+            var petalPs = BuildSakuraPetalSystem(cam.transform, mats["GlowPink"], 22f);
+
+            var mgrRoot = new GameObject("_Managers");
+            var gm = mgrRoot.AddComponent<GameManager>();
+            gm.ConfigureSceneRole(ArpeggioSceneRole.BossSanctum);
+            mgrRoot.AddComponent<GameFeelManager>();
+            var atmo = mgrRoot.AddComponent<AtmosphereManager>();
+            atmo.Configure(sun, mats["ParallaxBossSummit"], petalPs);
+
+            BuildStandaloneMusicManager();
+
+            var worldRoot = new GameObject("BossSummitWorld");
+            SpawnRibbon(worldRoot.transform, "Mountain_BossSummitTerrace", BossSummitProfile, mats, depthZ: 6.0f, bottomY: -12f);
+
+            BuildInvisibleWall(worldRoot.transform, "LeftBound", new Vector3(-4.2f, 10f, 0f));
+            BuildInvisibleWall(worldRoot.transform, "RightBound", new Vector3(32.5f, 10f, 0f));
+            BuildZoneTrigger(worldRoot.transform, "Zone_BossSanctum", new Vector3(14f, 8f, 0f), new Vector3(46f, 24f, 8f), SanctuaryZone.BossSanctum);
+
+            DecorateBossSummitWithQuaternius(worldRoot.transform, mats);
+            BuildForegroundSilhouettes(worldRoot.transform, new[] { -3.5f, 7.5f, 22.5f, 32.0f }, SampleBossY, mats);
+
+            // Shogun Kurokiba + 4-Pedestal Resonance Altar beneath the moonlit Great Sakura Spirit Tree
+            var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(19.5f, SampleBossY(19.5f), 0f), 2.0f, 27.0f, mats);
+            var altar = BuildResonanceAltar(worldRoot.transform, new Vector3(27.5f, SampleBossY(27.5f), 0f), mats);
+
+            var cat = BuildSamuraiCat(new Vector3(3.5f, SampleBossY(3.5f) + 0.1f, 0f), slashMesh, mats);
+            followCam.Configure(cat.transform, backdrop.transform);
+
+            BuildEventSystem();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var canvasObj = CreateCanvasRoot();
+            BuildOriHud(canvasObj.transform, font);
+            var mapUi = BuildOriWorldMap(canvasObj.transform, font, isBossScene: true);
+            var cutscene = BuildLayeredMangaCutscene(canvasObj.transform, font, includeIntro: false, includePreBoss: true, includeVictory: true);
+            BuildVictoryOverlay(canvasObj.transform, font);
+
+            gm.ConfigureSceneRefs(cat, null, boss, altar, cutscene, mapUi);
+
+            EditorSceneManager.SaveScene(scene, BossScenePath);
+        }
+
+        // ==================== SCREENSHOT CAPTURE ACROSS ALL 3 SCENES ====================
         public static void CaptureEditorPreviewScreenshots()
         {
             string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Docs", "Screenshots"));
             Directory.CreateDirectory(outDir);
 
+            // 1. 00_MainMenu Sanctuary Valley
+            EditorSceneManager.OpenScene(MainMenuScenePath, OpenSceneMode.Single);
             var cam = Camera.main;
-            if (cam == null) return;
-            var sky = GameObject.Find("SkyBackdrop");
-            var titleObj = GameObject.Find("TitleOverlay");
-            if (titleObj != null) titleObj.SetActive(false);
-
-            void Snap(Vector3 camPos, string filename, bool warmup = false)
+            if (cam != null)
             {
-                cam.transform.position = camPos;
-                cam.transform.rotation = Quaternion.Euler(4.5f, 0f, 0f);
-                if (sky != null) sky.transform.position = new Vector3(camPos.x, camPos.y + 4.5f, 52f);
-                if (warmup) RenderCameraToPng(cam, Path.Combine(outDir, filename), 1920, 1080);
-                RenderCameraToPng(cam, Path.Combine(outDir, filename), 1920, 1080);
+                cam.transform.position = new Vector3(0f, 3.6f, -15.0f);
+                cam.transform.rotation = Quaternion.Euler(2.5f, 0f, 0f);
+                var rig = Object.FindAnyObjectByType<ParallaxBackdropRig>();
+                if (rig != null) rig.SyncImmediate(cam);
+                RenderCameraToPng(cam, Path.Combine(outDir, "01_MainMenu_Sanctuary.png"), 1920, 1080); // Warmup
+                RenderCameraToPng(cam, Path.Combine(outDir, "01_MainMenu_Sanctuary.png"), 1920, 1080);
             }
 
-            // Shot 1: Courtyard Mountain Overlook (Samurai Cat + Sloped Hills + Quaternius Trees & Arches)
-            Snap(new Vector3(6.5f, 5.2f, -15.5f), "01_InitialSetup_Courtyard.png", warmup: true);
-            // Shot 2: Spring Mountain Climb (Sloped Terrain + Lynx Ronin + Wind Dash Shrine + Sakura)
-            Snap(new Vector3(26.0f, 6.8f, -16.5f), "02_SpringMountain_Climb.png");
-            // Shot 3: Chime Waterfall Gorge (Waterfall + Hanging Chime Bells + Wolf Archer + Island Shrine)
-            Snap(new Vector3(58.0f, 8.8f, -18.5f), "03_ChimeGorge_Waterfall.png");
-            // Shot 4: Moonlit Boss Mountain Summit (Shogun Kurokiba + Giant Sakura Tree + Temple Pillars + Altar)
-            Snap(new Vector3(143.5f, 13.4f, -18.5f), "04_BossSummit_Kurokiba.png");
-
-            if (titleObj != null) titleObj.SetActive(true);
-            var cat = Object.FindAnyObjectByType<SamuraiCatController>();
-            if (cat != null)
+            // 2 & 3. 01_MountainSanctuary (Courtyard/Climb & Chime Gorge Waterfall)
+            EditorSceneManager.OpenScene(MountainScenePath, OpenSceneMode.Single);
+            cam = Camera.main;
+            if (cam != null)
             {
-                cam.transform.position = cat.transform.position + new Vector3(0f, 2.4f, -14.8f);
+                var rig = Object.FindAnyObjectByType<ParallaxBackdropRig>();
+
+                // Shot 2: Mountain Climb & Courtyard (Valley Backdrop _Blend = 0)
+                cam.transform.position = new Vector3(11.5f, 5.2f, -15.5f);
                 cam.transform.rotation = Quaternion.Euler(4.5f, 0f, 0f);
-                if (sky != null) sky.transform.position = new Vector3(cam.transform.position.x, cam.transform.position.y + 4.5f, 52f);
+                if (rig != null) rig.SyncImmediate(cam);
+                RenderCameraToPng(cam, Path.Combine(outDir, "02_MountainClimb_Courtyard.png"), 1920, 1080);
+
+                // Shot 3: Chime Gorge Waterfall (Crossfade into Bg_02_ChimeGorgeWaterfall + Animated Waterfalls)
+                cam.transform.position = new Vector3(62.0f, 8.8f, -18.5f);
+                cam.transform.rotation = Quaternion.Euler(4.5f, 0f, 0f);
+                if (rig != null) rig.SyncImmediate(cam);
+                RenderCameraToPng(cam, Path.Combine(outDir, "03_ChimeGorge_Waterfall.png"), 1920, 1080);
             }
 
-            EditorSceneManager.SaveOpenScenes();
-            Debug.Log("[ArpeggioSceneBuilder] Captured 4 mountainous 2.5D screenshots to " + outDir);
+            // 4. 02_BossSanctum (Moonlit Boss Summit)
+            EditorSceneManager.OpenScene(BossScenePath, OpenSceneMode.Single);
+            cam = Camera.main;
+            if (cam != null)
+            {
+                var rig = Object.FindAnyObjectByType<ParallaxBackdropRig>();
+                cam.transform.position = new Vector3(15.5f, 7.6f, -18.0f);
+                cam.transform.rotation = Quaternion.Euler(4.5f, 0f, 0f);
+                if (rig != null) rig.SyncImmediate(cam);
+                RenderCameraToPng(cam, Path.Combine(outDir, "04_BossSummit_Moonlit.png"), 1920, 1080);
+            }
+
+            // Return cleanly to Main Menu without saving preview camera moves
+            EditorSceneManager.OpenScene(MainMenuScenePath, OpenSceneMode.Single);
+            Debug.Log("[ArpeggioSceneBuilder] Captured all 4 1920x1080 PNG screenshots across the 3 scenes to " + outDir);
         }
 
         private static void RenderCameraToPng(Camera cam, string filePath, int width, int height)
@@ -215,14 +389,16 @@ namespace Arpeggio.Editor
             Object.DestroyImmediate(tex);
         }
 
-        // ==================== EXACT TERRAIN HEIGHT SAMPLER ====================
-        private static float SampleTerrainY(float x)
+        // ==================== TERRAIN HEIGHT SAMPLERS ====================
+        private static float SampleSanctuaryY(float x)
         {
             if (x <= 43f) return SampleProfile(WestMountainProfile, x);
             if (x >= 56f && x <= 65f) return SampleProfile(GorgeIslandProfile, x);
-            if (x >= 73f) return SampleProfile(EastSummitProfile, x);
+            if (x >= 73f) return SampleProfile(EastMountainProfile, x);
             return 6.0f;
         }
+
+        private static float SampleBossY(float x) => SampleProfile(BossSummitProfile, x);
 
         private static float SampleProfile(Vector2[] pts, float x)
         {
@@ -247,17 +423,22 @@ namespace Arpeggio.Editor
 
         private static void ConfigureTextureImporters()
         {
-            foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Textures/Story" }))
+            foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Textures/Backdrops", "Assets/Textures/Story" }))
             {
                 var imp = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) as TextureImporter;
                 if (imp != null)
                 {
                     imp.textureType = TextureImporterType.Default;
+                    imp.sRGBTexture = true;
                     imp.wrapMode = TextureWrapMode.Clamp;
+                    imp.filterMode = FilterMode.Bilinear;
+                    imp.npotScale = TextureImporterNPOTScale.None;
+                    imp.mipmapEnabled = false;
                     imp.maxTextureSize = 2048;
                     imp.SaveAndReimport();
                 }
             }
+
             foreach (var g in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Textures/Characters" }))
             {
                 var imp = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) as TextureImporter;
@@ -267,7 +448,7 @@ namespace Arpeggio.Editor
                     imp.spriteImportMode = SpriteImportMode.Single;
                     imp.alphaIsTransparency = true;
                     imp.spritePixelsPerUnit = 260f;
-                    imp.spritePivot = new Vector2(0.5f, 0.0f); // Bottom-center feet pivot!
+                    imp.spritePivot = new Vector2(0.5f, 0.0f);
                     imp.filterMode = FilterMode.Bilinear;
                     imp.mipmapEnabled = false;
                     var settings = new TextureImporterSettings();
@@ -284,11 +465,21 @@ namespace Arpeggio.Editor
         private static Dictionary<string, Material> CreateMaterials()
         {
             var soft = Shader.Find("Arpeggio/SoftPainterly") ?? Shader.Find("Universal Render Pipeline/Lit");
-            var sky = Shader.Find("Arpeggio/SkyBackdrop") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            var parallaxSh = Shader.Find("Arpeggio/ParallaxBackdrop") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            var waterfallSh = Shader.Find("Arpeggio/AnimatedWaterfall") ?? Shader.Find("Universal Render Pipeline/Unlit");
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
 
+            var bgValley = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Backdrops/Bg_01_SanctuaryValley.jpg");
+            var bgWaterfall = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Backdrops/Bg_02_ChimeGorgeWaterfall.jpg");
+            var bgBoss = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Backdrops/Bg_03_MoonlitBossSummit.jpg");
+
             var d = new Dictionary<string, Material>();
-            d["Sky"] = MakeMat("Mat_SkyBackdrop", sky, Color.white);
+            d["ParallaxMenu"] = MakeParallaxMat("Mat_ParallaxMenu", parallaxSh, bgValley, bgValley, new Color(0.32f, 0.26f, 0.42f, 0.36f));
+            d["ParallaxSanctuary"] = MakeParallaxMat("Mat_ParallaxSanctuary", parallaxSh, bgValley, bgWaterfall, new Color(0.24f, 0.30f, 0.46f, 0.42f));
+            d["ParallaxBossSummit"] = MakeParallaxMat("Mat_ParallaxBossSummit", parallaxSh, bgBoss, bgBoss, new Color(0.22f, 0.20f, 0.36f, 0.44f));
+
+            d["AnimatedWaterfall"] = MakeWaterfallMat("Mat_AnimatedWaterfall", waterfallSh);
+
             d["CliffRock"] = MakeSoftMat("Mat_CliffRock", soft, new Color(0.22f, 0.19f, 0.27f), new Color(0.11f, 0.10f, 0.18f), new Color(0.85f, 0.72f, 0.78f), 0.35f, 0.72f);
             d["MossTop"] = MakeSoftMat("Mat_MossTop", soft, new Color(0.28f, 0.44f, 0.32f), new Color(0.14f, 0.22f, 0.26f), new Color(0.88f, 0.96f, 0.78f), 0.55f, 0.25f);
             d["RockMossy"] = MakeSoftMat("Mat_RockMossy", soft, new Color(0.36f, 0.34f, 0.40f), new Color(0.16f, 0.15f, 0.24f), new Color(0.95f, 0.84f, 0.86f), 0.42f, 0.52f);
@@ -299,21 +490,47 @@ namespace Arpeggio.Editor
             d["FoliageGreen"] = MakeSoftMat("Mat_FoliageGreen", soft, new Color(0.24f, 0.46f, 0.34f), new Color(0.12f, 0.22f, 0.24f), new Color(0.75f, 0.95f, 0.76f), 0.50f, 0.30f);
             d["ToriiRed"] = MakeSoftMat("Mat_ToriiRed", soft, new Color(0.74f, 0.20f, 0.20f), new Color(0.28f, 0.10f, 0.18f), new Color(1f, 0.72f, 0.62f), 0.40f, 0.35f);
             d["FgSilhouette"] = MakeSoftMat("Mat_FgSilhouette", soft, new Color(0.07f, 0.06f, 0.11f), new Color(0.04f, 0.04f, 0.08f), new Color(0.36f, 0.26f, 0.38f), 0.20f, 0.75f);
-            d["BgMountainNear"] = MakeSoftMat("Mat_BgMountainNear", soft, new Color(0.28f, 0.22f, 0.35f), new Color(0.18f, 0.14f, 0.26f), new Color(0.86f, 0.66f, 0.74f), 0.25f, 0.40f);
-            d["BgMountainFar"] = MakeSoftMat("Mat_BgMountainFar", soft, new Color(0.44f, 0.33f, 0.46f), new Color(0.30f, 0.22f, 0.38f), new Color(0.96f, 0.78f, 0.76f), 0.18f, 0.20f);
-            d["Waterfall"] = MakeTransparentMat("Mat_Waterfall", new Color(0.68f, 0.88f, 1.0f, 0.52f));
 
             d["GoldNote"] = MakeSoftMat("Mat_GoldNote", soft, new Color(1.0f, 0.85f, 0.32f), new Color(0.65f, 0.45f, 0.15f), Color.white, 1.0f, 0.05f, new Color(1f, 0.82f, 0.24f) * 1.55f);
             d["ChimeBell"] = MakeSoftMat("Mat_ChimeBell", soft, new Color(0.96f, 0.78f, 0.34f), new Color(0.45f, 0.32f, 0.16f), Color.white, 0.95f, 0.15f, new Color(1f, 0.78f, 0.28f) * 0.95f);
             d["ShrineCyan"] = MakeSoftMat("Mat_ShrineCyan", soft, new Color(0.35f, 0.92f, 1.0f), new Color(0.18f, 0.48f, 0.65f), Color.white, 1.1f, 0.05f, new Color(0.30f, 0.88f, 1.0f) * 1.5f);
             d["LanternGlow"] = MakeSoftMat("Mat_LanternGlow", soft, new Color(1.0f, 0.86f, 0.50f), new Color(0.8f, 0.55f, 0.25f), Color.white, 0.5f, 0.0f, new Color(1.0f, 0.78f, 0.35f) * 1.85f);
             d["VioletBarrier"] = MakeTransparentMat("Mat_VioletBarrier", new Color(0.62f, 0.25f, 0.95f, 0.32f));
+            d["PortalCore"] = MakeTransparentMat("Mat_PortalCore", new Color(0.42f, 0.92f, 1.0f, 0.58f));
             d["GlowCyan"] = MakeMat("Mat_GlowCyan", unlit, new Color(0.45f, 0.96f, 1.0f) * 1.7f);
             d["GlowPink"] = MakeMat("Mat_GlowPink", unlit, new Color(1.0f, 0.78f, 0.88f) * 1.3f);
             d["ContactShadow"] = MakeTransparentMat("Mat_ContactShadow", new Color(0.05f, 0.04f, 0.08f, 0.55f));
             d["HpRed"] = MakeMat("Mat_HpRed", unlit, new Color(0.95f, 0.30f, 0.32f));
             d["HpBg"] = MakeMat("Mat_HpBg", unlit, new Color(0.10f, 0.10f, 0.14f));
             return d;
+        }
+
+        private static Material MakeParallaxMat(string name, Shader shader, Texture2D mainTex, Texture2D secondTex, Color mistCol)
+        {
+            var mat = MakeMat(name, shader, Color.white);
+            if (mat.HasProperty("_MainTex") && mainTex != null) mat.SetTexture("_MainTex", mainTex);
+            if (mat.HasProperty("_SecondTex") && secondTex != null) mat.SetTexture("_SecondTex", secondTex);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_Tint")) mat.SetColor("_Tint", new Color(1f, 0.99f, 0.98f, 1f));
+            if (mat.HasProperty("_Brightness")) mat.SetFloat("_Brightness", 1.04f);
+            if (mat.HasProperty("_MistColor")) mat.SetColor("_MistColor", mistCol);
+            if (mat.HasProperty("_MistHeight")) mat.SetFloat("_MistHeight", 0.20f);
+            if (mat.HasProperty("_MistSpeed")) mat.SetFloat("_MistSpeed", 0.06f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material MakeWaterfallMat(string name, Shader shader)
+        {
+            var mat = MakeMat(name, shader, new Color(0.24f, 0.78f, 0.94f, 0.68f));
+            if (mat.HasProperty("_WaterColor")) mat.SetColor("_WaterColor", new Color(0.24f, 0.78f, 0.94f, 0.68f));
+            if (mat.HasProperty("_FoamColor")) mat.SetColor("_FoamColor", new Color(0.86f, 0.99f, 1.0f, 1.0f));
+            if (mat.HasProperty("_ScrollSpeed")) mat.SetFloat("_ScrollSpeed", 2.2f);
+            if (mat.HasProperty("_StreakDensity")) mat.SetFloat("_StreakDensity", 18.0f);
+            if (mat.HasProperty("_FoamPulse")) mat.SetFloat("_FoamPulse", 1.45f);
+            if (mat.HasProperty("_EdgeSoftness")) mat.SetFloat("_EdgeSoftness", 0.24f);
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static Material MakeMat(string name, Shader shader, Color baseCol)
@@ -323,7 +540,7 @@ namespace Arpeggio.Editor
             if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, path); }
             else mat.shader = shader;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseCol);
-            else mat.color = baseCol;
+            else if (mat.HasProperty("_Color")) mat.color = baseCol;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -355,22 +572,22 @@ namespace Arpeggio.Editor
             return mat;
         }
 
-        // ==================== LIGHTING, SKY & POST-PROCESSING ====================
-        private static Light BuildLightingAndPostProcess()
+        // ==================== LIGHTING, CAMERA, BACKDROP & PETALS ====================
+        private static Light BuildLightingAndPostProcess(Color sunCol, float sunIntensity, Color ambientCol, Color fogCol)
         {
             var lightObj = new GameObject("Directional Light");
             var sun = lightObj.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1.0f, 0.88f, 0.78f);
-            sun.intensity = 1.42f;
+            sun.color = sunCol;
+            sun.intensity = sunIntensity;
             sun.shadows = LightShadows.Soft;
             lightObj.transform.rotation = Quaternion.Euler(32f, -28f, 0f);
 
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.24f, 0.19f, 0.28f);
+            RenderSettings.ambientLight = ambientCol;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.32f, 0.23f, 0.33f);
+            RenderSettings.fogColor = fogCol;
             RenderSettings.fogStartDistance = 18f;
             RenderSettings.fogEndDistance = 85f;
 
@@ -388,7 +605,7 @@ namespace Arpeggio.Editor
             bloom.scatter.overrideState = true; bloom.scatter.value = 0.72f;
 
             var vig = profile.Add<Vignette>(true);
-            vig.intensity.overrideState = true; vig.intensity.value = 0.26f;
+            vig.intensity.overrideState = true; vig.intensity.value = 0.24f;
             vig.smoothness.overrideState = true; vig.smoothness.value = 0.48f;
             vig.color.overrideState = true; vig.color.value = new Color(0.05f, 0.04f, 0.11f);
 
@@ -401,20 +618,58 @@ namespace Arpeggio.Editor
             return sun;
         }
 
-        private static GameObject BuildSkyBackdrop(Material skyMat)
+        private static Camera BuildMainCamera(Vector3 pos, float pitchDegrees, bool addFollowCamera)
         {
-            var sky = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            sky.name = "SkyBackdrop";
-            Object.DestroyImmediate(sky.GetComponent<Collider>());
-            sky.transform.position = new Vector3(0f, 8f, 52f);
-            sky.transform.localScale = new Vector3(240f, 120f, 1f);
-            var mr = sky.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = skyMat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            return sky;
+            var camObj = new GameObject("Main Camera") { tag = "MainCamera" };
+            camObj.transform.position = pos;
+            camObj.transform.rotation = Quaternion.Euler(pitchDegrees, 0f, 0f);
+
+            var cam = camObj.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.09f, 0.18f);
+            cam.fieldOfView = 42f;
+            cam.nearClipPlane = 0.3f;
+            cam.farClipPlane = 180f;
+
+            var camData = camObj.AddComponent<UniversalAdditionalCameraData>();
+            camData.renderPostProcessing = true;
+            camObj.AddComponent<AudioListener>();
+
+            if (addFollowCamera)
+                camObj.AddComponent<OriFollowCamera>();
+
+            return cam;
         }
 
-        private static ParticleSystem BuildSakuraPetalSystem(Transform parent, Material petalMat)
+        private static GameObject BuildParallaxBackdrop(
+            Camera cam, Material backdropMat, float zDepth, float parallax,
+            float refX, float refY, float vertOffset,
+            bool enableCrossfade, float startX = 42f, float endX = 74f, bool breathingDrift = false)
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "ParallaxBackdropQuad";
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+
+            // True 16:9 aspect scale large enough to absorb 0.12x parallax offsets & camera zoom with zero edge clipping
+            quad.transform.localScale = new Vector3(128f, 72f, 1f);
+            var mr = quad.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = backdropMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            var rig = quad.AddComponent<ParallaxBackdropRig>();
+            rig.Configure(cam, mr, zDepth, parallax, refX, refY, vertOffset, enableCrossfade, startX, endX, breathingDrift);
+            rig.SyncImmediate(cam);
+            return quad;
+        }
+
+        private static void BuildStandaloneMusicManager()
+        {
+            var musicRoot = new GameObject("_MusicManager");
+            musicRoot.AddComponent<ArpeggioMusicManager>();
+        }
+
+        private static ParticleSystem BuildSakuraPetalSystem(Transform parent, Material petalMat, float rate)
         {
             var go = new GameObject("SakuraPetals");
             go.transform.SetParent(parent);
@@ -428,7 +683,7 @@ namespace Arpeggio.Editor
             main.startColor = new Color(1f, 0.80f, 0.88f, 0.9f);
             main.maxParticles = 160;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            var em = ps.emission; em.rateOverTime = 18f;
+            var em = ps.emission; em.rateOverTime = rate;
             var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(34f, 2f, 14f);
             var vel = ps.velocityOverLifetime; vel.enabled = true;
             vel.x = new ParticleSystem.MinMaxCurve(-2.4f, -1.0f);
@@ -438,91 +693,61 @@ namespace Arpeggio.Editor
             return ps;
         }
 
-        // ==================== SCULPTED MOUNTAINOUS TERRAIN ====================
-        private static void BuildMountainTerrain(Transform root, Dictionary<string, Material> mats)
+        // ==================== SCENE 1 TERRAIN, WATERFALLS & PROPS ====================
+        private static void BuildMountainSanctuaryTerrain(Transform root, Dictionary<string, Material> mats)
         {
             var terrainRoot = new GameObject("SculptedMountainTerrain");
             terrainRoot.transform.SetParent(root);
 
             SpawnRibbon(terrainRoot.transform, "Mountain_WestSpring", WestMountainProfile, mats);
             SpawnRibbon(terrainRoot.transform, "Mountain_GorgeSpire", GorgeIslandProfile, mats);
-            SpawnRibbon(terrainRoot.transform, "Mountain_EastSummit", EastSummitProfile, mats);
+            SpawnRibbon(terrainRoot.transform, "Mountain_EastMountain", EastMountainProfile, mats);
 
-            // High Cliff Ledge for Wolf Archer overlooking Chime Waterfall Gorge!
             Vector2[] archerCliff = { new Vector2(66.5f, 9.0f), new Vector2(70f, 9.2f), new Vector2(72.5f, 9.0f) };
             SpawnRibbon(terrainRoot.transform, "Ledge_ArcherCrag", archerCliff, mats, depthZ: 4.0f, bottomY: 6.2f);
 
-            // Upper rocky shrine perch over Spring Foothills
             Vector2[] springCrag = { new Vector2(15f, 5.2f), new Vector2(18.5f, 5.4f), new Vector2(21.5f, 5.1f) };
             SpawnRibbon(terrainRoot.transform, "Ledge_SpringCrag", springCrag, mats, depthZ: 3.6f, bottomY: 3.9f);
 
-            // Boundary Walls
             BuildInvisibleWall(terrainRoot.transform, "LeftBound", new Vector3(-11f, 8f, 0f));
-            BuildInvisibleWall(terrainRoot.transform, "RightBound", new Vector3(160f, 14f, 0f));
+            BuildInvisibleWall(terrainRoot.transform, "RightBound", new Vector3(132.5f, 14f, 0f));
 
-            // Zone Triggers for Ori World Map Discovery & Atmosphere Shifts
             BuildZoneTrigger(root, "Zone_Courtyard", new Vector3(1f, 6f, 0f), new Vector3(24f, 16f, 8f), SanctuaryZone.Courtyard);
             BuildZoneTrigger(root, "Zone_SpringGarden", new Vector3(28f, 8f, 0f), new Vector3(30f, 18f, 8f), SanctuaryZone.SpringGarden);
             BuildZoneTrigger(root, "Zone_ChimeGorge", new Vector3(58f, 10f, 0f), new Vector3(30f, 22f, 8f), SanctuaryZone.ChimeGorge);
             BuildZoneTrigger(root, "Zone_LanternTerrace", new Vector3(90f, 8f, 0f), new Vector3(30f, 18f, 8f), SanctuaryZone.LanternTerrace);
-            BuildZoneTrigger(root, "Zone_SilentBridge", new Vector3(116f, 10f, 0f), new Vector3(22f, 20f, 8f), SanctuaryZone.SilentBridge);
-            BuildZoneTrigger(root, "Zone_BossSanctum", new Vector3(144f, 14f, 0f), new Vector3(36f, 22f, 8f), SanctuaryZone.BossSanctum);
+            BuildZoneTrigger(root, "Zone_SilentBridge", new Vector3(118f, 10f, 0f), new Vector3(24f, 20f, 8f), SanctuaryZone.SilentBridge);
         }
 
-        private static void SpawnRibbon(Transform parent, string name, Vector2[] profile, Dictionary<string, Material> mats, float depthZ = 5.6f, float bottomY = -12f)
+        private static void BuildChimeGorgeWaterfalls(Transform root, Dictionary<string, Material> mats)
         {
-            var mesh = ArpeggioMeshFactory.BuildAndSaveMountainRibbon($"Mesh_{name}", profile, depthZ, bottomY);
-            var go = new GameObject(name);
-            go.transform.SetParent(parent);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = new[] { mats["MossTop"], mats["CliffRock"] };
-            var mc = go.AddComponent<MeshCollider>();
-            mc.sharedMesh = mesh;
-        }
+            var wfRoot = new GameObject("ChimeGorge_AnimatedWaterfalls");
+            wfRoot.transform.SetParent(root);
 
-        private static void BuildParallaxMountainsAndWaterfall(Transform root, Mesh ridgeMesh, Dictionary<string, Material> mats)
-        {
-            var bg = new GameObject("ParallaxBackdrop");
-            bg.transform.SetParent(root);
-
-            // Towering multi-layered Japanese mountain ridges rising naturally with elevation!
-            for (int i = 0; i < 7; i++)
+            (Vector3 pos, Vector3 scale)[] cascades =
             {
-                float rx = -15f + i * 32f;
-                float ry = (i >= 4) ? 2.5f : -2.0f;
-                var far = new GameObject($"FarMountain_{i}");
-                far.transform.SetParent(bg.transform);
-                far.transform.position = new Vector3(rx, ry, 34f + (i % 2) * 6f);
-                far.transform.localScale = new Vector3(1.25f, 1.55f, 1f);
-                far.AddComponent<MeshFilter>().sharedMesh = ridgeMesh;
-                far.AddComponent<MeshRenderer>().sharedMaterial = mats["BgMountainFar"];
+                (new Vector3(49.2f, 3.8f, 8.2f), new Vector3(6.2f, 22f, 1f)),
+                (new Vector3(54.2f, 5.2f, 11.4f), new Vector3(7.6f, 26f, 1f)),
+                (new Vector3(68.2f, 3.6f, 9.6f), new Vector3(5.4f, 22f, 1f))
+            };
 
-                var mid = new GameObject($"MidMountain_{i}");
-                mid.transform.SetParent(bg.transform);
-                mid.transform.position = new Vector3(rx + 10f, ry - 1.5f, 20f + (i % 2) * 4f);
-                mid.transform.localScale = new Vector3(0.95f, 1.05f, 1f);
-                mid.AddComponent<MeshFilter>().sharedMesh = ridgeMesh;
-                mid.AddComponent<MeshRenderer>().sharedMaterial = mats["BgMountainNear"];
+            for (int i = 0; i < cascades.Length; i++)
+            {
+                var wf = Prim(PrimitiveType.Quad, wfRoot.transform, cascades[i].pos, cascades[i].scale, mats["AnimatedWaterfall"], false);
+                wf.name = $"AnimatedWaterfall_{i}";
+                wf.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+                var glow = new GameObject($"WaterfallGlow_{i}").AddComponent<Light>();
+                glow.transform.SetParent(wfRoot.transform);
+                glow.transform.position = new Vector3(cascades[i].pos.x, cascades[i].pos.y + 3.5f, 3.8f);
+                glow.type = LightType.Point;
+                glow.color = new Color(0.45f, 0.92f, 1.0f);
+                glow.range = 17f;
+                glow.intensity = 3.0f;
             }
-
-            // Misty deep valley abyss floor (no flat sky showing below canyons!)
-            Prim(PrimitiveType.Cube, bg.transform, new Vector3(75f, -9f, 14f), new Vector3(260f, 14f, 44f), mats["BgMountainNear"], false);
-
-            // Shimmering Misty Waterfall cascading down Chime Gorge!
-            var wf = Prim(PrimitiveType.Quad, bg.transform, new Vector3(54f, 5.5f, 7.5f), new Vector3(7.5f, 24f, 1f), mats["Waterfall"], false);
-            wf.name = "GorgeWaterfall";
-            var wfMist = new GameObject("WaterfallGlow").AddComponent<Light>();
-            wfMist.transform.SetParent(bg.transform);
-            wfMist.transform.position = new Vector3(54f, 7.5f, 4f);
-            wfMist.type = LightType.Point;
-            wfMist.color = new Color(0.65f, 0.90f, 1.0f);
-            wfMist.range = 16f;
-            wfMist.intensity = 3.2f;
         }
 
-        // ==================== REAL CC0 QUATERNIUS 3D MODELS ====================
-        private static void DecorateWithQuaterniusCC0Assets(Transform root, Dictionary<string, Material> mats)
+        private static void DecorateSanctuaryWithQuaternius(Transform root, Dictionary<string, Material> mats)
         {
             var deco = new GameObject("QuaterniusCC0_Environment");
             deco.transform.SetParent(root);
@@ -553,67 +778,52 @@ namespace Arpeggio.Editor
                 "Assets/ThirdParty/Quaternius/Platformer/Grass1.fbx",
             };
 
-            // 1. Real 3D Quaternius Cherry-Blossom Trees rooted cleanly on the mountain hillsides!
-            float[] treeXs = { -5f, 5f, 13f, 22f, 32f, 41f, 59f, 75f, 84f, 94f, 106f, 117f, 132f, 155f };
+            float[] treeXs = { -5f, 5f, 13f, 22f, 32f, 41f, 59f, 75f, 84f, 94f, 106f, 117f, 132.5f };
             for (int i = 0; i < treeXs.Length; i++)
             {
                 float x = treeXs[i];
-                float y = SampleTerrainY(x) - 0.35f;
-                float z = (i % 2 == 0) ? 3.8f : 6.8f;
-                float scale = (i % 3 == 0) ? 1.55f : 1.15f;
+                float y = SampleSanctuaryY(x) - 0.35f;
+                float z = (i % 2 == 0) ? 3.8f : 6.4f;
+                float scale = (i % 3 == 0) ? 1.50f : 1.15f;
                 var t = SpawnQuaterniusModel(sakuraTreePaths[i % sakuraTreePaths.Length], deco.transform, new Vector3(x, y, z), Quaternion.Euler(0f, i * 47f, 0f), scale);
                 if (t != null) RetintTreeToSakura(t, mats["Bark"], i % 2 == 0 ? mats["SakuraPink"] : mats["SakuraDeep"]);
             }
 
-            // 2. Real 3D Quaternius Rocks & Boulders sculpting jagged mountain cliffs!
-            for (float x = -8f; x <= 156f; x += 6.5f)
+            for (float x = -8f; x <= 132f; x += 6.5f)
             {
                 if (x > 43.5f && x < 55.5f) continue;
                 if (x > 65.5f && x < 72.5f) continue;
-                float y = SampleTerrainY(x);
+                float y = SampleSanctuaryY(x);
                 int idx = Mathf.Abs(Mathf.RoundToInt(x)) % rockPaths.Length;
-                // Back cliff boulders
                 var rBack = SpawnQuaterniusModel(rockPaths[idx], deco.transform, new Vector3(x, y - 0.3f, 3.1f + (idx % 2) * 1.4f), Quaternion.Euler(0f, x * 23f, 0f), 1.3f + (idx % 3) * 0.45f);
                 if (rBack != null) ApplyMaterialAll(rBack, mats["RockMossy"]);
-                // Rocky lip trim along front cliff edge
                 var rEdge = SpawnQuaterniusModel(rockPaths[(idx + 1) % rockPaths.Length], deco.transform, new Vector3(x + 1.5f, y - 1.15f, -2.5f), Quaternion.Euler(0f, x * 37f, 0f), 1.15f);
                 if (rEdge != null) ApplyMaterialAll(rEdge, mats["CliffRock"]);
             }
 
-            // 3. Real 3D Quaternius Bushes, Grass, Flowers & Mushrooms along the mossy mountain trail!
-            for (float x = -4f; x <= 152f; x += 4.2f)
+            for (float x = -4f; x <= 130f; x += 4.2f)
             {
                 if (x > 42.5f && x < 56.5f) continue;
                 if (x > 64.5f && x < 73.5f) continue;
-                float y = SampleTerrainY(x);
+                float y = SampleSanctuaryY(x);
                 int idx = Mathf.Abs(Mathf.RoundToInt(x * 3f)) % foliagePaths.Length;
                 float z = (idx % 2 == 0) ? 1.85f : -1.65f;
                 var f = SpawnQuaterniusModel(foliagePaths[idx], deco.transform, new Vector3(x, y - 0.05f, z), Quaternion.Euler(0f, x * 41f, 0f), idx < 2 ? 0.85f : 1.0f);
                 if (f != null) ApplyMaterialAll(f, idx == 2 || idx == 3 ? mats["SakuraPink"] : (idx == 4 ? mats["LanternGlow"] : mats["FoliageGreen"]));
             }
 
-            // 4. Real 3D Quaternius Stone Arches, Columns, Stairs & Glowing Torches!
             float[] archXs = { 10.5f, 82.0f, 114.5f };
             foreach (float ax in archXs)
             {
-                var arch = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Arch.fbx", deco.transform, new Vector3(ax, SampleTerrainY(ax) - 0.1f, 2.3f), Quaternion.Euler(0f, 0f, 0f), 1.45f);
+                var arch = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Arch.fbx", deco.transform, new Vector3(ax, SampleSanctuaryY(ax) - 0.1f, 2.3f), Quaternion.identity, 1.45f);
                 if (arch != null) ApplyMaterialAll(arch, mats["TempleStone"]);
             }
 
-            // Ancient Columns framing Shogun Kurokiba's Moonlit Boss Summit!
-            float[] colXs = { 131f, 136f, 145f, 154f };
-            foreach (float cx in colXs)
-            {
-                var col = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Column.fbx", deco.transform, new Vector3(cx, SampleTerrainY(cx) - 0.1f, 3.2f), Quaternion.identity, 1.65f);
-                if (col != null) ApplyMaterialAll(col, mats["TempleStone"]);
-            }
-
-            // Warm Glowing Quaternius Torches along the winding mountain sanctuary!
-            float[] torchXs = { -1f, 10f, 24f, 37f, 58f, 77f, 92f, 108f, 120f, 133f, 146f };
+            float[] torchXs = { -1f, 10f, 24f, 37f, 58f, 77f, 92f, 108f, 120f, 126f };
             for (int i = 0; i < torchXs.Length; i++)
             {
                 float tx = torchXs[i];
-                float ty = SampleTerrainY(tx);
+                float ty = SampleSanctuaryY(tx);
                 var torch = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Torch.fbx", deco.transform, new Vector3(tx, ty + 0.9f, 2.1f), Quaternion.identity, 1.35f);
                 if (torch != null) ApplyMaterialAll(torch, mats["TempleStone"]);
                 Prim(PrimitiveType.Sphere, deco.transform, new Vector3(tx, ty + 1.65f, 2.1f), Vector3.one * 0.28f, mats["LanternGlow"], false);
@@ -622,22 +832,91 @@ namespace Arpeggio.Editor
                     var l = new GameObject($"TorchLight_{i}").AddComponent<Light>();
                     l.transform.SetParent(deco.transform);
                     l.transform.position = new Vector3(tx, ty + 1.8f, 1.2f);
-                    l.type = LightType.Point;
-                    l.color = new Color(1f, 0.76f, 0.40f);
-                    l.range = 10f;
-                    l.intensity = 2.8f;
+                    l.type = LightType.Point; l.color = new Color(1f, 0.76f, 0.40f); l.range = 10f; l.intensity = 2.8f;
                 }
             }
         }
 
-        private static void BuildForegroundSilhouettes(Transform root, Dictionary<string, Material> mats)
+        // ==================== SCENE 2 BOSS SUMMIT PROPS ====================
+        private static void DecorateBossSummitWithQuaternius(Transform root, Dictionary<string, Material> mats)
+        {
+            var deco = new GameObject("QuaterniusCC0_BossArena");
+            deco.transform.SetParent(root);
+
+            // Ancient Summit Entrance Arch behind Kuro-Neko
+            var entrance = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Arch_Door.fbx", deco.transform, new Vector3(-2.0f, SampleBossY(-2.0f) - 0.1f, 0f), Quaternion.Euler(0f, 90f, 0f), 1.85f);
+            if (entrance != null) ApplyMaterialAll(entrance, mats["TempleStone"]);
+
+            // Ancient Stone Columns framing the duel while keeping the central Full Moon & Great Sakura Spirit Tree vista unobstructed
+            float[] colXs = { 1.0f, 6.2f, 24.5f, 30.8f };
+            string[] colPaths = { "Assets/ThirdParty/Quaternius/Dungeon/Column.fbx", "Assets/ThirdParty/Quaternius/Dungeon/Column2.fbx" };
+            for (int i = 0; i < colXs.Length; i++)
+            {
+                float cx = colXs[i];
+                var col = SpawnQuaterniusModel(colPaths[i % colPaths.Length], deco.transform, new Vector3(cx, SampleBossY(cx) - 0.1f, 3.2f + (i % 2) * 0.8f), Quaternion.Euler(0f, i * 18f, 0f), 1.65f);
+                if (col != null) ApplyMaterialAll(col, mats["TempleStone"]);
+            }
+
+            // Side blossom trees framing only the far left & right summit edges
+            var leftTree = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/FantasyNature/SmallTree.fbx", deco.transform, new Vector3(-5.0f, SampleBossY(-5.0f) - 0.2f, 4.4f), Quaternion.Euler(0f, 35f, 0f), 1.35f);
+            if (leftTree != null) RetintTreeToSakura(leftTree, mats["Bark"], mats["SakuraDeep"]);
+            var rightTree = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/FantasyNature/Tree.fbx", deco.transform, new Vector3(32.5f, SampleBossY(32.5f) - 0.2f, 4.8f), Quaternion.Euler(0f, -25f, 0f), 1.45f);
+            if (rightTree != null) RetintTreeToSakura(rightTree, mats["Bark"], mats["SakuraPink"]);
+
+            // Sculpted boulders & flowers along the summit rock terrace
+            string[] rockPaths =
+            {
+                "Assets/ThirdParty/Quaternius/Platformer/Rock1.fbx",
+                "Assets/ThirdParty/Quaternius/Platformer/Rock2.fbx",
+                "Assets/ThirdParty/Quaternius/Platformer/Rock3.fbx",
+                "Assets/ThirdParty/Quaternius/Platformer/Rock4.fbx"
+            };
+            for (float x = -7f; x <= 34f; x += 5.2f)
+            {
+                float y = SampleBossY(x);
+                int idx = Mathf.Abs(Mathf.RoundToInt(x)) % rockPaths.Length;
+                var rBack = SpawnQuaterniusModel(rockPaths[idx], deco.transform, new Vector3(x, y - 0.35f, 3.3f), Quaternion.Euler(0f, x * 29f, 0f), 1.25f);
+                if (rBack != null) ApplyMaterialAll(rBack, mats["RockMossy"]);
+                var rFront = SpawnQuaterniusModel(rockPaths[(idx + 1) % rockPaths.Length], deco.transform, new Vector3(x + 1.4f, y - 1.15f, -2.6f), Quaternion.Euler(0f, x * 41f, 0f), 1.15f);
+                if (rFront != null) ApplyMaterialAll(rFront, mats["CliffRock"]);
+            }
+
+            // Glowing torches across the moonlit arena
+            float[] torchXs = { 0.0f, 7.8f, 15.5f, 23.2f, 29.8f };
+            for (int i = 0; i < torchXs.Length; i++)
+            {
+                float tx = torchXs[i];
+                float ty = SampleBossY(tx);
+                var torch = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Torch.fbx", deco.transform, new Vector3(tx, ty + 0.9f, 2.3f), Quaternion.identity, 1.38f);
+                if (torch != null) ApplyMaterialAll(torch, mats["TempleStone"]);
+                Prim(PrimitiveType.Sphere, deco.transform, new Vector3(tx, ty + 1.65f, 2.3f), Vector3.one * 0.28f, mats["LanternGlow"], false);
+
+                var l = new GameObject($"BossTorchLight_{i}").AddComponent<Light>();
+                l.transform.SetParent(deco.transform);
+                l.transform.position = new Vector3(tx, ty + 1.9f, 1.2f);
+                l.type = LightType.Point; l.color = new Color(1f, 0.76f, 0.42f); l.range = 11f; l.intensity = 2.8f;
+            }
+        }
+
+        private static void SpawnRibbon(Transform parent, string name, Vector2[] profile, Dictionary<string, Material> mats, float depthZ = 5.6f, float bottomY = -12f)
+        {
+            var mesh = ArpeggioMeshFactory.BuildAndSaveMountainRibbon($"Mesh_{name}", profile, depthZ, bottomY);
+            var go = new GameObject(name);
+            go.transform.SetParent(parent);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = new[] { mats["MossTop"], mats["CliffRock"] };
+            var mc = go.AddComponent<MeshCollider>();
+            mc.sharedMesh = mesh;
+        }
+
+        private static void BuildForegroundSilhouettes(Transform root, float[] fgXs, System.Func<float, float> sampleY, Dictionary<string, Material> mats)
         {
             var fg = new GameObject("OriForegroundSilhouettes");
             fg.transform.SetParent(root);
-            float[] fgXs = { -4f, 16f, 43f, 74f, 103f, 134f };
             for (int i = 0; i < fgXs.Length; i++)
             {
-                float y = SampleTerrainY(fgXs[i]) - 2.4f;
+                float y = sampleY(fgXs[i]) - 2.4f;
                 var rock = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Platformer/Rock2.fbx", fg.transform, new Vector3(fgXs[i], y, -4.6f), Quaternion.Euler(0f, i * 60f, 0f), 2.1f);
                 if (rock != null) ApplyMaterialAll(rock, mats["FgSilhouette"]);
             }
@@ -651,7 +930,6 @@ namespace Arpeggio.Editor
             inst.transform.position = pos;
             inst.transform.rotation = rot;
             inst.transform.localScale = Vector3.one * scale;
-            // Remove any extra colliders on decorative props so player movement stays buttery smooth!
             foreach (var col in inst.GetComponentsInChildren<Collider>())
                 Object.DestroyImmediate(col);
             return inst;
@@ -683,7 +961,7 @@ namespace Arpeggio.Editor
             }
         }
 
-        // ==================== CHIME BELLS, SHRINES, NOTES, GATE, ALTAR ====================
+        // ==================== CHIME BELLS, SHRINES, NOTES, GATE, PORTAL, ALTAR ====================
         private static void BuildChimeBounceChain(Transform parent, Mesh bellMesh, Dictionary<string, Material> mats)
         {
             var root = new GameObject("ChimeBounceBells");
@@ -691,10 +969,10 @@ namespace Arpeggio.Editor
 
             Vector3[] positions =
             {
-                new Vector3(46.8f, 7.8f, 0f),  // Gorge Bounce 1 (Do)
-                new Vector3(51.6f, 9.2f, 0f),  // Gorge Bounce 2 (Mi)
-                new Vector3(67.2f, 8.2f, 0f),  // Gorge Ascent to Archer Cliff (Sol)
-                new Vector3(119.5f, 10.6f, 0f) // Silent Summit Ascent (Si)
+                new Vector3(46.8f, 7.8f, 0f),
+                new Vector3(51.6f, 9.2f, 0f),
+                new Vector3(67.2f, 8.2f, 0f),
+                new Vector3(119.5f, 10.6f, 0f)
             };
             for (int i = 0; i < positions.Length; i++)
             {
@@ -787,7 +1065,7 @@ namespace Arpeggio.Editor
             go.transform.SetParent(parent);
             go.transform.position = pos;
 
-            var arch = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Arch_Door.fbx", go.transform, new Vector3(0f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f), 1.9f);
+            var arch = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/Dungeon/Arch_Door.fbx", go.transform, Vector3.zero, Quaternion.Euler(0f, 90f, 0f), 1.9f);
             if (arch != null) ApplyMaterialAll(arch, mats["TempleStone"]);
             else Prim(PrimitiveType.Cube, go.transform, new Vector3(0f, 5.5f, 0f), new Vector3(1.1f, 0.7f, 5.2f), mats["ToriiRed"], false);
 
@@ -801,18 +1079,44 @@ namespace Arpeggio.Editor
             return comp;
         }
 
-        private static void BuildSummitGreatSakura(Transform parent, Vector3 pos, Mesh blossomMesh, Dictionary<string, Material> mats)
+        private static SanctumPortal BuildSanctumPortal(Transform parent, Vector3 pos, Mesh crystalMesh, Dictionary<string, Material> mats)
         {
-            var t = SpawnQuaterniusModel("Assets/ThirdParty/Quaternius/FantasyNature/BigTree2.fbx", parent, pos, Quaternion.Euler(0f, 25f, 0f), 3.6f);
-            if (t != null)
+            var go = new GameObject("SanctumPortal");
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+
+            var bc = go.AddComponent<BoxCollider>();
+            bc.isTrigger = true;
+            bc.size = new Vector3(2.2f, 4.2f, 3.2f);
+
+            var core = Prim(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(2.1f, 0.05f, 3.1f), mats["PortalCore"], false);
+            core.transform.localRotation = Quaternion.Euler(90f, 90f, 0f);
+            var coreRend = core.GetComponent<Renderer>();
+            coreRend.shadowCastingMode = ShadowCastingMode.Off;
+
+            var ring = new GameObject("PortalRing").transform;
+            ring.SetParent(go.transform, false);
+            for (int i = 0; i < 8; i++)
             {
-                t.name = "GreatSakuraMusicTree";
-                RetintTreeToSakura(t, mats["Bark"], mats["SakuraPink"]);
+                float a = (i / 8f) * Mathf.PI * 2f;
+                var node = new GameObject($"OrbNode_{i}");
+                node.transform.SetParent(ring, false);
+                node.transform.localPosition = new Vector3(0f, Mathf.Sin(a) * 1.6f, Mathf.Cos(a) * 1.15f);
+                node.transform.localScale = Vector3.one * 0.36f;
+                node.AddComponent<MeshFilter>().sharedMesh = crystalMesh;
+                node.AddComponent<MeshRenderer>().sharedMaterial = mats["ShrineCyan"];
             }
-            var glow = new GameObject("SummitTreeGlow").AddComponent<Light>();
-            glow.transform.SetParent(parent);
-            glow.transform.position = pos + new Vector3(0f, 7f, -2f);
-            glow.type = LightType.Point; glow.color = new Color(1f, 0.80f, 0.88f); glow.range = 24f; glow.intensity = 3.6f;
+
+            var l = new GameObject("PortalLight").AddComponent<Light>();
+            l.transform.SetParent(go.transform, false);
+            l.type = LightType.Point;
+            l.color = new Color(0.45f, 0.94f, 1.0f);
+            l.range = 10f;
+            l.intensity = 1.4f;
+
+            var comp = go.AddComponent<SanctumPortal>();
+            comp.Configure(GameManager.SceneBossSanctum, ring, coreRend, l);
+            return comp;
         }
 
         private static ResonanceAltar BuildResonanceAltar(Transform parent, Vector3 pos, Dictionary<string, Material> mats)
@@ -835,7 +1139,7 @@ namespace Arpeggio.Editor
             return comp;
         }
 
-        // ==================== HD-2D HAND-PAINTED CHARACTERS (ZERO CAPSULES!) ====================
+        // ==================== HD-2D HAND-PAINTED CHARACTERS ====================
         private static SamuraiCatController BuildSamuraiCat(Vector3 spawnPos, Mesh slashMesh, Dictionary<string, Material> mats)
         {
             var go = new GameObject("PlayerSamuraiCat") { tag = "Player" };
@@ -845,31 +1149,26 @@ namespace Arpeggio.Editor
             cc.center = new Vector3(0f, 0.95f, 0f);
             cc.radius = 0.45f;
             cc.height = 1.85f;
-            cc.slopeLimit = 54f; // Smoothly climbs sculpted mountain slopes!
+            cc.slopeLimit = 54f;
             cc.stepOffset = 0.65f;
 
             var vis = new GameObject("Visuals").transform;
             vis.SetParent(go.transform, false);
 
-            // Crisp Hand-Painted Watercolor Samurai Cat Sprite (with Straw Hat & Woven Backpack Sack!)
             var spriteObj = new GameObject("CatSprite");
             spriteObj.transform.SetParent(vis, false);
-            spriteObj.transform.localPosition = new Vector3(0f, 0f, 0f);
             spriteObj.transform.localScale = Vector3.one * 0.85f;
             var sr = spriteObj.AddComponent<SpriteRenderer>();
             sr.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/Characters/Char_SamuraiCat.png");
             sr.sortingOrder = 10;
 
-            // Ground Contact Shadow Disc
             var shadow = Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.03f, 0f), new Vector3(1.2f, 0.02f, 0.8f), mats["ContactShadow"], false);
             shadow.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
-            // Backpack Sack Anchor for incoming Sacred Notes (aligned directly to the woven pack on Kuro-Neko's back!)
             var sackAnchor = new GameObject("BackpackSackAnchor").transform;
             sackAnchor.SetParent(vis, false);
             sackAnchor.localPosition = new Vector3(-0.48f, 1.48f, 0f);
 
-            // Warm Ori Hero Aura Light + Silky Cyan Flow Trail
             var heroLight = new GameObject("HeroAuraLight").AddComponent<Light>();
             heroLight.transform.SetParent(go.transform, false);
             heroLight.transform.localPosition = new Vector3(0f, 1.35f, -1.6f);
@@ -931,7 +1230,7 @@ namespace Arpeggio.Editor
             go.AddComponent<BeastEnemyController>().Configure(type, new Renderer[] { sr }, shieldVis, barRoot, fill.transform, vis);
         }
 
-        private static WarlordBossController BuildWarlordBoss(Transform parent, Vector3 pos, Dictionary<string, Material> mats)
+        private static WarlordBossController BuildWarlordBoss(Transform parent, Vector3 pos, float minX, float maxX, Dictionary<string, Material> mats)
         {
             var go = new GameObject("Boss_ShogunKurokiba");
             go.transform.SetParent(parent);
@@ -960,11 +1259,11 @@ namespace Arpeggio.Editor
             bossLight.type = LightType.Point; bossLight.color = new Color(0.76f, 0.42f, 1.0f); bossLight.range = 12f; bossLight.intensity = 2.6f;
 
             var comp = go.AddComponent<WarlordBossController>();
-            comp.Configure(new Renderer[] { sr }, shield, 129f, 152f, vis);
+            comp.Configure(new Renderer[] { sr }, shield, minX, maxX, vis);
             return comp;
         }
 
-        // ==================== UI BUILDERS (IDENTICAL ZERO-CLUTTER ORI HUD + MAP + LAYERED MANGA) ====================
+        // ==================== UI BUILDERS ====================
         private static void BuildInvisibleWall(Transform parent, string name, Vector3 pos)
         {
             var go = new GameObject(name);
@@ -989,9 +1288,8 @@ namespace Arpeggio.Editor
             es.AddComponent<InputSystemUIInputModule>();
         }
 
-        private static (OriHudUI hud, OriWorldMapUI worldMap, LayeredMangaCutsceneUI cutscene, TitleScreenUI title) BuildCompleteUI()
+        private static GameObject CreateCanvasRoot()
         {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var canvasObj = new GameObject("MainCanvas");
             var canvas = canvasObj.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -1000,9 +1298,12 @@ namespace Arpeggio.Editor
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
             canvasObj.AddComponent<GraphicRaycaster>();
+            return canvasObj;
+        }
 
-            // 1. Zero-Clutter Ori HUD
-            var hudRoot = MakeRect("OriHudRoot", canvasObj.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        private static OriHudUI BuildOriHud(Transform canvasT, Font font)
+        {
+            var hudRoot = MakeRect("OriHudRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var hudGroup = hudRoot.gameObject.AddComponent<CanvasGroup>();
             var hud = hudRoot.gameObject.AddComponent<OriHudUI>();
 
@@ -1041,18 +1342,10 @@ namespace Arpeggio.Editor
             AddSoftShadow(toastTxt.gameObject);
 
             hud.Bind(hudGroup, lifeOrbs, energyOrbs, rings, glyphs, sackNotes, bossRoot, bossName, bossFill, bossShield, promptTxt, toastTxt);
-
-            // 2. Ori World Map
-            var mapUi = BuildOriWorldMap(canvasObj.transform, font);
-            // 3. 3D Layered Animated Manga Story Cutscene Player
-            var cutscene = BuildLayeredMangaCutscene(canvasObj.transform, font);
-            // 4. Clean Translucent Title & Victory Overlay
-            var title = BuildTitleAndVictory(canvasObj.transform, font);
-
-            return (hud, mapUi, cutscene, title);
+            return hud;
         }
 
-        private static OriWorldMapUI BuildOriWorldMap(Transform canvasT, Font font)
+        private static OriWorldMapUI BuildOriWorldMap(Transform canvasT, Font font, bool isBossScene)
         {
             var mapObj = MakeImage("OriWorldMapRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.04f, 0.09f, 0.15f, 0.88f)).gameObject;
             var mapUi = mapObj.AddComponent<OriWorldMapUI>();
@@ -1082,10 +1375,11 @@ namespace Arpeggio.Editor
             var catMarker = MakeImage("PlayerMapMarker", content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(26f, 26f), new Color(1f, 0.94f, 0.78f)).rectTransform;
             var footer = MakeText("MapFooter", mapObj.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(1100f, 32f), "SANCTUARY MAP", font, 16, TextAnchor.MiddleCenter, new Color(0.75f, 0.90f, 0.98f, 0.82f));
             mapUi.Bind(mapObj, content, catMarker, zoneImgs, noteImgs, shrineImgs, footer);
+            mapUi.ConfigureBounds(-10f, 134f, 940f, isBossScene, -4f, 34f);
             return mapUi;
         }
 
-        private static LayeredMangaCutsceneUI BuildLayeredMangaCutscene(Transform canvasT, Font font)
+        private static LayeredMangaCutsceneUI BuildLayeredMangaCutscene(Transform canvasT, Font font, bool includeIntro, bool includePreBoss, bool includeVictory)
         {
             var rootImg = MakeImage("MangaCutsceneRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.06f, 0.05f, 0.09f, 0.96f));
             var fade = rootImg.gameObject.AddComponent<CanvasGroup>();
@@ -1117,23 +1411,31 @@ namespace Arpeggio.Editor
             var t4 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Story/Story_04_BossStandoff.jpg");
             var t5 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Story/Story_05_HarmonyRestored.jpg");
 
-            var intro = new[]
+            var intro = includeIntro ? new[]
             {
                 new LayeredMangaCutsceneUI.MangaPanelData { artwork = t1, speakerTag = "THE SINGING VALLEY", caption = "For generations, the Great Sakura Tree sang across the mountains—four sacred notes woven into wind, petals, and lantern light.", panStart = new Vector2(-24f, -6f), panEnd = new Vector2(24f, 8f), zoomStart = 1.06f, zoomEnd = 1.15f, tiltDegrees = 2.6f },
                 new LayeredMangaCutsceneUI.MangaPanelData { artwork = t2, speakerTag = "THE RAID OF SILENCE", caption = "Until Shogun Kurokiba and his armored beast clan tore the four notes from the summit—leaving every hillside pale and silent.", panStart = new Vector2(26f, 6f), panEnd = new Vector2(-22f, -6f), zoomStart = 1.12f, zoomEnd = 1.05f, tiltDegrees = 3.0f },
                 new LayeredMangaCutsceneUI.MangaPanelData { artwork = t3, speakerTag = "KURO-NEKO — WANDERING SAMURAI", caption = "With an empty woven pack on his back and steel at his side, one lone samurai cat climbs the mountains to restore the lost melody.", panStart = new Vector2(-18f, -4f), panEnd = new Vector2(20f, 6f), zoomStart = 1.05f, zoomEnd = 1.14f, tiltDegrees = 2.4f }
-            };
-            var preBoss = new[] { new LayeredMangaCutsceneUI.MangaPanelData { artwork = t4, speakerTag = "SUMMIT GATE — FINAL STANDOFF", caption = "All four sacred notes hum warmly inside Kuro-Neko's woven pack. Beyond the moonlit arch stands Shogun Kurokiba—blade drawn against the song.", panStart = new Vector2(-22f, 0f), panEnd = new Vector2(22f, 4f), zoomStart = 1.06f, zoomEnd = 1.15f, tiltDegrees = 2.8f } };
-            var victory = new[] { new LayeredMangaCutsceneUI.MangaPanelData { artwork = t5, speakerTag = "ARPEGGIO RESTORED", caption = "Do, Mi, Sol, Si—the four notes rise from the woven pack into the dawn sky. The Great Sakura Tree blooms once more.", panStart = new Vector2(0f, -14f), panEnd = new Vector2(0f, 14f), zoomStart = 1.05f, zoomEnd = 1.14f, tiltDegrees = 2.0f } };
+            } : null;
+
+            var preBoss = includePreBoss ? new[]
+            {
+                new LayeredMangaCutsceneUI.MangaPanelData { artwork = t4, speakerTag = "SUMMIT GATE — FINAL STANDOFF", caption = "All four sacred notes hum warmly inside Kuro-Neko's woven pack. Beyond the moonlit arch stands Shogun Kurokiba—blade drawn against the song.", panStart = new Vector2(-22f, 0f), panEnd = new Vector2(22f, 4f), zoomStart = 1.06f, zoomEnd = 1.15f, tiltDegrees = 2.8f }
+            } : null;
+
+            var victory = includeVictory ? new[]
+            {
+                new LayeredMangaCutsceneUI.MangaPanelData { artwork = t5, speakerTag = "ARPEGGIO RESTORED", caption = "Do, Mi, Sol, Si—the four notes rise from the woven pack into the dawn sky. The Great Sakura Tree blooms once more.", panStart = new Vector2(0f, -14f), panEnd = new Vector2(0f, 14f), zoomStart = 1.05f, zoomEnd = 1.14f, tiltDegrees = 2.0f }
+            } : null;
 
             cutscene.ConfigurePanels(intro, preBoss, victory);
             cutscene.BindUI(rootImg.gameObject, fade, frame3D, artImg, petals, header, speaker, caption, hint);
             return cutscene;
         }
 
-        private static TitleScreenUI BuildTitleAndVictory(Transform canvasT, Font font)
+        private static TitleScreenUI BuildTitleOverlay(Transform canvasT, Font font)
         {
-            var titleBg = MakeImage("TitleOverlay", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.05f, 0.04f, 0.10f, 0.56f)).gameObject;
+            var titleBg = MakeImage("TitleOverlay", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.05f, 0.04f, 0.10f, 0.24f)).gameObject;
             var ui = canvasT.gameObject.AddComponent<TitleScreenUI>();
             AddSoftShadow(MakeText("TitleLogo", titleBg.transform, new Vector2(0.5f, 0.68f), new Vector2(0.5f, 0.68f), Vector2.zero, new Vector2(820f, 110f), "A R P E G G I O", font, 72, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.88f)).gameObject);
             AddSoftShadow(MakeText("TitleSub", titleBg.transform, new Vector2(0.5f, 0.58f), new Vector2(0.5f, 0.58f), Vector2.zero, new Vector2(720f, 36f), "A 2.5D Samurai Cat Musical Adventure", font, 22, TextAnchor.MiddleCenter, new Color(0.95f, 0.78f, 0.86f)).gameObject);
@@ -1147,12 +1449,19 @@ namespace Arpeggio.Editor
                 "A / D: Move   •   SPACE: Jump / Double Jump / Arpeggio Bounce on Bells   •   M / TAB: Ori World Map\nLMB / J: Katana Combo (+Energy)   •   SHIFT: Wind Dash   •   RMB: Spirit Arc   •   Q: Chord Smash   •   E / 1-4: Interact & Altar",
                 font, 17, TextAnchor.MiddleCenter, new Color(0.92f, 0.94f, 0.98f));
 
+            ui.Bind(titleBg, ctrlPanel, playBtn, ctrlBtn, muteBtn, muteBtn.GetComponentInChildren<Text>(), null, null);
+            return ui;
+        }
+
+        private static TitleScreenUI BuildVictoryOverlay(Transform canvasT, Font font)
+        {
+            var ui = canvasT.gameObject.AddComponent<TitleScreenUI>();
             var vicObj = MakeImage("VictoryOverlay", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.06f, 0.05f, 0.10f, 0.78f)).gameObject;
             MakeText("VicTitle", vicObj.transform, new Vector2(0.5f, 0.60f), new Vector2(0.5f, 0.60f), Vector2.zero, new Vector2(800f, 80f), "HARMONY RESTORED", font, 56, TextAnchor.MiddleCenter, new Color(1f, 0.88f, 0.42f));
             MakeText("VicSub", vicObj.transform, new Vector2(0.5f, 0.50f), new Vector2(0.5f, 0.50f), Vector2.zero, new Vector2(720f, 40f), "Thank you for playing Arpeggio — Milestone 2 Prototype", font, 22, TextAnchor.MiddleCenter, Color.white);
             var replayBtn = MakeButton("BtnReplay", vicObj.transform, new Vector2(0.5f, 0.38f), new Vector2(240f, 52f), "Play Again", font, new Color(0.76f, 0.30f, 0.42f, 0.92f));
 
-            ui.Bind(titleBg, ctrlPanel, playBtn, ctrlBtn, muteBtn, muteBtn.GetComponentInChildren<Text>(), vicObj, replayBtn);
+            ui.Bind(null, null, null, null, null, null, vicObj, replayBtn);
             return ui;
         }
 
