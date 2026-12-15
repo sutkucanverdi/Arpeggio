@@ -7,12 +7,11 @@ using UnityEngine.UI;
 namespace Arpeggio
 {
     /// <summary>
-    /// Animated Colorized Manga Comic Cutscene Player:
-    /// Renders our watercolor-manga story panels inside crisp manga frames with layered 2.5D/3D motion:
-    /// - Smooth Ken Burns zoom & horizontal pan on the panel art
-    /// - Subtle 3D perspective depth tilt (rotates gently like a living layered comic sheet)
-    /// - Foreground drifting cherry-blossom petals at faster parallax speed
-    /// - Stylized manga caption / dialogue box with smooth typewriter reveal
+    /// 3-Layer Animated Colorized Manga Comic Cutscene Player:
+    /// - Back Layer: Painted watercolor-manga panel with slow Ken Burns pan/zoom inside a 3D-tilting frame.
+    /// - Mid-Foreground Layer: Independent cutout characters (Samurai Cat, Shogun Kurokiba, Beast Bandits)
+    ///   sliding smoothly at 2.4x parallax speed across the panel like a living anime-manga motion comic!
+    /// - Front Layer: Fast drifting cherry-blossom petals & stylized dialogue caption with typewriter reveal.
     /// </summary>
     public class LayeredMangaCutsceneUI : MonoBehaviour
     {
@@ -27,6 +26,18 @@ namespace Arpeggio
             public float zoomStart = 1.06f;
             public float zoomEnd = 1.14f;
             public float tiltDegrees = 2.4f;
+
+            [Header("Sliding Foreground Layer 1 (Left / Hero Cutout)")]
+            public Sprite fgLeftSprite;
+            public Vector2 fgLeftStart = new Vector2(-420f, -60f);
+            public Vector2 fgLeftEnd = new Vector2(-260f, -20f);
+            public float fgLeftScale = 1.0f;
+
+            [Header("Sliding Foreground Layer 2 (Right / Enemy Cutout)")]
+            public Sprite fgRightSprite;
+            public Vector2 fgRightStart = new Vector2(440f, -40f);
+            public Vector2 fgRightEnd = new Vector2(280f, -10f);
+            public float fgRightScale = 1.0f;
         }
 
         [Header("Cutscene Sequences")]
@@ -39,6 +50,8 @@ namespace Arpeggio
         [SerializeField] private CanvasGroup rootFade;
         [SerializeField] private RectTransform frameContainer3D;
         [SerializeField] private RawImage panelArtworkImage;
+        [SerializeField] private Image fgLeftImage;
+        [SerializeField] private Image fgRightImage;
         [SerializeField] private RectTransform[] foregroundPetals;
         [SerializeField] private Text chapterHeaderText;
         [SerializeField] private Text speakerText;
@@ -48,6 +61,7 @@ namespace Arpeggio
         private bool _playing;
         private bool _advanceRequested;
         private bool _skipRequested;
+        private bool _petalsInitialized;
         private Vector2[] _petalVelocities;
 
         public void ConfigurePanels(MangaPanelData[] intro, MangaPanelData[] preBoss, MangaPanelData[] victory)
@@ -59,12 +73,15 @@ namespace Arpeggio
 
         public void BindUI(
             GameObject root, CanvasGroup fade, RectTransform frame3D, RawImage artImg,
+            Image fgLeft, Image fgRight,
             RectTransform[] petals, Text header, Text speaker, Text caption, Text hint)
         {
             rootObj = root;
             rootFade = fade;
             frameContainer3D = frame3D;
             panelArtworkImage = artImg;
+            fgLeftImage = fgLeft;
+            fgRightImage = fgRight;
             foregroundPetals = petals;
             chapterHeaderText = header;
             speakerText = speaker;
@@ -72,21 +89,24 @@ namespace Arpeggio
             continueHintText = hint;
         }
 
+        private void Awake() => EnsurePetalsInitialized();
+
         private void Start()
         {
             EnsurePetalsInitialized();
-            if (rootObj != null && !_playing) rootObj.SetActive(false);
+            if (!_playing && rootObj != null) rootObj.SetActive(false);
         }
 
         private void EnsurePetalsInitialized()
         {
-            if (_petalVelocities != null || foregroundPetals == null) return;
+            if (_petalsInitialized || foregroundPetals == null) return;
+            _petalsInitialized = true;
             _petalVelocities = new Vector2[foregroundPetals.Length];
             for (int i = 0; i < foregroundPetals.Length; i++)
             {
                 if (foregroundPetals[i] != null && foregroundPetals[i].TryGetComponent<Image>(out var im))
                     im.sprite = ProceduralUiIcons.Petal;
-                _petalVelocities[i] = new Vector2(UnityEngine.Random.Range(-75f, -35f), UnityEngine.Random.Range(-42f, -18f));
+                _petalVelocities[i] = new Vector2(UnityEngine.Random.Range(-85f, -40f), UnityEngine.Random.Range(-48f, -20f));
             }
         }
 
@@ -104,11 +124,8 @@ namespace Arpeggio
             }
 
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
-            {
                 _skipRequested = true;
-            }
 
-            // Animate foreground parallax petals across the top layer
             if (foregroundPetals != null && _petalVelocities != null)
             {
                 float dt = Time.unscaledDeltaTime;
@@ -117,11 +134,11 @@ namespace Arpeggio
                     var p = foregroundPetals[i];
                     if (p == null) continue;
                     Vector2 pos = p.anchoredPosition + _petalVelocities[i] * dt;
-                    pos.y += Mathf.Sin(Time.unscaledTime * 2.4f + i) * 18f * dt;
+                    pos.y += Mathf.Sin(Time.unscaledTime * 2.5f + i) * 20f * dt;
                     if (pos.x < -1020f) pos.x = 1020f;
                     if (pos.y < -600f) pos.y = 600f;
                     p.anchoredPosition = pos;
-                    p.Rotate(0f, 0f, 28f * dt);
+                    p.Rotate(0f, 0f, 32f * dt);
                 }
             }
         }
@@ -155,8 +172,7 @@ namespace Arpeggio
             rootObj.SetActive(true);
             if (chapterHeaderText != null) chapterHeaderText.text = header;
 
-            // Fade in container
-            yield return FadeCanvas(0f, 1f, 0.38f);
+            yield return FadeCanvas(0f, 1f, 0.36f);
 
             for (int i = 0; i < seq.Length && !_skipRequested; i++)
             {
@@ -164,37 +180,46 @@ namespace Arpeggio
                 _advanceRequested = false;
 
                 if (panelArtworkImage != null) panelArtworkImage.texture = panel.artwork;
+                SetupForegroundCutout(fgLeftImage, panel.fgLeftSprite, panel.fgLeftStart, panel.fgLeftScale);
+                SetupForegroundCutout(fgRightImage, panel.fgRightSprite, panel.fgRightStart, panel.fgRightScale);
+
                 if (speakerText != null) speakerText.text = panel.speakerTag ?? string.Empty;
                 if (captionText != null) captionText.text = string.Empty;
                 if (continueHintText != null)
                     continueHintText.text = $"PANEL {i + 1}/{seq.Length}   •   [SPACE / CLICK] CONTINUE   •   [ESC] SKIP";
 
                 float elapsed = 0f;
-                float animDur = 6.5f;
+                float animDur = 6.2f;
                 string fullText = panel.caption ?? string.Empty;
-                float typeSpeed = 44f; // chars/sec
+                float typeSpeed = 44f;
 
                 while (!_advanceRequested && !_skipRequested)
                 {
                     elapsed += Time.unscaledDeltaTime;
                     float t = Mathf.Clamp01(elapsed / animDur);
                     float smooth = t * t * (3f - 2f * t);
+                    float fgEase = 1f - Mathf.Pow(1f - Mathf.Clamp01(elapsed / 4.2f), 3f);
 
-                    // Layered 2.5D/3D Manga Panel Drift + Perspective Tilt
+                    // Back Layer: slow painterly drift & Ken Burns zoom
                     if (panelArtworkImage != null)
                     {
                         var rt = panelArtworkImage.rectTransform;
                         rt.anchoredPosition = Vector2.Lerp(panel.panStart, panel.panEnd, smooth);
                         rt.localScale = Vector3.one * Mathf.Lerp(panel.zoomStart, panel.zoomEnd, smooth);
                     }
+
+                    // Mid-Foreground Layers: independent anime parallax cutout slide + gentle breathing!
+                    AnimateForegroundCutout(fgLeftImage, panel.fgLeftSprite, panel.fgLeftStart, panel.fgLeftEnd, panel.fgLeftScale, fgEase, elapsed, 0f);
+                    AnimateForegroundCutout(fgRightImage, panel.fgRightSprite, panel.fgRightStart, panel.fgRightEnd, panel.fgRightScale, fgEase, elapsed, 1.4f);
+
+                    // 3D Manga Frame subtle depth sway
                     if (frameContainer3D != null)
                     {
                         float swayY = Mathf.Sin(elapsed * 0.65f) * panel.tiltDegrees;
                         float swayX = Mathf.Cos(elapsed * 0.45f) * (panel.tiltDegrees * 0.45f);
-                        frameContainer3D.localRotation = Quaternion.Euler(swayX, swayY, Mathf.Lerp(-0.7f, 0.7f, smooth));
+                        frameContainer3D.localRotation = Quaternion.Euler(swayX, swayY, Mathf.Lerp(-0.75f, 0.75f, smooth));
                     }
 
-                    // Typewriter reveal
                     if (captionText != null)
                     {
                         int chars = Mathf.Clamp(Mathf.FloorToInt(elapsed * typeSpeed), 0, fullText.Length);
@@ -204,7 +229,6 @@ namespace Arpeggio
                     yield return null;
                 }
 
-                // If user clicked mid-typewriter, reveal full text and wait 0.25s unless skipped
                 if (!_skipRequested && captionText != null && captionText.text.Length < fullText.Length)
                 {
                     captionText.text = fullText;
@@ -218,10 +242,33 @@ namespace Arpeggio
                 }
             }
 
-            yield return FadeCanvas(1f, 0f, 0.35f);
+            yield return FadeCanvas(1f, 0f, 0.34f);
             rootObj.SetActive(false);
             _playing = false;
             onComplete?.Invoke();
+        }
+
+        private static void SetupForegroundCutout(Image img, Sprite spr, Vector2 startPos, float scale)
+        {
+            if (img == null) return;
+            bool has = spr != null;
+            img.gameObject.SetActive(has);
+            if (!has) return;
+            img.sprite = spr;
+            img.preserveAspect = true;
+            img.rectTransform.anchoredPosition = startPos;
+            img.rectTransform.localScale = Vector3.one * scale;
+            img.color = new Color(1f, 1f, 1f, 0f);
+        }
+
+        private static void AnimateForegroundCutout(Image img, Sprite spr, Vector2 startPos, Vector2 endPos, float scale, float ease, float elapsed, float phase)
+        {
+            if (img == null || spr == null) return;
+            float bob = Mathf.Sin(elapsed * 1.9f + phase) * 8f;
+            img.rectTransform.anchoredPosition = Vector2.Lerp(startPos, endPos, ease) + new Vector2(0f, bob);
+            img.rectTransform.localScale = Vector3.one * (scale * Mathf.Lerp(0.96f, 1.04f, ease));
+            float alpha = Mathf.Clamp01(elapsed / 0.45f);
+            img.color = new Color(1f, 1f, 1f, alpha);
         }
 
         private IEnumerator FadeCanvas(float from, float to, float dur)

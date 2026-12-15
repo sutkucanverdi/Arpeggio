@@ -108,7 +108,7 @@ namespace Arpeggio
         private void Start()
         {
             _allRenderers = GetComponentsInChildren<Renderer>();
-            transform.rotation = Quaternion.identity;
+            transform.rotation = Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f);
             GameManager.Instance?.NotifyStateChanged();
         }
 
@@ -206,8 +206,9 @@ namespace Arpeggio
 
             // Instant crisp horizontal response (NO sluggish ramp-up!)
             _currentHorizVel = inputX * runSpeed;
-            // Keep 2.5D sprite facing camera cleanly while flipping left/right via Animator!
-            transform.rotation = Quaternion.identity;
+            // Smoothly rotate 3D Samurai Cat (+Z local forward) between East (+90 Y) and West (-90 Y)
+            Quaternion targetRot = Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 18f);
 
             bool grounded = _cc.isGrounded;
             if (grounded)

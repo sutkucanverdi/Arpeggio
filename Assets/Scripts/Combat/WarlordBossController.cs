@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Shogun Kurokiba — The Silence Warlord (Final Boss, 14 HP).
+    /// Shogun Kurokiba — The Silence Warlord (Final Boss, 14 HP, 3.45m 3D model).
     /// Alternates between telegraphed Odachi Shockwave, Violet Orb Volley, and Silence Guard
     /// (shattered by Chord Smash [Q]). Defeating him activates the final Resonance Altar.
     /// </summary>
@@ -33,8 +33,10 @@ namespace Arpeggio
         private float _stateTimer;
         private bool _telegraphing;
         private float _flashTimer;
+        private float _strikeLeanTimer;
         private SamuraiCatController _player;
-        private Color[] _origColors;
+        private Material[][] _matInstances;
+        private Color[][] _origColors;
 
         public void Configure(Renderer[] rends, GameObject shieldVis, float minX, float maxX, Transform visRoot = null)
         {
@@ -48,18 +50,29 @@ namespace Arpeggio
         private void Start()
         {
             _hp = maxHp;
+            transform.rotation = Quaternion.Euler(0f, -90f, 0f);
             if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
 
             if (bodyRenderers == null || bodyRenderers.Length == 0)
-                bodyRenderers = GetComponentsInChildren<Renderer>();
+                bodyRenderers = spriteVisualRoot != null
+                    ? spriteVisualRoot.GetComponentsInChildren<Renderer>()
+                    : GetComponentsInChildren<Renderer>();
 
-            _origColors = new Color[bodyRenderers.Length];
+            _matInstances = new Material[bodyRenderers.Length][];
+            _origColors = new Color[bodyRenderers.Length][];
             for (int i = 0; i < bodyRenderers.Length; i++)
             {
-                if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
+                var r = bodyRenderers[i];
+                if (r == null || r is SpriteRenderer) continue;
+                var mats = r.materials;
+                _matInstances[i] = mats;
+                _origColors[i] = new Color[mats.Length];
+                for (int s = 0; s < mats.Length; s++)
                 {
-                    var m = bodyRenderers[i].material;
-                    _origColors[i] = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.color;
+                    if (mats[s] == null) continue;
+                    _origColors[i][s] = mats[s].HasProperty("_BaseColor")
+                        ? mats[s].GetColor("_BaseColor")
+                        : mats[s].color;
                 }
             }
             _player = FindAnyObjectByType<SamuraiCatController>();
@@ -84,17 +97,27 @@ namespace Arpeggio
                 _flashTimer -= dt;
                 if (_flashTimer <= 0f) RestoreColors();
             }
+            if (_strikeLeanTimer > 0f) _strikeLeanTimer -= dt;
 
             if (_player == null) _player = FindAnyObjectByType<SamuraiCatController>();
             if (_player == null) return;
 
             float dx = _player.transform.position.x - transform.position.x;
             float sign = dx >= 0f ? 1f : -1f;
-            transform.rotation = Quaternion.identity;
+
+            // Smoothly rotate 3D Shogun Kurokiba (+Z local forward) between East (+90 Y) and West (-90 Y)
+            Quaternion targetRot = Quaternion.Euler(0f, sign >= 0f ? 90f : -90f, 0f);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 10f);
+
+            bool stalking = !_telegraphing && Mathf.Abs(dx) > 4.2f;
             if (spriteVisualRoot != null)
             {
-                Vector3 ls = spriteVisualRoot.localScale;
-                spriteVisualRoot.localScale = new Vector3(Mathf.Abs(ls.x) * (-sign), Mathf.Abs(ls.y), 1f);
+                float bob = stalking
+                    ? Mathf.Abs(Mathf.Sin(Time.time * 7.5f)) * 0.08f
+                    : Mathf.Sin(Time.time * 2.2f) * 0.03f;
+                float lean = _telegraphing ? -9f : (_strikeLeanTimer > 0f ? 16f : (stalking ? 6f : 0f));
+                spriteVisualRoot.localPosition = new Vector3(0f, bob, 0f);
+                spriteVisualRoot.localRotation = Quaternion.Slerp(spriteVisualRoot.localRotation, Quaternion.Euler(lean, 0f, 0f), dt * 12f);
             }
 
             _stateTimer -= dt;
@@ -113,7 +136,7 @@ namespace Arpeggio
             }
 
             // Stalk slowly toward Samurai Cat
-            if (Mathf.Abs(dx) > 4.2f)
+            if (stalking)
             {
                 float nx = Mathf.Clamp(transform.position.x + sign * moveSpeed * dt, arenaMinX, arenaMaxX);
                 transform.position = new Vector3(nx, transform.position.y, 0f);
@@ -130,6 +153,7 @@ namespace Arpeggio
         {
             int pattern = _attackCycle % 3;
             _attackCycle++;
+            _strikeLeanTimer = 0.28f;
 
             if (pattern == 0)
             {
@@ -143,7 +167,7 @@ namespace Arpeggio
             else if (pattern == 1)
             {
                 // 3-Orb Fan Volley
-                Vector3 origin = transform.position + Vector3.up * 1.4f;
+                Vector3 origin = transform.position + Vector3.up * 1.55f;
                 float[] angles = { -16f, 0f, 20f };
                 for (int i = 0; i < angles.Length; i++)
                 {
@@ -160,7 +184,7 @@ namespace Arpeggio
                 {
                     HasShield = true;
                     if (silenceShieldVisual != null) silenceShieldVisual.SetActive(true);
-                    GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.3f, new Color(0.65f, 0.28f, 0.95f), 3.4f, 0.45f);
+                    GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.5f, new Color(0.65f, 0.28f, 0.95f), 3.4f, 0.45f);
                     GameManager.Instance?.NotifyStateChanged();
                 }
                 _stateTimer = 1.9f;
@@ -178,13 +202,13 @@ namespace Arpeggio
                     HasShield = false;
                     if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
                     ArpeggioMusicManager.Instance?.PlayShieldClang();
-                    GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.4f, new Color(1f, 0.86f, 0.35f), 20, 6.2f);
+                    GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.5f, new Color(1f, 0.86f, 0.35f), 20, 6.2f);
                     GameManager.Instance?.ShowSubtleToast("Silence Guard shattered!", 2.0f);
                 }
                 else
                 {
                     ArpeggioMusicManager.Instance?.PlayShieldClang();
-                    GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.4f, Color.white, 8, 3.6f, 0.11f);
+                    GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.5f, Color.white, 8, 3.6f, 0.11f);
                     return false;
                 }
             }
@@ -193,7 +217,7 @@ namespace Arpeggio
             _flashTimer = 0.14f;
             TintBody(Color.white * 1.5f);
             ArpeggioMusicManager.Instance?.PlayEnemyHit();
-            GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.4f, new Color(1f, 0.65f, 0.85f), 12, 4.8f);
+            GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.5f, new Color(1f, 0.65f, 0.85f), 12, 4.8f);
             GameManager.Instance?.NotifyStateChanged();
 
             if (_hp <= 0)
@@ -201,8 +225,8 @@ namespace Arpeggio
                 IsDead = true;
                 IsActive = false;
                 if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
-                GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.35f), 6.0f, 0.7f);
-                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.4f, new Color(1f, 0.82f, 0.35f), 32, 7.5f, 0.18f);
+                GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.4f, new Color(1f, 0.85f, 0.35f), 6.0f, 0.7f);
+                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.5f, new Color(1f, 0.82f, 0.35f), 32, 7.5f, 0.18f);
                 OriFollowCamera.Instance?.Shake(0.32f, 0.35f);
                 GameManager.Instance?.HandleBossDefeated();
                 gameObject.SetActive(false);
@@ -216,11 +240,13 @@ namespace Arpeggio
             for (int i = 0; i < bodyRenderers.Length; i++)
             {
                 if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = c; continue; }
-                if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
+                if (_matInstances == null || i >= _matInstances.Length || _matInstances[i] == null) continue;
+                var mats = _matInstances[i];
+                for (int s = 0; s < mats.Length; s++)
                 {
-                    var m = bodyRenderers[i].material;
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-                    else m.color = c;
+                    if (mats[s] == null) continue;
+                    if (mats[s].HasProperty("_BaseColor")) mats[s].SetColor("_BaseColor", c);
+                    else mats[s].color = c;
                 }
             }
         }
@@ -231,11 +257,13 @@ namespace Arpeggio
             for (int i = 0; i < bodyRenderers.Length && i < _origColors.Length; i++)
             {
                 if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = Color.white; continue; }
-                if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
+                if (_matInstances == null || _matInstances[i] == null || _origColors[i] == null) continue;
+                var mats = _matInstances[i];
+                for (int s = 0; s < mats.Length && s < _origColors[i].Length; s++)
                 {
-                    var m = bodyRenderers[i].material;
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", _origColors[i]);
-                    else m.color = _origColors[i];
+                    if (mats[s] == null) continue;
+                    if (mats[s].HasProperty("_BaseColor")) mats[s].SetColor("_BaseColor", _origColors[i][s]);
+                    else mats[s].color = _origColors[i][s];
                 }
             }
         }

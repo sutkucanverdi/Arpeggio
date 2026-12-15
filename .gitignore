@@ -34,3 +34,4 @@ crashlytics-build.properties
 *.VC.db
 .DS_Store
 Thumbs.db
+~$*

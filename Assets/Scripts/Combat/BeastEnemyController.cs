@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Controls the 4 Japanese Beast-Warrior Bandit archetypes:
+    /// Controls the 4 3D Japanese Beast-Warrior Bandit archetypes:
     /// - LynxRonin: agile katana lunger (3 HP)
     /// - WolfArcher: hooded high-ledge bowman firing glowing arrows (2 HP)
     /// - BoarBrute: iron-armored battle-axe heavy with frontal guard broken by Chord Smash [Q] (4 HP)
@@ -38,10 +38,12 @@ namespace Arpeggio
         private float _telegraphTimer;
         private bool _isTelegraphing;
         private float _hitFlashTimer;
+        private float _attackLeanTimer;
         private float _homeX;
         private Transform _playerT;
         private SamuraiCatController _player;
-        private Color[] _origColors;
+        private Material[][] _matInstances;
+        private Color[][] _origColors;
 
         public void Configure(EnemyArchetype type, Renderer[] renderers, GameObject shieldVis, GameObject barRoot, Transform barFill, Transform visRoot = null)
         {
@@ -70,34 +72,52 @@ namespace Arpeggio
             _hp = maxHp;
             _hasGuard = archetype == EnemyArchetype.BoarBrute;
             _homeX = transform.position.x;
+            transform.rotation = Quaternion.Euler(0f, _facing >= 0f ? 90f : -90f, 0f);
 
             if (guardShieldVisual != null) guardShieldVisual.SetActive(_hasGuard);
             if (hpBarRoot != null) hpBarRoot.SetActive(false);
 
             if (bodyRenderers == null || bodyRenderers.Length == 0)
-                bodyRenderers = GetComponentsInChildren<Renderer>();
+                bodyRenderers = spriteVisualRoot != null
+                    ? spriteVisualRoot.GetComponentsInChildren<Renderer>()
+                    : GetComponentsInChildren<Renderer>();
 
-            _origColors = new Color[bodyRenderers.Length];
-            for (int i = 0; i < bodyRenderers.Length; i++)
-            {
-                if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
-                {
-                    var m = bodyRenderers[i].material;
-                    _origColors[i] = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.color;
-                }
-            }
+            CacheMaterials();
 
             _player = FindAnyObjectByType<SamuraiCatController>();
             if (_player != null) _playerT = _player.transform;
         }
 
+        private void CacheMaterials()
+        {
+            _matInstances = new Material[bodyRenderers.Length][];
+            _origColors = new Color[bodyRenderers.Length][];
+            for (int i = 0; i < bodyRenderers.Length; i++)
+            {
+                var r = bodyRenderers[i];
+                if (r == null || r is SpriteRenderer) continue;
+                var mats = r.materials;
+                _matInstances[i] = mats;
+                _origColors[i] = new Color[mats.Length];
+                for (int s = 0; s < mats.Length; s++)
+                {
+                    if (mats[s] == null) continue;
+                    _origColors[i][s] = mats[s].HasProperty("_BaseColor")
+                        ? mats[s].GetColor("_BaseColor")
+                        : mats[s].color;
+                }
+            }
+        }
+
         private void Update()
         {
             if (IsDead) return;
+            if (hpBarRoot != null) hpBarRoot.transform.rotation = Quaternion.identity;
             if (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive) return;
 
             float dt = Time.deltaTime;
             if (_cdTimer > 0f) _cdTimer -= dt;
+            if (_attackLeanTimer > 0f) _attackLeanTimer -= dt;
             if (_hitFlashTimer > 0f)
             {
                 _hitFlashTimer -= dt;
@@ -118,13 +138,19 @@ namespace Arpeggio
             if (absDx > detectRange || absDy > 6.5f) return;
 
             _facing = dx >= 0f ? 1f : -1f;
-            // Enemy painted sprites naturally face LEFT (-1), so scale.x = -_facing flips smoothly!
-            transform.rotation = Quaternion.identity;
+            // Smoothly rotate the 3D Beast Warrior (+Z local forward) between East (+90 Y) and West (-90 Y)
+            Quaternion targetRot = Quaternion.Euler(0f, _facing >= 0f ? 90f : -90f, 0f);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 12f);
+
+            bool moving = archetype != EnemyArchetype.WolfArcher && !_isTelegraphing && absDx > attackRange * 0.85f;
             if (spriteVisualRoot != null)
             {
-                Vector3 ls = spriteVisualRoot.localScale;
-                float bob = Mathf.Sin(Time.time * 3.5f + _homeX) * 0.03f;
-                spriteVisualRoot.localScale = new Vector3(Mathf.Abs(ls.x) * (-_facing), Mathf.Abs(ls.y) + bob, 1f);
+                float bob = moving
+                    ? Mathf.Abs(Mathf.Sin(Time.time * 10f + _homeX)) * 0.08f
+                    : Mathf.Sin(Time.time * 3.0f + _homeX) * 0.025f;
+                float lean = _isTelegraphing ? -10f : (_attackLeanTimer > 0f ? 18f : (moving ? 8f : 0f));
+                spriteVisualRoot.localPosition = new Vector3(0f, bob, 0f);
+                spriteVisualRoot.localRotation = Quaternion.Slerp(spriteVisualRoot.localRotation, Quaternion.Euler(lean, 0f, 0f), dt * 14f);
             }
 
             if (_isTelegraphing)
@@ -148,8 +174,7 @@ namespace Arpeggio
                 return;
             }
 
-            // Patrol / approach on horizontal 2.5D plane (Wolf Archer stays near ledge)
-            if (archetype != EnemyArchetype.WolfArcher && absDx > attackRange * 0.85f)
+            if (moving)
             {
                 float nextX = transform.position.x + _facing * moveSpeed * dt;
                 if (Mathf.Abs(nextX - _homeX) < 5.5f)
@@ -162,17 +187,17 @@ namespace Arpeggio
         private void ExecuteAttack()
         {
             _cdTimer = attackCooldown;
+            _attackLeanTimer = 0.22f;
 
             if (archetype == EnemyArchetype.WolfArcher)
             {
-                Vector3 spawn = transform.position + Vector3.up * 1.0f + new Vector3(_facing * 0.7f, 0f, 0f);
+                Vector3 spawn = transform.position + Vector3.up * 1.15f + new Vector3(_facing * 0.7f, 0f, 0f);
                 Vector3 aimDir = (_playerT.position + Vector3.up * 0.8f - spawn).normalized;
                 aimDir.z = 0f;
                 Projectile.Spawn(spawn, aimDir.normalized, 13.5f, 1, false, new Color(1f, 0.45f, 0.30f));
                 return;
             }
 
-            // Lunge forward slightly (Ferret Ninja leaps faster!)
             float lunge = archetype == EnemyArchetype.FerretNinja ? 1.55f : 0.9f;
             float nextX = transform.position.x + _facing * lunge;
             if (Mathf.Abs(nextX - _homeX) < 6.2f)
@@ -250,11 +275,13 @@ namespace Arpeggio
             for (int i = 0; i < bodyRenderers.Length; i++)
             {
                 if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = c; continue; }
-                if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
+                if (_matInstances == null || i >= _matInstances.Length || _matInstances[i] == null) continue;
+                var mats = _matInstances[i];
+                for (int s = 0; s < mats.Length; s++)
                 {
-                    var m = bodyRenderers[i].material;
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-                    else m.color = c;
+                    if (mats[s] == null) continue;
+                    if (mats[s].HasProperty("_BaseColor")) mats[s].SetColor("_BaseColor", c);
+                    else mats[s].color = c;
                 }
             }
         }
@@ -265,11 +292,13 @@ namespace Arpeggio
             for (int i = 0; i < bodyRenderers.Length && i < _origColors.Length; i++)
             {
                 if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = Color.white; continue; }
-                if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
+                if (_matInstances == null || _matInstances[i] == null || _origColors[i] == null) continue;
+                var mats = _matInstances[i];
+                for (int s = 0; s < mats.Length && s < _origColors[i].Length; s++)
                 {
-                    var m = bodyRenderers[i].material;
-                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", _origColors[i]);
-                    else m.color = _origColors[i];
+                    if (mats[s] == null) continue;
+                    if (mats[s].HasProperty("_BaseColor")) mats[s].SetColor("_BaseColor", _origColors[i][s]);
+                    else mats[s].color = _origColors[i][s];
                 }
             }
         }
