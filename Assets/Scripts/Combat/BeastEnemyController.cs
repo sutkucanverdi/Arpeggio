@@ -264,7 +264,7 @@ namespace Arpeggio
         {
             IsDead = true;
             GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.0f, new Color(0.95f, 0.68f, 0.78f), 16, 5.0f, 0.14f);
-            HealthMote.Spawn(transform.position + Vector3.up * 0.8f);
+            // Per Group 6 finalized Chapter 11 design: NO random enemy loot drops!
             OnEnemyDefeated?.Invoke(this);
             Destroy(gameObject);
         }

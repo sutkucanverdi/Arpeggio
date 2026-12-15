@@ -166,7 +166,10 @@ namespace Arpeggio
                 {
                     if (bossNameText != null) bossNameText.text = boss.BossTitle;
                     if (bossHpFill != null) bossHpFill.fillAmount = (float)boss.CurrentHp / Mathf.Max(1, boss.MaxHp);
-                    if (bossShieldText != null) bossShieldText.text = boss.HasShield ? "SILENCE GUARD — CHORD SMASH [Q]" : string.Empty;
+                    if (bossShieldText != null)
+                        bossShieldText.text = !string.IsNullOrEmpty(boss.CurrentDeckStatus)
+                            ? boss.CurrentDeckStatus
+                            : (boss.HasShield ? $"SILENCE ARMOR ({boss.ShieldHp} HP) — CHORD SMASH [Q]" : string.Empty);
                 }
             }
         }

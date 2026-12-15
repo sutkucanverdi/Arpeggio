@@ -287,7 +287,8 @@ namespace Arpeggio
             bool slash = (mouse != null && mouse.leftButton.wasPressedThisFrame) || (kb != null && kb.jKey.wasPressedThisFrame);
             if (slash && _slashCd <= 0f) PerformKatanaSlash();
 
-            bool dash = kb != null && (kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame);
+            // Exact Group 6 Brief Keybinds: Spirit Arc = RMB / K, Wind Dash = Shift / L
+            bool dash = kb != null && (kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame || kb.lKey.wasPressedThisFrame);
             if (dash && _dashCd <= 0f)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.WindDash))
@@ -296,7 +297,7 @@ namespace Arpeggio
                     TryWindDash();
             }
 
-            bool arc = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (kb != null && kb.lKey.wasPressedThisFrame);
+            bool arc = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (kb != null && kb.kKey.wasPressedThisFrame);
             if (arc && _arcCd <= 0f)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.SpiritArc))
@@ -331,13 +332,18 @@ namespace Arpeggio
             Vector3 hitCenter = transform.position + Vector3.up * 0.9f + dir * (slashRange * 0.55f);
             SpawnSlashVisual(hitCenter, _facingSign, _comboStep);
 
+            // Chapter 11 Harmonic Critical Hit (1d4): 25% normal (1/4) -> 50% (1/2) in Boss duel with Gold Harmony!
+            float critChance = (GameManager.Instance != null && GameManager.Instance.IsGoldHarmonyBossBuffActive) ? 0.50f : 0.25f;
+            bool isHarmonicCrit = Random.value < critChance;
+            int slashDmg = isHarmonicCrit ? 2 : 1;
+
             bool landedHit = false;
             Collider[] hits = Physics.OverlapSphere(hitCenter, slashRadius);
             for (int i = 0; i < hits.Length; i++)
             {
                 if (hits[i].TryGetComponent<BeastEnemyController>(out var enemy))
                 {
-                    if (enemy.TakeDamage(1, dir, false))
+                    if (enemy.TakeDamage(slashDmg, dir, false))
                     {
                         landedHit = true;
                         GainEnergy(1);
@@ -345,7 +351,7 @@ namespace Arpeggio
                 }
                 else if (hits[i].TryGetComponent<WarlordBossController>(out var boss))
                 {
-                    if (boss.TakeDamage(1, false))
+                    if (boss.TakeDamage(slashDmg, false))
                     {
                         landedHit = true;
                         GainEnergy(1);
@@ -355,8 +361,14 @@ namespace Arpeggio
 
             if (landedHit)
             {
-                GameFeelManager.Instance?.HitStop(0.03f);
-                OriFollowCamera.Instance?.Shake(0.11f, 0.09f);
+                if (isHarmonicCrit)
+                {
+                    GameFeelManager.Instance?.SpawnSoundRing(hitCenter, new Color(1f, 0.86f, 0.28f), 2.8f, 0.35f);
+                    GameFeelManager.Instance?.SpawnSparkBurst(hitCenter, new Color(1f, 0.90f, 0.32f), 14, 5.5f, 0.14f);
+                    GameManager.Instance?.ShowSubtleToast("HARMONIC CRIT! (2 DMG)", 0.95f);
+                }
+                GameFeelManager.Instance?.HitStop(isHarmonicCrit ? 0.05f : 0.03f);
+                OriFollowCamera.Instance?.Shake(isHarmonicCrit ? 0.16f : 0.11f, 0.10f);
             }
         }
 

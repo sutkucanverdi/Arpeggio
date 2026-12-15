@@ -54,12 +54,14 @@ namespace Arpeggio
             _sfxSource.playOnAwake = false;
             _sfxSource.spatialBlend = 0f;
 
-            // Synchronized 8-second loop stems so every unlocked layer locks in rhythmically!
-            _baseDroneSource = CreateLoopSource(BuildSoftPadLoop("BasePad", new[] { 130.81f, 196.00f, 164.81f, 146.83f }, 2.0f, 0.24f), musicVolume * 0.72f);
-            _layerSources[0] = CreateLoopSource(BuildPluckLoop("Layer0_Koto", new[] { 261.63f, 329.63f, 392.00f, 523.25f, 392.00f, 329.63f, 293.66f, 392.00f, 261.63f, 329.63f, 440.00f, 392.00f, 329.63f, 293.66f, 261.63f, 0f }, 0.5f, 0.34f), 0f);
-            _layerSources[1] = CreateLoopSource(BuildFluteLoop("Layer1_Flute", new[] { 523.25f, 0f, 659.25f, 587.33f, 523.25f, 0f, 392.00f, 440.00f }, 1.0f, 0.24f), 0f);
-            _layerSources[2] = CreateLoopSource(BuildSoftPadLoop("Layer2_WarmStrings", new[] { 261.63f, 329.63f, 392.00f, 493.88f }, 2.0f, 0.22f), 0f);
-            _layerSources[3] = CreateLoopSource(BuildPluckLoop("Layer3_ArpeggioChime", new[] { 523.25f, 659.25f, 783.99f, 987.77f, 783.99f, 659.25f, 523.25f, 0f, 587.33f, 783.99f, 987.77f, 1046.5f, 987.77f, 783.99f, 659.25f, 0f }, 0.5f, 0.20f), 0f);
+            // Synchronized 8-second adaptive layers matching Group 6 Brief:
+            // Start: near-silent subterranean wind/pad
+            // Note 1 (Do): Bamboo Flute | Note 2 (Mi): Taiko Drums | Note 3 (Sol): Koto | Note 4 (Si): Temple Chimes
+            _baseDroneSource = CreateLoopSource(BuildSoftPadLoop("BaseQuietWind", new[] { 130.81f, 196.00f, 164.81f, 146.83f }, 2.0f, 0.10f), musicVolume * 0.25f);
+            _layerSources[0] = CreateLoopSource(BuildFluteLoop("Layer0_BambooFlute", new[] { 523.25f, 0f, 659.25f, 587.33f, 523.25f, 0f, 392.00f, 440.00f }, 1.0f, 0.28f), 0f);
+            _layerSources[1] = CreateLoopSource(BuildBossHeartbeatLoop("Layer1_TaikoDrums", 8.0f), 0f);
+            _layerSources[2] = CreateLoopSource(BuildPluckLoop("Layer2_Koto", new[] { 261.63f, 329.63f, 392.00f, 523.25f, 392.00f, 329.63f, 293.66f, 392.00f, 261.63f, 329.63f, 440.00f, 392.00f, 329.63f, 293.66f, 261.63f, 0f }, 0.5f, 0.34f), 0f);
+            _layerSources[3] = CreateLoopSource(BuildPluckLoop("Layer3_TempleChimes", new[] { 523.25f, 659.25f, 783.99f, 987.77f, 783.99f, 659.25f, 523.25f, 0f, 587.33f, 783.99f, 987.77f, 1046.5f, 987.77f, 783.99f, 659.25f, 0f }, 0.5f, 0.22f), 0f);
             _bossTensionSource = CreateLoopSource(BuildBossHeartbeatLoop("BossTension", 8.0f), 0f);
         }
 

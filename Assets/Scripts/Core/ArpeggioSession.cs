@@ -50,6 +50,10 @@ namespace Arpeggio
         public static Vector3 CheckpointPos { get; private set; } = new Vector3(-3.0f, 0.8f, 0f);
         public static bool SpawnAtCheckpointOnNextLoad { get; set; }
 
+        // Pre-Boss Bamboo Flute Rhythm Phase (Harmony Bar) State
+        public static bool GoldHarmonyAchieved { get; set; }
+        public static int LastHarmonyHits { get; set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticStateOnPlay()
         {
@@ -68,6 +72,8 @@ namespace Arpeggio
             CheckpointWellName = "Courtyard Spirit Well";
             CheckpointPos = new Vector3(-3.0f, 0.8f, 0f);
             SpawnAtCheckpointOnNextLoad = false;
+            GoldHarmonyAchieved = false;
+            LastHarmonyHits = 0;
         }
 
         public static void ResetNewRun()
@@ -91,6 +97,8 @@ namespace Arpeggio
             CheckpointWellName = "Courtyard Spirit Well";
             CheckpointPos = new Vector3(-3.0f, 0.8f, 0f);
             SpawnAtCheckpointOnNextLoad = false;
+            GoldHarmonyAchieved = false;
+            LastHarmonyHits = 0;
         }
 
         public static void SetInitialCheckpoint(string sceneName, string wellId, string wellName, Vector3 pos)

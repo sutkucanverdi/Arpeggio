@@ -30,6 +30,7 @@ namespace Arpeggio
         [SerializeField] private ResonanceAltar resonanceAltar;
         [SerializeField] private LayeredMangaCutsceneUI cutsceneUI;
         [SerializeField] private OriWorldMapUI worldMapUI;
+        [SerializeField] private BambooFluteRhythmUI rhythmUI;
 
         private readonly bool[] _notesInSack = new bool[4];
         private readonly bool[] _discoveredZones = new bool[6];
@@ -41,15 +42,18 @@ namespace Arpeggio
         public ArpeggioSceneRole SceneRole => sceneRole;
         public bool IsTitleOpen { get; private set; } = true;
         public bool IsCutsceneOpen { get; private set; }
+        public bool IsRhythmOpen { get; private set; }
         public bool IsMapOpen { get; private set; }
         public bool IsBossDefeated { get; private set; }
         public bool IsVictory { get; private set; }
         public bool IsTransitioning { get; private set; }
+        public bool IsGoldHarmonyBossBuffActive => sceneRole == ArpeggioSceneRole.BossSanctum && ArpeggioSession.GoldHarmonyAchieved;
 
         public bool IsGameplayActive =>
             sceneRole != ArpeggioSceneRole.MainMenu
             && !IsTitleOpen
             && !IsCutsceneOpen
+            && !IsRhythmOpen
             && !IsMapOpen
             && !IsVictory
             && !IsTransitioning;
@@ -152,12 +156,7 @@ namespace Arpeggio
                 if (!_preBossCutscenePlayed && boss != null && !boss.IsDead)
                 {
                     _preBossCutscenePlayed = true;
-                    PlayCutscene(CutsceneId.PreBoss, () =>
-                    {
-                        boss.ActivateBoss();
-                        ShowSubtleToast("Shogun Kurokiba — Break his guard with Chord Smash [Q]", 3.8f);
-                        NotifyStateChanged();
-                    });
+                    PlayCutscene(CutsceneId.PreBoss, BeginPreBossRhythmPhase);
                 }
             }
 
@@ -198,7 +197,8 @@ namespace Arpeggio
             WarlordBossController warlord,
             ResonanceAltar altar,
             LayeredMangaCutsceneUI cutscene,
-            OriWorldMapUI mapUi)
+            OriWorldMapUI mapUi,
+            BambooFluteRhythmUI fluteRhythm = null)
         {
             player = cat;
             sanctumGate = gate;
@@ -206,6 +206,42 @@ namespace Arpeggio
             resonanceAltar = altar;
             cutsceneUI = cutscene;
             worldMapUI = mapUi;
+            rhythmUI = fluteRhythm;
+        }
+
+        public void BeginPreBossRhythmPhase()
+        {
+            if (rhythmUI == null)
+            {
+                ArpeggioSession.GoldHarmonyAchieved = false;
+                boss?.ActivateBoss(false);
+                NotifyStateChanged();
+                return;
+            }
+
+            SetMapOpen(false);
+            IsRhythmOpen = true;
+            NotifyStateChanged();
+
+            rhythmUI.BeginRhythmPhase((hits, isGoldHarmony) =>
+            {
+                IsRhythmOpen = false;
+                ArpeggioSession.LastHarmonyHits = hits;
+                ArpeggioSession.GoldHarmonyAchieved = isGoldHarmony;
+
+                if (isGoldHarmony && player != null)
+                {
+                    player.RestoreFullVitals();
+                    ShowSubtleToast("GOLDEN HARMONY! Silence Armor Shattered • 5/5 Energy • 50% Crit!", 4.2f);
+                }
+                else
+                {
+                    ShowSubtleToast("Guardian of Silence keeps Silence Armor — Break it with Chord Smash [Q]!", 4.0f);
+                }
+
+                boss?.ActivateBoss(isGoldHarmony);
+                NotifyStateChanged();
+            });
         }
 
         public void BeginStoryFromTitle(bool playIntroCutscene = true)
@@ -462,11 +498,13 @@ namespace Arpeggio
             {
                 sanctumGate?.UnsealGate();
                 ArpeggioMusicManager.Instance?.PlayGateUnseal();
-                ShowSubtleToast($"Note {note} stored in pack (4/4) — Step through the Summit Portal!", 4.2f);
+                ShowSubtleToast($"Note {note} recovered (4/4) — Enter the Sanctum Gate to play your Bamboo Flute!", 4.2f);
             }
             else
             {
-                ShowSubtleToast($"Note {note} stored in pack ({total}/4)", 2.8f);
+                string[] layerNames = { "Bamboo Flute", "Taiko Drums", "Koto Strings", "Temple Chimes" };
+                string layerLabel = idx >= 0 && idx < layerNames.Length ? layerNames[idx] : "Harmony";
+                ShowSubtleToast($"Note {note} recovered ({total}/4) — {layerLabel} layer awakened!", 3.2f);
             }
 
             NotifyStateChanged();
@@ -483,12 +521,7 @@ namespace Arpeggio
             if (zone == SanctuaryZone.BossSanctum && !_preBossCutscenePlayed && boss != null && !boss.IsDead)
             {
                 _preBossCutscenePlayed = true;
-                PlayCutscene(CutsceneId.PreBoss, () =>
-                {
-                    boss.ActivateBoss();
-                    ShowSubtleToast("Shogun Kurokiba — Break his guard with Chord Smash [Q]", 3.8f);
-                    NotifyStateChanged();
-                });
+                PlayCutscene(CutsceneId.PreBoss, BeginPreBossRhythmPhase);
             }
         }
 
@@ -497,9 +530,8 @@ namespace Arpeggio
             if (IsBossDefeated) return;
             IsBossDefeated = true;
             ArpeggioMusicManager.Instance?.SetBossDefeated();
-            resonanceAltar?.ActivateAltar();
-            ShowSubtleToast("The Silence fades — play Do, Mi, Sol, Si [1-4] at the Altar.", 4.5f);
-            NotifyStateChanged();
+            ShowSubtleToast("The Guardian of Silence falls — music and color return to the valley!", 4.2f);
+            TriggerVictory();
         }
 
         public void TriggerVictory()
@@ -557,10 +589,10 @@ namespace Arpeggio
         {
             switch (ability)
             {
-                case AbilityType.WindDash: return "Wind Dash [Shift]";
-                case AbilityType.SpiritArc: return "Spirit Arc [RMB]";
+                case AbilityType.WindDash: return "Wind Dash [Shift / L]";
+                case AbilityType.SpiritArc: return "Spirit Arc [RMB / K]";
                 case AbilityType.ChordSmash: return "Chord Smash [Q]";
-                default: return "Spirit Slash [LMB]";
+                default: return "Spirit Slash [LMB / J]";
             }
         }
     }

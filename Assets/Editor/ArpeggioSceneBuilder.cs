@@ -313,9 +313,10 @@ namespace Arpeggio.Editor
             BuildOriHud(canvasObj.transform, font);
             var mapUi = BuildOriWorldMap(canvasObj.transform, font, isBossScene: true);
             var cutscene = BuildLayeredMangaCutscene(canvasObj.transform, font, includeIntro: false, includePreBoss: true, includeVictory: true);
+            var rhythmUi = BuildBambooFluteRhythmUI(canvasObj.transform, font);
             BuildVictoryOverlay(canvasObj.transform, font);
 
-            gm.ConfigureSceneRefs(cat, null, boss, altar, cutscene, mapUi);
+            gm.ConfigureSceneRefs(cat, null, boss, altar, cutscene, mapUi, rhythmUi);
 
             EditorSceneManager.SaveScene(scene, BossScenePath);
         }
@@ -1854,7 +1855,7 @@ namespace Arpeggio.Editor
             }
 
             var bossRoot = MakeRect("BossBarRoot", hudRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(520f, 54f)).gameObject;
-            var bossName = MakeText("BossName", bossRoot.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(500f, 28f), "Shogun Kurokiba", font, 20, TextAnchor.MiddleCenter, new Color(0.96f, 0.88f, 1f));
+            var bossName = MakeText("BossName", bossRoot.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(540f, 28f), "Guardian of Silence", font, 20, TextAnchor.MiddleCenter, new Color(0.96f, 0.88f, 1f));
             AddSoftShadow(bossName.gameObject);
             var bossBg = MakeImage("BossHpBg", bossRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(480f, 10f), new Color(0.12f, 0.10f, 0.18f, 0.72f));
             var bossFill = MakeImage("BossHpFill", bossBg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.84f, 0.28f, 0.56f, 0.95f));
@@ -1956,22 +1957,22 @@ namespace Arpeggio.Editor
             {
                 new LayeredMangaCutsceneUI.MangaPanelData
                 {
-                    artwork = t1, speakerTag = "THE SINGING VALLEY",
-                    caption = "For generations, the Great Sakura Tree sang across the mountains—four sacred notes woven into wind, petals, and lantern light.",
+                    artwork = t1, speakerTag = "PROLOGUE I — THE SILENCED VALLEY",
+                    caption = "Once, this valley breathed as one song. When the Guardian of Silence shattered the melody and sealed its four notes, the world faded and temple guardians fell into blind rage.",
                     panStart = new Vector2(-24f, -6f), panEnd = new Vector2(24f, 8f), zoomStart = 1.06f, zoomEnd = 1.15f, tiltDegrees = 2.6f
                 },
                 new LayeredMangaCutsceneUI.MangaPanelData
                 {
-                    artwork = t2, speakerTag = "THE RAID OF SILENCE",
-                    caption = "Until Shogun Kurokiba and his armored beast clan tore the four notes from the summit—leaving every hillside pale and silent.",
+                    artwork = t2, speakerTag = "PROLOGUE II — WHISKERS THROUGH SILENCE",
+                    caption = "When every creature went deaf, only the elder flutist's small cat remained standing—for cats feel the earth's faint vibrations through their whiskers and paws even in absolute silence.",
                     panStart = new Vector2(26f, 6f), panEnd = new Vector2(-22f, -6f), zoomStart = 1.12f, zoomEnd = 1.05f, tiltDegrees = 3.0f,
                     fgLeftSprite = sprLynx != null ? sprLynx : sprBoar, fgLeftStart = new Vector2(-500f, -85f), fgLeftEnd = new Vector2(-280f, -45f), fgLeftScale = 0.90f,
                     fgRightSprite = sprBoss, fgRightStart = new Vector2(520f, -65f), fgRightEnd = new Vector2(280f, -25f), fgRightScale = 1.08f
                 },
                 new LayeredMangaCutsceneUI.MangaPanelData
                 {
-                    artwork = t3, speakerTag = "KURO-NEKO — WANDERING SAMURAI",
-                    caption = "With an empty woven pack on his back and steel at his side, one lone samurai cat climbs the mountains to restore the lost melody.",
+                    artwork = t3, speakerTag = "PROLOGUE III — KURO-NEKO'S VOW",
+                    caption = "With his master's sacred bamboo flute on his back and katana at his waist, Kuro-Neko set forth: recover the four lost notes, play the melody to shatter the Silence Armor, and return voice to his world.",
                     panStart = new Vector2(-18f, -4f), panEnd = new Vector2(20f, 6f), zoomStart = 1.05f, zoomEnd = 1.14f, tiltDegrees = 2.4f,
                     fgLeftSprite = sprCat, fgLeftStart = new Vector2(-460f, -90f), fgLeftEnd = new Vector2(-115f, -38f), fgLeftScale = 1.05f
                 }
@@ -1981,8 +1982,8 @@ namespace Arpeggio.Editor
             {
                 new LayeredMangaCutsceneUI.MangaPanelData
                 {
-                    artwork = t4, speakerTag = "SUMMIT GATE — FINAL STANDOFF",
-                    caption = "All four sacred notes hum warmly inside Kuro-Neko's woven pack. Beyond the moonlit arch stands Shogun Kurokiba—blade drawn against the song.",
+                    artwork = t4, speakerTag = "SANCTUM GATE — THE GUARDIAN OF SILENCE",
+                    caption = "The Guardian's armor is woven from pure silence—steel alone cannot pierce it. Raise your master's bamboo flute and fill the Harmony Bar to shatter the Silence Armor!",
                     panStart = new Vector2(-22f, 0f), panEnd = new Vector2(22f, 4f), zoomStart = 1.06f, zoomEnd = 1.15f, tiltDegrees = 2.8f,
                     fgLeftSprite = sprCat, fgLeftStart = new Vector2(-490f, -85f), fgLeftEnd = new Vector2(-260f, -35f), fgLeftScale = 1.00f,
                     fgRightSprite = sprBoss, fgRightStart = new Vector2(500f, -65f), fgRightEnd = new Vector2(265f, -20f), fgRightScale = 1.12f
@@ -1993,8 +1994,8 @@ namespace Arpeggio.Editor
             {
                 new LayeredMangaCutsceneUI.MangaPanelData
                 {
-                    artwork = t5, speakerTag = "ARPEGGIO RESTORED",
-                    caption = "Do, Mi, Sol, Si—the four notes rise from the woven pack into the dawn sky. The Great Sakura Tree blooms once more.",
+                    artwork = t5, speakerTag = "HARMONY RESTORED",
+                    caption = "As the Guardian of Silence falls, Bamboo Flute, Taiko, Koto, and Temple Chimes unite across the sky. Color and music return to the Cherry-Blossom Sanctuary!",
                     panStart = new Vector2(0f, -14f), panEnd = new Vector2(0f, 14f), zoomStart = 1.05f, zoomEnd = 1.14f, tiltDegrees = 2.0f,
                     fgLeftSprite = sprCat, fgLeftStart = new Vector2(-410f, -90f), fgLeftEnd = new Vector2(-250f, -45f), fgLeftScale = 0.98f
                 }
@@ -2017,12 +2018,72 @@ namespace Arpeggio.Editor
             var ctrlBtn = MakeButton("BtnControls", titleBg.transform, new Vector2(0.5f, 0.34f), new Vector2(260f, 44f), "Controls", font, new Color(0.18f, 0.22f, 0.32f, 0.85f));
             var muteBtn = MakeButton("BtnMute", titleBg.transform, new Vector2(0.5f, 0.27f), new Vector2(260f, 42f), "Audio: On", font, new Color(0.18f, 0.22f, 0.32f, 0.85f));
 
-            var ctrlPanel = MakeImage("ControlsModal", titleBg.transform, new Vector2(0.5f, 0.13f), new Vector2(0.5f, 0.13f), Vector2.zero, new Vector2(880f, 115f), new Color(0.08f, 0.09f, 0.15f, 0.88f)).gameObject;
+            var ctrlPanel = MakeImage("ControlsModal", titleBg.transform, new Vector2(0.5f, 0.13f), new Vector2(0.5f, 0.13f), Vector2.zero, new Vector2(920f, 122f), new Color(0.08f, 0.09f, 0.15f, 0.90f)).gameObject;
             MakeText("CtrlTxt", ctrlPanel.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-24f, -12f),
-                "A / D: Move   •   SPACE: Jump / Double Jump / Arpeggio Bounce   •   M / TAB: Ori World Map\nLMB / J: Katana (+Energy)   •   SHIFT: Dash   •   RMB: Spirit Arc   •   Q: Chord Smash   •   E: Kindle Spirit Wells (Save) & Shrines",
-                font, 17, TextAnchor.MiddleCenter, new Color(0.92f, 0.94f, 0.98f));
+                "A / D: Move   •   SPACE / W: Jump & Bell Bounce   •   M / TAB: Sanctuary Map   •   E: Spirit Wells (Save) & Shrines\nLMB / J: Spirit Slash (+1E & 1d4 Crit)   •   RMB / K: Spirit Arc (1E)   •   SHIFT / L: Wind Dash (1E)   •   Q: Chord Smash (2E)\nPre-Boss Bamboo Flute Rhythm:  D (Do)  •  F (Mi)  •  J (Sol)  •  K (Si)",
+                font, 16, TextAnchor.MiddleCenter, new Color(0.92f, 0.94f, 0.98f));
 
             ui.Bind(titleBg, ctrlPanel, playBtn, ctrlBtn, muteBtn, muteBtn.GetComponentInChildren<Text>(), null, null, continueBtn);
+            return ui;
+        }
+
+        private static BambooFluteRhythmUI BuildBambooFluteRhythmUI(Transform canvasT, Font font)
+        {
+            var rootImg = MakeImage("BambooFluteRhythmRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.05f, 0.06f, 0.11f, 0.94f));
+            var ui = rootImg.gameObject.AddComponent<BambooFluteRhythmUI>();
+
+            AddSoftShadow(MakeText("RhythmTitle", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(980f, 44f),
+                "BAMBOO FLUTE HARMONY — SHATTER THE SILENCE ARMOR", font, 28, TextAnchor.MiddleCenter, new Color(1f, 0.90f, 0.56f)).gameObject);
+
+            // Top Harmony Bar with crisp 75% Golden Threshold Marker
+            var barBg = MakeImage("HarmonyBarBg", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -104f), new Vector2(720f, 30f), new Color(0.14f, 0.16f, 0.24f, 0.95f));
+            var barFill = MakeImage("HarmonyBarFill", barBg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.36f, 0.84f, 0.96f));
+            barFill.type = Image.Type.Filled;
+            barFill.fillMethod = Image.FillMethod.Horizontal;
+            barFill.fillAmount = 0f;
+
+            // Red 75% vertical marker line (x = +180 on 720-wide bar)
+            MakeImage("Threshold75Line", barBg.transform, new Vector2(0.75f, 0.5f), new Vector2(0.75f, 0.5f), Vector2.zero, new Vector2(4f, 40f), new Color(1f, 0.30f, 0.30f, 1f));
+            var headerTxt = MakeText("HarmonyHeader", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -142f), new Vector2(900f, 30f),
+                "HARMONY BAR: 0/16 (0%)  |  Goal: 75% (12/16) to Shatter Silence Armor", font, 19, TextAnchor.MiddleCenter, Color.white);
+
+            // 4-Lane Vertical Track Area
+            var trackBg = MakeImage("TrackArea", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(700f, 560f), new Color(0.08f, 0.09f, 0.16f, 0.96f));
+            float[] laneXs = { -255f, -85f, 85f, 255f };
+            Color[] laneTints =
+            {
+                new Color(0.95f, 0.45f, 0.72f, 0.10f),
+                new Color(0.24f, 0.76f, 0.98f, 0.10f),
+                new Color(0.22f, 0.84f, 0.48f, 0.10f),
+                new Color(0.98f, 0.80f, 0.22f, 0.10f)
+            };
+            string[] laneTitles = { "Do\n[D]", "Mi\n[F]", "Sol\n[J]", "Si\n[K]" };
+            for (int i = 0; i < 4; i++)
+            {
+                MakeImage($"Lane_{i}", trackBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(laneXs[i], 0f), new Vector2(158f, 550f), laneTints[i]);
+            }
+
+            // Bottom Bamboo Flute Bar + 4 Labeled Flute Holes at Y = -220
+            MakeImage("BambooFluteBody", trackBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -220f), new Vector2(680f, 76f), new Color(0.46f, 0.72f, 0.34f, 0.92f));
+            var holeImgs = new Image[4];
+            for (int i = 0; i < 4; i++)
+            {
+                holeImgs[i] = MakeImage($"FluteHole_{i}", trackBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(laneXs[i], -220f), new Vector2(118f, 58f), new Color(0.96f, 0.95f, 0.92f, 0.95f));
+                MakeText($"HoleLabel_{i}", holeImgs[i].transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, laneTitles[i], font, 19, TextAnchor.MiddleCenter, new Color(0.08f, 0.10f, 0.14f));
+            }
+
+            var noteContainer = MakeRect("FallingNotesContainer", trackBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 560f));
+            var fbTxt = MakeText("FeedbackText", rootImg.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 56f), new Vector2(960f, 36f),
+                "Match falling notes: D (Do) • F (Mi) • J (Sol) • K (Si)", font, 22, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.76f));
+
+            // End-of-Song Result Panel
+            var resPanel = MakeImage("RhythmResultPanel", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 370f), new Color(0.07f, 0.08f, 0.14f, 0.97f)).gameObject;
+            var resTitle = MakeText("ResTitle", resPanel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(760f, 44f), "FULL GOLDEN HARMONY!", font, 30, TextAnchor.MiddleCenter, new Color(1f, 0.86f, 0.32f));
+            var resDetail = MakeText("ResDetail", resPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(740f, 175f), "", font, 19, TextAnchor.MiddleCenter, new Color(0.95f, 0.96f, 0.98f));
+            var enterBtn = MakeButton("BtnEnterBoss", resPanel.transform, new Vector2(0.34f, 0.16f), new Vector2(240f, 50f), "Enter Boss Duel", font, new Color(0.76f, 0.30f, 0.42f, 0.95f));
+            var replayBtn = MakeButton("BtnReplaySong", resPanel.transform, new Vector2(0.66f, 0.16f), new Vector2(240f, 50f), "Replay Song [R]", font, new Color(0.22f, 0.48f, 0.62f, 0.95f));
+
+            ui.BindUI(rootImg.gameObject, noteContainer, barFill, headerTxt, fbTxt, holeImgs, resPanel, resTitle, resDetail, enterBtn, replayBtn);
             return ui;
         }
 
