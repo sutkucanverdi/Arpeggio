@@ -1,0 +1,76 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace Arpeggio.Editor
+{
+    public static class ArpeggioBuildTool
+    {
+        private static readonly string[] BuildScenes =
+        {
+            "Assets/Scenes/00_MainMenu.unity",
+            "Assets/Scenes/01_MountainSanctuary.unity",
+            "Assets/Scenes/02_BossSanctum.unity"
+        };
+
+        [MenuItem("Arpeggio/Build Windows Playtest (.exe)")]
+        public static void BuildWindowsMenu()
+        {
+            BuildWindowsInternal(openFolderWhenDone: true);
+        }
+
+        public static void BuildWindowsCli()
+        {
+            BuildWindowsInternal(openFolderWhenDone: false);
+        }
+
+        private static void BuildWindowsInternal(bool openFolderWhenDone)
+        {
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string buildDir = Path.Combine(projectRoot, "Build", "Arpeggio_Playtest");
+            string exePath = Path.Combine(buildDir, "Arpeggio.exe");
+
+            Directory.CreateDirectory(buildDir);
+
+            PlayerSettings.companyName = "SENG216_Group6";
+            PlayerSettings.productName = "Arpeggio";
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.runInBackground = true;
+
+            EditorBuildSettings.scenes = BuildScenes
+                .Select(path => new EditorBuildSettingsScene(path, true))
+                .ToArray();
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = BuildScenes,
+                locationPathName = exePath,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            BuildSummary summary = report.summary;
+
+            if (summary.result == BuildResult.Succeeded)
+            {
+                Debug.Log($"[ArpeggioBuildTool] Windows build succeeded: {exePath} ({summary.totalSize / (1024f * 1024f):F1} MB, {summary.totalTime.TotalSeconds:F1}s)");
+                if (openFolderWhenDone)
+                    EditorUtility.RevealInFinder(exePath);
+            }
+            else
+            {
+                string msg = $"[ArpeggioBuildTool] Windows build failed: {summary.result} (Errors: {summary.totalErrors})";
+                Debug.LogError(msg);
+                if (!openFolderWhenDone)
+                    throw new Exception(msg);
+            }
+        }
+    }
+}

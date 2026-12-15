@@ -25,13 +25,16 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _BottomDarken: 0.25
+    - _BottomDarken: 0.18
+    - _GrainScale: 0.55
+    - _GrainStrength: 0.18
     - _RimPower: 3.2
-    - _RimStrength: 0.55
+    - _RimStrength: 0.65
     m_Colors:
-    - _BaseColor: {r: 0.28, g: 0.44, b: 0.32, a: 1}
+    - _BaseColor: {r: 0.34, g: 0.54, b: 0.38, a: 1}
+    - _DetailColor: {r: 0.68, g: 0.62, b: 0.72, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _RimColor: {r: 0.88, g: 0.96, b: 0.78, a: 1}
-    - _ShadowTint: {r: 0.14, g: 0.22, b: 0.26, a: 1}
+    - _RimColor: {r: 0.92, g: 1, b: 0.82, a: 1}
+    - _ShadowTint: {r: 0.18, g: 0.28, b: 0.3, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

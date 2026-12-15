@@ -26,10 +26,13 @@ Material:
     m_Ints: []
     m_Floats:
     - _BottomDarken: 0.15
+    - _GrainScale: 0.55
+    - _GrainStrength: 0.18
     - _RimPower: 3.2
     - _RimStrength: 0.95
     m_Colors:
     - _BaseColor: {r: 0.96, g: 0.78, b: 0.34, a: 1}
+    - _DetailColor: {r: 0.68, g: 0.62, b: 0.72, a: 1}
     - _EmissionColor: {r: 0.95, g: 0.74099994, b: 0.266, a: 0.95}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ShadowTint: {r: 0.45, g: 0.32, b: 0.16, a: 1}
