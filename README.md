@@ -26,14 +26,13 @@ Arpeggio is a 2.5D side-scrolling action platformer made in Unity 6. You play Ku
 | Notes | Do, Mi, Sol, Si | Do, Re, Mi, Sol, La |
 | Flute keys | D, F, J, K | D, F, Space, J, K |
 
-Section 3.2 of the report lists all the differences.
+Section 3.2 of the report submitted through the LMS lists all the differences.
 
-## Milestone 2 documents
+## Paper prototype
 
-- [Milestone 2 report](Docs/Arpeggio_Milestone2_Report.docx) (`Arpeggio_Milestone2_Report_FINAL_SUBMIT.docx` is an identical copy)
 - [Paper prototype kit](Docs/Arpeggio_Chapter9_Paper_Prototype.pdf): 3 printable pages with the setup board, gameplay sequence, cut-out cards and tokens, and quick rules. The report calls this file `Arpeggio_Paper_Prototype_REVISED.pdf`.
 
-The separate `PaperProto_*` images and the screenshots in `Docs/` come from earlier drafts. The report and the kit above are the current versions.
+The separate `PaperProto_*` images and the screenshots in `Docs/` come from earlier drafts. The kit above is the current version.
 
 ## Open the Unity project
 
