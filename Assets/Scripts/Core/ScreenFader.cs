@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -71,6 +72,28 @@ namespace Arpeggio
         {
             if (_isTransitioning || string.IsNullOrEmpty(sceneName)) return;
             StartCoroutine(TransitionCo(sceneName, fadeOutDuration, fadeInDuration));
+        }
+
+        public void FadeAction(Action midpointAction, float fadeOutDuration = 0.35f, float fadeInDuration = 0.42f, Action onComplete = null)
+        {
+            if (_isTransitioning) return;
+            StartCoroutine(FadeActionCo(midpointAction, fadeOutDuration, fadeInDuration, onComplete));
+        }
+
+        private IEnumerator FadeActionCo(Action midpointAction, float fadeOutDuration, float fadeInDuration, Action onComplete)
+        {
+            _isTransitioning = true;
+            Time.timeScale = 1f;
+            if (_overlayImage != null) _overlayImage.raycastTarget = true;
+
+            yield return FadeAlpha(0f, 1f, fadeOutDuration);
+            midpointAction?.Invoke();
+            yield return null;
+            yield return FadeAlpha(1f, 0f, fadeInDuration);
+
+            if (_overlayImage != null) _overlayImage.raycastTarget = false;
+            _isTransitioning = false;
+            onComplete?.Invoke();
         }
 
         private IEnumerator TransitionCo(string sceneName, float fadeOutDuration, float fadeInDuration)

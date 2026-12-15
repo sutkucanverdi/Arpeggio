@@ -11,6 +11,7 @@ namespace Arpeggio
         [SerializeField] private GameObject titleRoot;
         [SerializeField] private GameObject controlsPanel;
         [SerializeField] private Button playButton;
+        [SerializeField] private Button continueButton;
         [SerializeField] private Button controlsButton;
         [SerializeField] private Button muteButton;
         [SerializeField] private Text muteButtonLabel;
@@ -20,11 +21,12 @@ namespace Arpeggio
         public void Bind(
             GameObject root, GameObject ctrlPanel,
             Button playBtn, Button ctrlBtn, Button muteBtn, Text muteLbl,
-            GameObject vicOverlay, Button replayBtn)
+            GameObject vicOverlay, Button replayBtn, Button continueBtn = null)
         {
             titleRoot = root;
             controlsPanel = ctrlPanel;
             playButton = playBtn;
+            continueButton = continueBtn;
             controlsButton = ctrlBtn;
             muteButton = muteBtn;
             muteButtonLabel = muteLbl;
@@ -35,6 +37,11 @@ namespace Arpeggio
         private void Start()
         {
             if (playButton != null) playButton.onClick.AddListener(OnPlayClicked);
+            if (continueButton != null)
+            {
+                continueButton.onClick.AddListener(OnContinueClicked);
+                continueButton.gameObject.SetActive(ArpeggioSession.HasDiskSave());
+            }
             if (controlsButton != null) controlsButton.onClick.AddListener(OnToggleControls);
             if (muteButton != null) muteButton.onClick.AddListener(OnToggleMute);
             if (replayButton != null) replayButton.onClick.AddListener(() => GameManager.Instance?.ReturnToMainMenu());
@@ -58,6 +65,12 @@ namespace Arpeggio
         {
             if (titleRoot != null) titleRoot.SetActive(false);
             GameManager.Instance?.BeginStoryFromTitle(true);
+        }
+
+        private void OnContinueClicked()
+        {
+            if (titleRoot != null) titleRoot.SetActive(false);
+            GameManager.Instance?.ContinueSavedGame();
         }
 
         private void OnToggleControls()

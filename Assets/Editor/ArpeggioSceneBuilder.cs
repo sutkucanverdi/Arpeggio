@@ -85,7 +85,7 @@ namespace Arpeggio.Editor
 
             BuildMainMenuScene(mats);
             BuildMountainSanctuaryScene(slashMesh, bellMesh, crystalMesh, mats);
-            BuildBossSanctumScene(slashMesh, mats);
+            BuildBossSanctumScene(slashMesh, crystalMesh, mats);
 
             // Register all 3 scenes in exact order, removing obsolete MainGame.unity / SampleScene.unity
             EditorBuildSettings.scenes = new[]
@@ -220,6 +220,11 @@ namespace Arpeggio.Editor
             BuildAbilityShrine(worldRoot.transform, new Vector3(60.5f, SampleSanctuaryY(60.5f), 0f), AbilityType.SpiritArc, "[E] Attune Spirit Arc Shrine", crystalMesh, mats);
             BuildAbilityShrine(worldRoot.transform, new Vector3(88f, SampleSanctuaryY(88f), 0f), AbilityType.ChordSmash, "[E] Attune Chord Smash Shrine", crystalMesh, mats);
 
+            // Ori-style Spirit Save Wells (Press [E] to Kindle, Restore Life/Energy & Save Respawn Point)
+            BuildSpiritSaveWell(worldRoot.transform, new Vector3(-1.2f, SampleSanctuaryY(-1.2f), 0f), "CourtyardWell", "Courtyard Spirit Well", true, crystalMesh, mats);
+            BuildSpiritSaveWell(worldRoot.transform, new Vector3(63.2f, SampleSanctuaryY(63.2f), 0f), "ChimeGorgeWell", "Chime Gorge Spirit Well", false, crystalMesh, mats);
+            BuildSpiritSaveWell(worldRoot.transform, new Vector3(124.2f, SampleSanctuaryY(124.2f), 0f), "SummitGateWell", "Summit Gate Spirit Well", false, crystalMesh, mats);
+
             var targetBell = BuildResonanceBellTarget(worldRoot.transform, new Vector3(71.5f, 11.4f, 0f), bellMesh, NoteId.Mi, mats);
 
             BuildSacredNote(worldRoot.transform, new Vector3(40f, SampleSanctuaryY(40f) + 1.6f, 0f), NoteId.Do, false, null, mats);
@@ -253,7 +258,7 @@ namespace Arpeggio.Editor
         }
 
         // ==================== SCENE 2: 02_BossSanctum ====================
-        private static void BuildBossSanctumScene(Mesh slashMesh, Dictionary<string, Material> mats)
+        private static void BuildBossSanctumScene(Mesh slashMesh, Mesh crystalMesh, Dictionary<string, Material> mats)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -291,6 +296,9 @@ namespace Arpeggio.Editor
 
             DecorateBossSummitWithQuaternius(worldRoot.transform, mats);
             BuildForegroundSilhouettes(worldRoot.transform, new[] { -3.5f, 7.5f, 22.5f, 32.0f }, SampleBossY, mats);
+
+            // Moonlit Summit Spirit Well (Checkpoint before Shogun Kurokiba)
+            BuildSpiritSaveWell(worldRoot.transform, new Vector3(0.5f, SampleBossY(0.5f), 0f), "BossSummitWell", "Moonlit Summit Spirit Well", true, crystalMesh, mats);
 
             // Shogun Kurokiba + 4-Pedestal Resonance Altar beneath the moonlit Great Sakura Spirit Tree
             var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(19.5f, SampleBossY(19.5f), 0f), 2.0f, 27.0f, mats);
@@ -2004,17 +2012,57 @@ namespace Arpeggio.Editor
             AddSoftShadow(MakeText("TitleLogo", titleBg.transform, new Vector2(0.5f, 0.68f), new Vector2(0.5f, 0.68f), Vector2.zero, new Vector2(820f, 110f), "A R P E G G I O", font, 72, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.88f)).gameObject);
             AddSoftShadow(MakeText("TitleSub", titleBg.transform, new Vector2(0.5f, 0.58f), new Vector2(0.5f, 0.58f), Vector2.zero, new Vector2(720f, 36f), "A 2.5D Samurai Cat Musical Adventure", font, 22, TextAnchor.MiddleCenter, new Color(0.95f, 0.78f, 0.86f)).gameObject);
 
-            var playBtn = MakeButton("BtnPlay", titleBg.transform, new Vector2(0.5f, 0.44f), new Vector2(260f, 54f), "Play Story", font, new Color(0.76f, 0.30f, 0.42f, 0.92f));
-            var ctrlBtn = MakeButton("BtnControls", titleBg.transform, new Vector2(0.5f, 0.36f), new Vector2(260f, 46f), "Controls", font, new Color(0.18f, 0.22f, 0.32f, 0.85f));
-            var muteBtn = MakeButton("BtnMute", titleBg.transform, new Vector2(0.5f, 0.29f), new Vector2(260f, 44f), "Audio: On", font, new Color(0.18f, 0.22f, 0.32f, 0.85f));
+            var continueBtn = MakeButton("BtnContinue", titleBg.transform, new Vector2(0.5f, 0.50f), new Vector2(260f, 52f), "Continue Saved", font, new Color(0.24f, 0.56f, 0.44f, 0.94f));
+            var playBtn = MakeButton("BtnPlay", titleBg.transform, new Vector2(0.5f, 0.42f), new Vector2(260f, 52f), "Play Story", font, new Color(0.76f, 0.30f, 0.42f, 0.92f));
+            var ctrlBtn = MakeButton("BtnControls", titleBg.transform, new Vector2(0.5f, 0.34f), new Vector2(260f, 44f), "Controls", font, new Color(0.18f, 0.22f, 0.32f, 0.85f));
+            var muteBtn = MakeButton("BtnMute", titleBg.transform, new Vector2(0.5f, 0.27f), new Vector2(260f, 42f), "Audio: On", font, new Color(0.18f, 0.22f, 0.32f, 0.85f));
 
-            var ctrlPanel = MakeImage("ControlsModal", titleBg.transform, new Vector2(0.5f, 0.14f), new Vector2(0.5f, 0.14f), Vector2.zero, new Vector2(860f, 115f), new Color(0.08f, 0.09f, 0.15f, 0.88f)).gameObject;
+            var ctrlPanel = MakeImage("ControlsModal", titleBg.transform, new Vector2(0.5f, 0.13f), new Vector2(0.5f, 0.13f), Vector2.zero, new Vector2(880f, 115f), new Color(0.08f, 0.09f, 0.15f, 0.88f)).gameObject;
             MakeText("CtrlTxt", ctrlPanel.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-24f, -12f),
-                "A / D: Move   •   SPACE: Jump / Double Jump / Arpeggio Bounce on Bells   •   M / TAB: Ori World Map\nLMB / J: Katana Combo (+Energy)   •   SHIFT: Wind Dash   •   RMB: Spirit Arc   •   Q: Chord Smash   •   E / 1-4: Interact & Altar",
+                "A / D: Move   •   SPACE: Jump / Double Jump / Arpeggio Bounce   •   M / TAB: Ori World Map\nLMB / J: Katana (+Energy)   •   SHIFT: Dash   •   RMB: Spirit Arc   •   Q: Chord Smash   •   E: Kindle Spirit Wells (Save) & Shrines",
                 font, 17, TextAnchor.MiddleCenter, new Color(0.92f, 0.94f, 0.98f));
 
-            ui.Bind(titleBg, ctrlPanel, playBtn, ctrlBtn, muteBtn, muteBtn.GetComponentInChildren<Text>(), null, null);
+            ui.Bind(titleBg, ctrlPanel, playBtn, ctrlBtn, muteBtn, muteBtn.GetComponentInChildren<Text>(), null, null, continueBtn);
             return ui;
+        }
+
+        private static SpiritSaveWell BuildSpiritSaveWell(Transform parent, Vector3 groundPos, string id, string displayName, bool defaultStart, Mesh crystalMesh, Dictionary<string, Material> mats)
+        {
+            var go = new GameObject("SpiritSaveWell_" + id);
+            go.transform.SetParent(parent, false);
+            go.transform.position = groundPos;
+
+            // Stone lantern pedestal + subtle golden halo ring (Ori Spirit Well silhouette)
+            Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.24f, 0.65f), new Vector3(1.55f, 0.24f, 1.55f), mats["TempleStone"], false);
+            Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.56f, 0.65f), new Vector3(0.72f, 0.32f, 0.72f), mats["TempleStone"], false);
+            var basin = Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.92f, 0.65f), new Vector3(1.05f, 0.08f, 1.05f), mats["GoldNote"], false);
+            basin.name = "SpiritBasinRing";
+
+            var crystalObj = new GameObject("SpiritWellCrystal");
+            crystalObj.transform.SetParent(go.transform, false);
+            crystalObj.transform.localPosition = new Vector3(0f, 1.95f, 0.65f);
+            crystalObj.transform.localScale = new Vector3(0.68f, 1.05f, 0.68f);
+            crystalObj.AddComponent<MeshFilter>().sharedMesh = crystalMesh;
+            var crystalRend = crystalObj.AddComponent<MeshRenderer>();
+            crystalRend.sharedMaterial = mats["ShrineCyan"];
+
+            var lightObj = new GameObject("SpiritWellLight");
+            lightObj.transform.SetParent(go.transform, false);
+            lightObj.transform.localPosition = new Vector3(0f, 2.2f, 0.1f);
+            var pl = lightObj.AddComponent<Light>();
+            pl.type = LightType.Point;
+            pl.color = new Color(1f, 0.88f, 0.48f);
+            pl.intensity = 2.4f;
+            pl.range = 9.5f;
+
+            var col = go.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.center = new Vector3(0f, 1.3f, 0f);
+            col.size = new Vector3(3.0f, 3.0f, 3.2f);
+
+            var well = go.AddComponent<SpiritSaveWell>();
+            well.Configure(id, displayName, defaultStart, crystalObj.transform, crystalRend, pl);
+            return well;
         }
 
         private static TitleScreenUI BuildVictoryOverlay(Transform canvasT, Font font)

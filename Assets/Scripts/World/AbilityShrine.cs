@@ -22,6 +22,25 @@ namespace Arpeggio
             crystalRenderer = crystal;
         }
 
+        private void Start()
+        {
+            bool alreadyUnlocked =
+                (grantsAbility == AbilityType.WindDash && ArpeggioSession.WindDashUnlocked) ||
+                (grantsAbility == AbilityType.SpiritArc && ArpeggioSession.SpiritArcUnlocked) ||
+                (grantsAbility == AbilityType.ChordSmash && ArpeggioSession.ChordSmashUnlocked);
+
+            if (alreadyUnlocked)
+            {
+                _claimed = true;
+                if (crystalRenderer != null && crystalRenderer.material != null)
+                {
+                    var m = crystalRenderer.material;
+                    if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.35f, 0.45f, 0.52f));
+                    if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
+                }
+            }
+        }
+
         private void OnTriggerEnter(Collider other)
         {
             if (_claimed) return;

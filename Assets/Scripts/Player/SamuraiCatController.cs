@@ -541,6 +541,32 @@ namespace Arpeggio
             GameManager.Instance?.NotifyStateChanged();
         }
 
+        public void RestoreFullVitals()
+        {
+            LifeCells = maxLifeCells;
+            EnergyCells = maxEnergyCells;
+            GameManager.Instance?.NotifyStateChanged();
+        }
+
+        public void TeleportAndRestore(Vector3 worldPos, int targetLife, int targetEnergy)
+        {
+            LifeCells = Mathf.Clamp(targetLife, 1, maxLifeCells);
+            EnergyCells = Mathf.Clamp(targetEnergy, 0, maxEnergyCells);
+            _invulnTimer = 0.75f;
+            _isDashing = false;
+            _verticalVel = 0f;
+            _currentHorizVel = 0f;
+
+            Vector3 cleanPos = new Vector3(worldPos.x, worldPos.y, 0f);
+            _lastSafePos = cleanPos;
+
+            if (_cc != null) _cc.enabled = false;
+            transform.position = cleanPos;
+            if (_cc != null) _cc.enabled = true;
+
+            GameManager.Instance?.NotifyStateChanged();
+        }
+
         public void TakeDamage(int amount, bool bypassInvuln = false)
         {
             if (!bypassInvuln && _invulnTimer > 0f) return;
@@ -553,13 +579,12 @@ namespace Arpeggio
 
             if (LifeCells <= 0)
             {
-                LifeCells = maxLifeCells;
-                EnergyCells = Mathf.Max(startingEnergy, EnergyCells);
-                _cc.enabled = false;
-                transform.position = _lastSafePos + Vector3.up * 0.8f;
-                _verticalVel = 0f;
-                _cc.enabled = true;
-                GameManager.Instance?.ShowSubtleToast("Returned to last safe stone.", 2.2f);
+                GameManager.Instance?.NotifyStateChanged();
+                if (GameManager.Instance != null)
+                    GameManager.Instance.HandlePlayerDeath();
+                else
+                    TeleportAndRestore(ArpeggioSession.CheckpointPos, maxLifeCells, maxEnergyCells);
+                return;
             }
 
             GameManager.Instance?.NotifyStateChanged();

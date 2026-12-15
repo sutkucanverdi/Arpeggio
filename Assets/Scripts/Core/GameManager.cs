@@ -127,12 +127,28 @@ namespace Arpeggio
 
             if (sceneRole == ArpeggioSceneRole.MountainSanctuary)
             {
+                if (ArpeggioSession.SpawnAtCheckpointOnNextLoad && ArpeggioSession.HasCheckpoint && player != null)
+                {
+                    ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
+                    player.TeleportAndRestore(ArpeggioSession.CheckpointPos, ArpeggioSession.SavedLifeCells, ArpeggioSession.SavedEnergyCells);
+                    ShowSubtleToast($"Loaded Save — {ArpeggioSession.CheckpointWellName}", 3.2f);
+                }
+                else
+                {
+                    ShowSubtleToast("Venture East — kindle Spirit Wells [E] to save progress.", 3.8f);
+                }
+
                 if (CollectedNoteCount >= 4)
                     sanctumGate?.UnsealGate();
-                ShowSubtleToast("Venture East — recover the 4 Sacred Notes for your pack.", 3.6f);
             }
             else if (sceneRole == ArpeggioSceneRole.BossSanctum)
             {
+                if (ArpeggioSession.SpawnAtCheckpointOnNextLoad && ArpeggioSession.HasCheckpoint && player != null)
+                {
+                    ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
+                    player.TeleportAndRestore(ArpeggioSession.CheckpointPos, player.MaxLifeCells, Mathf.Max(3, ArpeggioSession.SavedEnergyCells));
+                }
+
                 if (!_preBossCutscenePlayed && boss != null && !boss.IsDead)
                 {
                     _preBossCutscenePlayed = true;
@@ -225,6 +241,94 @@ namespace Arpeggio
             {
                 ShowSubtleToast("Venture East — recover the 4 Sacred Notes.", 3.0f);
             }
+        }
+
+        public void ContinueSavedGame()
+        {
+            if (!ArpeggioSession.TryLoadFromDisk(out string targetScene))
+            {
+                BeginStoryFromTitle(true);
+                return;
+            }
+
+            PullFromSession();
+            ArpeggioMusicManager.Instance?.SyncWithSession();
+            IsTitleOpen = false;
+            NotifyStateChanged();
+            LoadSceneWithFade(targetScene);
+        }
+
+        public void ActivateSpiritWell(SpiritSaveWell well)
+        {
+            if (well == null || player == null) return;
+
+            // Dim any other Spirit Wells and illuminate this active Sanctuary checkpoint
+            var allWells = FindObjectsByType<SpiritSaveWell>();
+            for (int i = 0; i < allWells.Length; i++)
+            {
+                if (allWells[i] != null)
+                    allWells[i].SetVisualActive(allWells[i] == well);
+            }
+
+            player.RestoreFullVitals();
+
+            string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            ArpeggioSession.SaveCheckpointToDisk(
+                currentScene,
+                well.WellId,
+                well.WellDisplayName,
+                well.RespawnPosition,
+                player.LifeCells,
+                player.EnergyCells);
+
+            ArpeggioMusicManager.Instance?.PlayShrineChime();
+            GameFeelManager.Instance?.SpawnSoundRing(well.transform.position + Vector3.up * 1.4f, new Color(1f, 0.88f, 0.36f), 4.4f, 0.55f);
+            GameFeelManager.Instance?.SpawnSparkBurst(well.transform.position + Vector3.up * 1.5f, new Color(1f, 0.92f, 0.55f), 22, 5.4f, 0.14f);
+            ShowSubtleToast($"Progress Saved — {well.WellDisplayName} (Life & Energy Restored)", 3.2f);
+            NotifyStateChanged();
+        }
+
+        public void HandlePlayerDeath()
+        {
+            if (IsTransitioning || IsVictory) return;
+
+            if (sceneRole == ArpeggioSceneRole.BossSanctum)
+            {
+                ArpeggioSession.ResetVitalsForBossRetry();
+                ArpeggioSession.SpawnAtCheckpointOnNextLoad = true;
+                ShowSubtleToast($"Defeated — Returning to {ArpeggioSession.CheckpointWellName}...", 1.4f);
+                LoadSceneWithFade(SceneBossSanctum);
+                return;
+            }
+
+            string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (ArpeggioSession.HasCheckpoint && !string.Equals(ArpeggioSession.CheckpointSceneName, currentScene, StringComparison.Ordinal))
+            {
+                ArpeggioSession.SpawnAtCheckpointOnNextLoad = true;
+                LoadSceneWithFade(ArpeggioSession.CheckpointSceneName);
+                return;
+            }
+
+            IsTransitioning = true;
+            SetMapOpen(false);
+            NotifyStateChanged();
+
+            ScreenFader.EnsureInstance().FadeAction(() =>
+            {
+                if (player != null)
+                {
+                    Vector3 respawnPos = ArpeggioSession.HasCheckpoint
+                        ? ArpeggioSession.CheckpointPos
+                        : new Vector3(-3.0f, 0.8f, 0f);
+                    player.TeleportAndRestore(respawnPos, player.MaxLifeCells, player.MaxEnergyCells);
+                }
+            }, 0.40f, 0.45f, () =>
+            {
+                IsTransitioning = false;
+                string wellLabel = ArpeggioSession.HasCheckpoint ? ArpeggioSession.CheckpointWellName : "Courtyard Spirit Well";
+                ShowSubtleToast($"Awakened at {wellLabel}", 2.8f);
+                NotifyStateChanged();
+            });
         }
 
         public void LoadSceneWithFade(string sceneName)

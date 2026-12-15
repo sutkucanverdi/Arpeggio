@@ -33,6 +33,12 @@ namespace Arpeggio
         private void Start()
         {
             _basePos = transform.position;
+            if (ArpeggioSession.HasActiveSession && (int)noteId < ArpeggioSession.NotesInSack.Length && ArpeggioSession.NotesInSack[(int)noteId])
+            {
+                _collected = true;
+                gameObject.SetActive(false);
+                return;
+            }
             if (sealVisual != null) sealVisual.SetActive(startsSealed);
         }
 
