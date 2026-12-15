@@ -22,6 +22,7 @@ namespace Arpeggio
         [SerializeField] private float attackCooldown = 1.4f;
 
         [Header("Visual Links")]
+        [SerializeField] private Transform spriteVisualRoot;
         [SerializeField] private Renderer[] bodyRenderers;
         [SerializeField] private GameObject guardShieldVisual;
         [SerializeField] private Transform hpFillBar;
@@ -42,13 +43,14 @@ namespace Arpeggio
         private SamuraiCatController _player;
         private Color[] _origColors;
 
-        public void Configure(EnemyArchetype type, Renderer[] renderers, GameObject shieldVis, GameObject barRoot, Transform barFill)
+        public void Configure(EnemyArchetype type, Renderer[] renderers, GameObject shieldVis, GameObject barRoot, Transform barFill, Transform visRoot = null)
         {
             archetype = type;
             bodyRenderers = renderers;
             guardShieldVisual = shieldVis;
             hpBarRoot = barRoot;
             hpFillBar = barFill;
+            spriteVisualRoot = visRoot;
 
             switch (type)
             {
@@ -116,7 +118,14 @@ namespace Arpeggio
             if (absDx > detectRange || absDy > 6.5f) return;
 
             _facing = dx >= 0f ? 1f : -1f;
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _facing > 0 ? 90f : -90f, 0f), dt * 10f);
+            // Enemy painted sprites naturally face LEFT (-1), so scale.x = -_facing flips smoothly!
+            transform.rotation = Quaternion.identity;
+            if (spriteVisualRoot != null)
+            {
+                Vector3 ls = spriteVisualRoot.localScale;
+                float bob = Mathf.Sin(Time.time * 3.5f + _homeX) * 0.03f;
+                spriteVisualRoot.localScale = new Vector3(Mathf.Abs(ls.x) * (-_facing), Mathf.Abs(ls.y) + bob, 1f);
+            }
 
             if (_isTelegraphing)
             {
@@ -240,6 +249,7 @@ namespace Arpeggio
             if (bodyRenderers == null) return;
             for (int i = 0; i < bodyRenderers.Length; i++)
             {
+                if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = c; continue; }
                 if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
                 {
                     var m = bodyRenderers[i].material;
@@ -254,6 +264,7 @@ namespace Arpeggio
             if (bodyRenderers == null || _origColors == null) return;
             for (int i = 0; i < bodyRenderers.Length && i < _origColors.Length; i++)
             {
+                if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = Color.white; continue; }
                 if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
                 {
                     var m = bodyRenderers[i].material;

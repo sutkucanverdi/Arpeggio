@@ -17,6 +17,7 @@ namespace Arpeggio
         [SerializeField] private float arenaMaxX = 136f;
 
         [Header("Visual Links")]
+        [SerializeField] private Transform spriteVisualRoot;
         [SerializeField] private Renderer[] bodyRenderers;
         [SerializeField] private GameObject silenceShieldVisual;
 
@@ -35,12 +36,13 @@ namespace Arpeggio
         private SamuraiCatController _player;
         private Color[] _origColors;
 
-        public void Configure(Renderer[] rends, GameObject shieldVis, float minX, float maxX)
+        public void Configure(Renderer[] rends, GameObject shieldVis, float minX, float maxX, Transform visRoot = null)
         {
             bodyRenderers = rends;
             silenceShieldVisual = shieldVis;
             arenaMinX = minX;
             arenaMaxX = maxX;
+            spriteVisualRoot = visRoot;
         }
 
         private void Start()
@@ -88,7 +90,12 @@ namespace Arpeggio
 
             float dx = _player.transform.position.x - transform.position.x;
             float sign = dx >= 0f ? 1f : -1f;
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, sign > 0 ? 90f : -90f, 0f), dt * 8f);
+            transform.rotation = Quaternion.identity;
+            if (spriteVisualRoot != null)
+            {
+                Vector3 ls = spriteVisualRoot.localScale;
+                spriteVisualRoot.localScale = new Vector3(Mathf.Abs(ls.x) * (-sign), Mathf.Abs(ls.y), 1f);
+            }
 
             _stateTimer -= dt;
 
@@ -208,6 +215,7 @@ namespace Arpeggio
             if (bodyRenderers == null) return;
             for (int i = 0; i < bodyRenderers.Length; i++)
             {
+                if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = c; continue; }
                 if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
                 {
                     var m = bodyRenderers[i].material;
@@ -222,6 +230,7 @@ namespace Arpeggio
             if (bodyRenderers == null || _origColors == null) return;
             for (int i = 0; i < bodyRenderers.Length && i < _origColors.Length; i++)
             {
+                if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = Color.white; continue; }
                 if (bodyRenderers[i] != null && bodyRenderers[i].material != null)
                 {
                     var m = bodyRenderers[i].material;

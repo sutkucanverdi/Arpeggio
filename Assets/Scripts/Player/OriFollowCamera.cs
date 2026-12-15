@@ -75,7 +75,7 @@ namespace Arpeggio
 
             Vector3 desired = new Vector3(
                 target.position.x + _curLookAhead,
-                Mathf.Max(1.6f, target.position.y + baseOffset.y),
+                target.position.y + baseOffset.y,
                 baseOffset.z + extraZ);
 
             float newX = Mathf.SmoothDamp(transform.position.x, desired.x, ref _velocity.x, smoothTimeX);

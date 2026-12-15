@@ -20,8 +20,8 @@ namespace Arpeggio
         [SerializeField] private Text statusFooterText;
 
         [Header("World-to-Map Mapping")]
-        [SerializeField] private float worldMinX = -8f;
-        [SerializeField] private float worldMaxX = 148f;
+        [SerializeField] private float worldMinX = -10f;
+        [SerializeField] private float worldMaxX = 160f;
         [SerializeField] private float mapSpanX = 940f;
 
         private float _zoom = 1f;

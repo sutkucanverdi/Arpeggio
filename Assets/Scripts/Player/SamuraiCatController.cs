@@ -103,7 +103,7 @@ namespace Arpeggio
         private void Start()
         {
             _allRenderers = GetComponentsInChildren<Renderer>();
-            transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            transform.rotation = Quaternion.identity;
             GameManager.Instance?.NotifyStateChanged();
         }
 
@@ -201,9 +201,8 @@ namespace Arpeggio
 
             // Instant crisp horizontal response (NO sluggish ramp-up!)
             _currentHorizVel = inputX * runSpeed;
-
-            Quaternion targetRot = Quaternion.Euler(0f, _facingSign > 0f ? 90f : -90f, 0f);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 24f);
+            // Keep 2.5D sprite facing camera cleanly while flipping left/right via Animator!
+            transform.rotation = Quaternion.identity;
 
             bool grounded = _cc.isGrounded;
             if (grounded)
@@ -212,10 +211,10 @@ namespace Arpeggio
                 {
                     GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.08f, new Color(0.95f, 0.85f, 0.88f), 6, 2.4f, 0.10f);
                 }
-                if (_verticalVel < 0f) _verticalVel = -2.2f;
+                if (_verticalVel < 0f) _verticalVel = -5.5f; // Hug smooth mountain slopes cleanly!
                 _coyoteTimer = coyoteTime;
                 _canDoubleJump = true;
-                if (transform.position.y > -1.0f)
+                if (transform.position.y > -2.5f)
                     _lastSafePos = new Vector3(transform.position.x, transform.position.y, 0f);
             }
             else
