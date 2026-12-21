@@ -1,0 +1,43 @@
+<!doctype html><html lang=tr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Arpeggio • Kayıp Şehirlerin Ezgisi</title>
+<style>body{margin:0;background:#090b18;display:grid;height:100vh;place-items:center}canvas{width:min(100vw,177.777vh);aspect-ratio:16/9}</style>
+<canvas width=1280 height=720></canvas>
+<script>
+"use strict";
+const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d");
+const whole=Math.floor; const {max,min,abs,sin}=Math,minInt=min,maxInt=max,clampInt=(a,b,c)=>max(b,min(a,c)),rnd=n=>Math.floor(Math.random()*n);
+function box(x,y,w,h,c,a){ctx.globalAlpha=a;ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function oval(x,y,w,h,c,a){ctx.globalAlpha=a;ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.fill()}
+function txt(s,x,y,z,c,a){ctx.globalAlpha=a;ctx.fillStyle=c;ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=(z>=28?'bold '+z+'px Georgia,serif':'600 '+z+'px Arial,sans-serif');ctx.fillText(s,x,y)}
+function pic(i,x,y,w,h,f){ctx.globalAlpha=1;if(f){ctx.save();ctx.translate(x+w,y);ctx.scale(-1,1);ctx.drawImage(images[i],0,0,w,h);ctx.restore()}else ctx.drawImage(images[i],x,y,w,h)}
+const images=/*ART*/.map(src=>{let im=new Image;im.src=src;return im});
+const ac=new AudioContext(),master=ac.createGain();master.connect(ac.destination);
+let clips=[],loops=[],gains=[],start=0,loaded=false;
+function sound(i,repeat=false){let s=ac.createBufferSource();s.buffer=clips[i];s.loop=repeat;return s}
+function fx(i){let s=sound(i);s.connect(master);s.start()}
+function music(m){
+ for(let s of loops)s.stop();loops=[];gains=[];start=ac.currentTime+.045;
+ for(let i=0;i<6;i++){let s=sound(i,true),g=ac.createGain();g.gain.value=0;s.connect(g);g.connect(master);s.start(start+(m===1?4.5:0));loops.push(s);gains.push(g)}
+}
+function beatClock(){return ac.currentTime-start}
+const pressed=new Set,down=new Set,tap=k=>pressed.has(k),held=k=>down.has(k);
+const key=e=>e.code.replace(/^(Key|Arrow|Digit)/,'').replace(/Shift(Left|Right)/,'L');
+onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.code.startsWith('F'))return;e.preventDefault();ac.resume();if(!e.repeat){pressed.add(key(e));down.add(key(e))}};
+onkeyup=e=>down.delete(key(e));onblur=()=>{pressed.clear();down.clear();ac.suspend()};onfocus=()=>{if(mode!==0)ac.resume()};
+oncontextmenu=e=>e.preventDefault();
+canvas.onpointerdown=e=>{ac.resume();let r=canvas.getBoundingClientRect(),u=(e.clientX-r.left)*1280/r.width;pressed.add(mode===3&&count()<5?String(clampInt(1+Math.floor((u-78)/285),1,4)):mode===2||mode===7?e.button===2?'K':'J':'Enter')};
+/*GAME*/
+let prev=0;
+function frame(time){
+ let dt=Math.min(.06,(time-prev)/1000);prev=time;
+ if(loaded){
+ let steps=Math.max(1,Math.ceil(dt*90));
+ for(let j=0;j<steps;j++){tick(dt/steps);pressed.clear()}
+ loops.forEach(s=>{s.playbackRate.value=mode===7&&enraged?1.18:1}); master.gain.value=mute?0:.84;
+ gains.forEach((g,i)=>{let v=gain(i);if(g.target!==v){g.target=v;g.gain.setTargetAtTime(v,ac.currentTime,.46)}});
+ render();
+ }else{box(0,0,1280,720,ink,1);label("A R P E G G I O    /    Yükleniyor",640,360,25,golden)}
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame);
+Promise.all([Promise.all(images.map(im=>im.decode())),Promise.all(/*AUDIO*/.map(src=>ac.decodeAudioData(Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0)).buffer)))]).then(([,sounds])=>{clips=sounds;loaded=true}).catch(e=>{document.body.style.color='white';document.body.textContent='Ses dosyaları açılamadı. Chrome veya Edge kullanın. '+e});
+</script></html>

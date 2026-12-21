@@ -36,6 +36,9 @@ namespace Arpeggio
 
         private void Start()
         {
+            if (controlsPanel != null)
+                foreach (var label in controlsPanel.GetComponentsInChildren<Text>(true))
+                    label.text = label.text.Replace("F (Mi)", "F (Re) • Space (Mi)").Replace("K (Si)", "K (La)");
             if (playButton != null) playButton.onClick.AddListener(OnPlayClicked);
             if (continueButton != null)
             {

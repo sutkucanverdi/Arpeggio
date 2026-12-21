@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Towering Sanctum Torii Gate sealed by violet mist until all 4 Sacred Notes rest in the cat's pack.
+    /// Towering Sanctum Torii Gate sealed by violet mist until all 5 Sacred Notes rest in the cat's pack.
     /// </summary>
     public class SanctumGate : MonoBehaviour
     {
@@ -36,7 +36,7 @@ namespace Arpeggio
             {
                 GameManager.Instance.OnStateChanged -= RefreshSockets;
                 GameManager.Instance.OnStateChanged += RefreshSockets;
-                if (GameManager.Instance.CollectedNoteCount >= 4)
+                if (GameManager.Instance.CollectedNoteCount >= 5)
                 {
                     _opened = true;
                     if (barrierObject != null) barrierObject.SetActive(false);

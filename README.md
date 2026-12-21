@@ -1,3 +1,7 @@
+# Milestone 3 • Kayıp Şehirlerin Ezgisi
+
+Start with [ReadMe.txt](ReadMe.txt). Open 00_MainMenu for the M3 campaign. The information below describes the earlier M2 release.
+
 # Arpeggio — SENG216 Milestone 2 (Group 6)
 
 Arpeggio is a 2.5D side-scrolling action platformer made in Unity 6. You play Kuro-Neko, a samurai cat who recovers the lost notes of a silenced sakura valley. Each note adds an instrument to the music. At the summit you perform the song on a bamboo flute, and how well you play decides how strong the final boss, the Guardian of Silence, will be.

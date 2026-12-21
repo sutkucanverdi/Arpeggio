@@ -9,6 +9,7 @@ namespace Arpeggio
     /// syncs with persistent ArpeggioSession state, works seamlessly both sequentially and standalone,
     /// drives cutscenes, Sanctum Gate unsealing, Boss encounter, and Resonance Altar victory flow.
     /// </summary>
+    [DefaultExecutionOrder(-9000)]
     public class GameManager : MonoBehaviour
     {
         public const string SceneMainMenu = "00_MainMenu";
@@ -70,6 +71,11 @@ namespace Arpeggio
 
         private void Awake()
         {
+            if (gameObject.scene.name == SceneMainMenu)
+            {
+                CitySpiritsPlayer.Launch(gameObject);
+                return;
+            }
             if (Instance != null && Instance != this)
             {
                 Destroy(gameObject);
@@ -127,7 +133,7 @@ namespace Arpeggio
         {
             ArpeggioMusicManager.Instance?.SyncWithSession();
             AtmosphereManager.Instance?.SetZone(CurrentZone);
-            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount);
+            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount - 1);
 
             if (sceneRole == ArpeggioSceneRole.MountainSanctuary)
             {
@@ -142,7 +148,7 @@ namespace Arpeggio
                     ShowSubtleToast("Venture East — kindle Spirit Wells [E] to save progress.", 3.8f);
                 }
 
-                if (CollectedNoteCount >= 4)
+                if (CollectedNoteCount >= 5)
                     sanctumGate?.UnsealGate();
             }
             else if (sceneRole == ArpeggioSceneRole.BossSanctum)
@@ -163,10 +169,40 @@ namespace Arpeggio
             NotifyStateChanged();
         }
 
+        private bool showGuide;
+
+        private void OnGUI()
+        {
+            if (!IsGameplayActive) return;
+            var matrix = GUI.matrix;
+            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float cx = Screen.width / scale / 2f;
+            float bottom = Screen.height / scale;
+            var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16, fontStyle = FontStyle.Bold };
+            style.normal.textColor = new Color(1f, .92f, .72f);
+            void Panel(Rect area, string message)
+            {
+                Color old = GUI.color;
+                GUI.color = new Color(.045f, .035f, .105f, .82f);
+                GUI.DrawTexture(area, Texture2D.whiteTexture);
+                GUI.color = old;
+                GUI.Label(area, message, style);
+            }
+            Panel(new Rect(cx - 180, 14, 360, 35), $"Do   •   Notes {CollectedNoteCount}/5      [H] Guide    [M] Map");
+            Panel(new Rect(cx - 233, bottom - 30, 466, 29), "J   Slash       K   Arc       L   Dash       Q   Smash");
+            if (showGuide)
+                Panel(new Rect(cx - 305, 75, 610, 150),
+                    "THE LOST VOICES     •     [H] Close\nA / D   Move     Space or W   Jump twice     E   Shrine / Save\nJ or LMB   Slash +1      K or RMB   Arc -1 (Golden Bell)\nL or Shift   Dash -1      Q   Break guard -2\nRestore Re, Mi, Sol and La. Play D / F / Space / J / K at the summit.");
+            GUI.matrix = matrix;
+        }
+
         private void Update()
         {
             var kb = Keyboard.current;
             if (kb == null || IsTransitioning) return;
+            if (IsGameplayActive && kb.hKey.wasPressedThisFrame) showGuide = !showGuide;
+            if (IsRhythmOpen) return;
 
             if (sceneRole != ArpeggioSceneRole.MainMenu && !IsTitleOpen && !IsCutsceneOpen && !IsVictory)
             {
@@ -270,7 +306,7 @@ namespace Arpeggio
             {
                 PlayCutscene(CutsceneId.Intro, () =>
                 {
-                    ShowSubtleToast("Venture East — recover the 4 Sacred Notes for your pack.", 3.6f);
+                    ShowSubtleToast("Do survived in your flute. Find the four missing voices.", 3.6f);
                 });
             }
             else
@@ -419,6 +455,7 @@ namespace Arpeggio
 
         public bool HasNote(NoteId note)
         {
+            if (note == NoteId.Do) return true;
             int idx = (int)note;
             return idx >= 0 && idx < _notesInSack.Length && _notesInSack[idx];
         }
@@ -427,7 +464,7 @@ namespace Arpeggio
         {
             get
             {
-                int c = 0;
+                int c = 1; // Do is always carried.
                 for (int i = 0; i < _notesInSack.Length; i++)
                     if (_notesInSack[i]) c++;
                 return c;
@@ -483,7 +520,7 @@ namespace Arpeggio
 
             ArpeggioMusicManager.Instance?.PlayNoteTone(note, 0.9f);
             ArpeggioMusicManager.Instance?.UnlockNoteLayer(idx);
-            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount);
+            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount - 1);
 
             if (player != null)
             {
@@ -494,17 +531,17 @@ namespace Arpeggio
             }
 
             int total = CollectedNoteCount;
-            if (total >= 4)
+            if (total >= 5)
             {
                 sanctumGate?.UnsealGate();
                 ArpeggioMusicManager.Instance?.PlayGateUnseal();
-                ShowSubtleToast($"Note {note} recovered (4/4) — Enter the Sanctum Gate to play your Bamboo Flute!", 4.2f);
+                ShowSubtleToast($"Note {note} recovered (5/5) — Enter the Sanctum Gate to play your Bamboo Flute!", 4.2f);
             }
             else
             {
                 string[] layerNames = { "Bamboo Flute", "Taiko Drums", "Koto Strings", "Temple Chimes" };
                 string layerLabel = idx >= 0 && idx < layerNames.Length ? layerNames[idx] : "Harmony";
-                ShowSubtleToast($"Note {note} recovered ({total}/4) — {layerLabel} layer awakened!", 3.2f);
+                ShowSubtleToast($"Note {note} recovered ({total}/5) — {layerLabel} layer awakened!", 3.2f);
             }
 
             NotifyStateChanged();

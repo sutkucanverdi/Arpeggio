@@ -4,10 +4,12 @@ namespace Arpeggio
 {
     public enum NoteId
     {
-        Do = 0,
+        // Keep existing serialized pickup slots. Do is intrinsic.
+        Re = 0,
         Mi = 1,
         Sol = 2,
-        Si = 3
+        La = 3,
+        Do = 4
     }
 
     public enum AbilityType

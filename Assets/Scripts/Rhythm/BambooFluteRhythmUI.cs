@@ -21,23 +21,25 @@ namespace Arpeggio
 
         private static readonly NoteId[] SongSequence =
         {
-            NoteId.Do,  NoteId.Mi,  NoteId.Sol, NoteId.Si,
-            NoteId.Sol, NoteId.Mi,  NoteId.Do,  NoteId.Mi,
-            NoteId.Sol, NoteId.Si,  NoteId.Si,  NoteId.Sol,
-            NoteId.Mi,  NoteId.Do,  NoteId.Sol, NoteId.Si
+            NoteId.Do,  NoteId.Re,  NoteId.Sol, NoteId.La,
+            NoteId.Sol, NoteId.Mi,  NoteId.Do,  NoteId.Re,
+            NoteId.Sol, NoteId.La,  NoteId.La,  NoteId.Sol,
+            NoteId.Mi,  NoteId.Do,  NoteId.Sol, NoteId.La
         };
 
-        private static readonly string[] LaneNoteNames = { "Do", "Mi", "Sol", "Si" };
+        private static readonly NoteId[] Pitches = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La };
+        private static readonly string[] LaneNoteNames = { "Do", "Re", "Mi", "Sol", "La" };
         private static readonly Color[] PetalTints =
         {
             new Color(1.00f, 0.78f, 0.88f, 0.98f), // Do: Soft Blossom Pink
+            new Color(.65f, .95f, .95f),
             new Color(0.92f, 0.88f, 1.00f, 0.98f), // Mi: Moonlit Lavender Petal
             new Color(1.00f, 0.86f, 0.80f, 0.98f), // Sol: Warm Peach Sakura
             new Color(1.00f, 0.94f, 0.72f, 0.98f)  // Si: Golden Dawn Petal
         };
 
         // Exact X positions matching the 4 circular finger holes on Rhythm_KuroNekoFlute.png (1960x1102 at -40, -210)
-        public static readonly float[] FluteHoleXs = { -65f, 19f, 131f, 219f };
+        public static readonly float[] FluteHoleXs = { -160f, -65f, 19f, 131f, 219f };
         public const float BranchSpawnY = 235f;
         public const float FluteHitY = -190f;
 
@@ -70,7 +72,7 @@ namespace Arpeggio
         }
 
         private readonly List<ActivePetal> _petals = new List<ActivePetal>();
-        private readonly float[] _holeFlashTimers = new float[4];
+        private readonly float[] _holeFlashTimers = new float[5];
 
         private bool _isPlayingSong;
         private bool _isShowingResult;
@@ -103,6 +105,28 @@ namespace Arpeggio
 
         private void Awake()
         {
+            // Adapt the shipped four-lane scene in memory. Rebuilt scenes already have five.
+            if (fluteHoleRings != null && fluteHoleRings.Length == 4 && fluteHoleRings[0] != null)
+            {
+                Transform parent = fluteHoleRings[0].transform.parent;
+                var rings = new Image[5];
+                string[] keys = { "D", "F", "Space", "J", "K" };
+                foreach (string prefix in new[] { "WindThread_", "FluteHoleRing_", "HoleTick_", "HoleLabel_" })
+                {
+                    var source = parent.Find(prefix + "0") as RectTransform;
+                    if (source == null) continue;
+                    for (int i = 0; i < 5; ++i)
+                    {
+                        var item = i == 4 ? Instantiate(source, parent, false) : parent.Find(prefix + i) as RectTransform;
+                        if (item == null) continue;
+                        item.name = prefix + i;
+                        item.anchoredPosition = new Vector2(FluteHoleXs[i], item.anchoredPosition.y);
+                        if (prefix == "FluteHoleRing_") rings[i] = item.GetComponent<Image>();
+                        if (prefix == "HoleLabel_") item.GetComponent<Text>().text = LaneNoteNames[i] + "\n[" + keys[i] + "]";
+                    }
+                }
+                fluteHoleRings = rings;
+            }
             _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             // CRITICAL: Unity Image.Type.Filled requires a non-null Sprite to respect fillAmount!
             if (harmonyFill != null)
@@ -124,7 +148,7 @@ namespace Arpeggio
                     }
                 }
             }
-            if (rootObj != null) rootObj.SetActive(false);
+            if (rootObj != null && _onFinished == null) rootObj.SetActive(false);
             if (resultPanel != null) resultPanel.SetActive(false);
             if (enterBossButton != null) enterBossButton.onClick.AddListener(ConfirmEnterBoss);
             if (replaySongButton != null) replaySongButton.onClick.AddListener(RestartSong);
@@ -142,24 +166,25 @@ namespace Arpeggio
             ClearPetals();
             _hits = 0;
             _resolvedCount = 0;
-            _songTime = 0f;
+            _songTime = -3f;
             _isPlayingSong = true;
             _isShowingResult = false;
             if (resultPanel != null) resultPanel.SetActive(false);
             if (feedbackText != null)
             {
-                feedbackText.text = "Catch each falling sakura petal on the bamboo flute: D (Do) • F (Mi) • J (Sol) • K (Si)";
+                feedbackText.text = "Catch each falling sakura petal on the bamboo flute: D (Do) • F (Re) • Space (Mi) • J (Sol) • K (La)";
                 feedbackText.color = new Color(1f, 0.94f, 0.84f);
             }
             _feedbackTimer = 2.4f;
 
             for (int i = 0; i < SongSequence.Length; i++)
             {
-                int lane = (int)SongSequence[i];
+                int lane = Array.IndexOf(Pitches, SongSequence[i]);
                 float targetTime = leadInSeconds + i * beatInterval;
                 var petal = CreateSakuraNotePetal(lane, i);
                 petal.TargetTime = targetTime;
                 petal.SwayPhase = i * 1.35f;
+                petal.RootRect.gameObject.SetActive(false);
                 _petals.Add(petal);
             }
 
@@ -230,7 +255,7 @@ namespace Arpeggio
                     feedbackText.text = string.Empty;
             }
 
-            for (int l = 0; l < 4; l++)
+            for (int l = 0; l < 5; l++)
             {
                 if (_holeFlashTimers[l] > 0f)
                 {
@@ -257,13 +282,20 @@ namespace Arpeggio
             if (!_isPlayingSong) return;
 
             _songTime += dt;
+            if (_songTime < 0f)
+            {
+                if (feedbackText != null) feedbackText.text = Mathf.CeilToInt(-_songTime).ToString();
+                return;
+            }
+            if (_songTime < dt) ShowFeedback("Ready!", Color.white);
 
             if (kb != null)
             {
                 if (kb.dKey.wasPressedThisFrame || kb.digit1Key.wasPressedThisFrame) HandleLanePress(0);
                 if (kb.fKey.wasPressedThisFrame || kb.digit2Key.wasPressedThisFrame) HandleLanePress(1);
-                if (kb.jKey.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame) HandleLanePress(2);
-                if (kb.kKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame) HandleLanePress(3);
+                if (kb.spaceKey.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame) HandleLanePress(2);
+                if (kb.jKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame) HandleLanePress(3);
+                if (kb.kKey.wasPressedThisFrame || kb.digit5Key.wasPressedThisFrame) HandleLanePress(4);
             }
 
             for (int i = 0; i < _petals.Count; i++)
@@ -330,13 +362,13 @@ namespace Arpeggio
                 _resolvedCount++;
                 _hits++;
                 best.RootRect.gameObject.SetActive(false);
-                ArpeggioMusicManager.Instance?.PlayNoteTone((NoteId)lane, 0.95f);
+                ArpeggioMusicManager.Instance?.PlayNoteTone(Pitches[lane], 0.95f);
                 UpdateHarmonyBarUI();
                 ShowFeedback(bestAbsDiff < 0.11f ? $"PURE HARMONY — {LaneNoteNames[lane]}! (+1)" : $"HARMONY — {LaneNoteNames[lane]} (+1)", new Color(1f, 0.90f, 0.45f));
             }
             else
             {
-                ArpeggioMusicManager.Instance?.PlayNoteTone((NoteId)lane, 0.35f);
+                ArpeggioMusicManager.Instance?.PlayNoteTone(Pitches[lane], 0.35f);
                 ShowFeedback("Off-beat note (+0)", new Color(0.88f, 0.78f, 0.62f));
             }
         }

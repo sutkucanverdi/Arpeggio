@@ -34,6 +34,7 @@ namespace Arpeggio.Editor
             string exePath = Path.Combine(buildDir, "Arpeggio.exe");
 
             Directory.CreateDirectory(buildDir);
+            File.Copy(Path.Combine(projectRoot, "ReadMe.txt"), Path.Combine(buildDir, "ReadMe.txt"), true);
 
             PlayerSettings.companyName = "SENG216_Group6";
             PlayerSettings.productName = "Arpeggio";

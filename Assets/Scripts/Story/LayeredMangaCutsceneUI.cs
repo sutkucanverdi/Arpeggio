@@ -191,6 +191,10 @@ namespace Arpeggio
                 float elapsed = 0f;
                 float animDur = 6.2f;
                 string fullText = panel.caption ?? string.Empty;
+                if (fullText.StartsWith("Once, this valley"))
+                    fullText = "Each night, four towns played a lullaby together. Then the Guardian stole one voice from each. By dawn, even the river had forgotten its song.";
+                if (fullText.StartsWith("With his master"))
+                    fullText = "One note still trembled in his master's flute: Do. Kuro-Neko would bring each town its voice back, then play their lullaby at the summit.";
                 float typeSpeed = 44f;
 
                 while (!_advanceRequested && !_skipRequested)

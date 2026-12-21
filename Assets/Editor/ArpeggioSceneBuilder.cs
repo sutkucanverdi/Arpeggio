@@ -227,10 +227,10 @@ namespace Arpeggio.Editor
 
             var targetBell = BuildResonanceBellTarget(worldRoot.transform, new Vector3(71.5f, 11.4f, 0f), bellMesh, NoteId.Mi, mats);
 
-            BuildSacredNote(worldRoot.transform, new Vector3(40f, SampleSanctuaryY(40f) + 1.6f, 0f), NoteId.Do, false, null, mats);
+            BuildSacredNote(worldRoot.transform, new Vector3(40f, SampleSanctuaryY(40f) + 1.6f, 0f), NoteId.Re, false, null, mats);
             BuildSacredNote(worldRoot.transform, new Vector3(76f, SampleSanctuaryY(76f) + 1.7f, 0f), NoteId.Mi, true, targetBell, mats);
             BuildSacredNote(worldRoot.transform, new Vector3(102f, SampleSanctuaryY(102f) + 1.8f, 0f), NoteId.Sol, false, null, mats);
-            BuildSacredNote(worldRoot.transform, new Vector3(122f, SampleSanctuaryY(122f) + 2.0f, 0f), NoteId.Si, false, null, mats);
+            BuildSacredNote(worldRoot.transform, new Vector3(122f, SampleSanctuaryY(122f) + 2.0f, 0f), NoteId.La, false, null, mats);
 
             BuildBeastEnemy(worldRoot.transform, new Vector3(24.5f, SampleSanctuaryY(24.5f), 0f), EnemyArchetype.LynxRonin, mats);
             BuildBeastEnemy(worldRoot.transform, new Vector3(34f, SampleSanctuaryY(34f), 0f), EnemyArchetype.FerretNinja, mats);
@@ -2038,7 +2038,7 @@ namespace Arpeggio.Editor
 
             var ctrlPanel = MakeImage("ControlsModal", titleBg.transform, new Vector2(0.5f, 0.13f), new Vector2(0.5f, 0.13f), Vector2.zero, new Vector2(920f, 122f), new Color(0.08f, 0.09f, 0.15f, 0.90f)).gameObject;
             MakeText("CtrlTxt", ctrlPanel.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-24f, -12f),
-                "A / D: Move   •   SPACE / W: Jump & Bell Bounce   •   M / TAB: Sanctuary Map   •   E: Spirit Wells (Save) & Shrines\nLMB / J: Spirit Slash (+1E & 1d4 Crit)   •   RMB / K: Spirit Arc (1E)   •   SHIFT / L: Wind Dash (1E)   •   Q: Chord Smash (2E)\nPre-Boss Bamboo Flute Rhythm:  D (Do)  •  F (Mi)  •  J (Sol)  •  K (Si)",
+                "A / D: Move   •   SPACE / W: Jump & Bell Bounce   •   M / TAB: Sanctuary Map   •   E: Spirit Wells (Save) & Shrines\nLMB / J: Spirit Slash (+1E & 1d4 Crit)   •   RMB / K: Spirit Arc (1E)   •   SHIFT / L: Wind Dash (1E)   •   Q: Chord Smash (2E)\nPre-Boss Bamboo Flute Rhythm:  D (Do)  •  F (Re) • Space (Mi)  •  J (Sol)  •  K (La)",
                 font, 16, TextAnchor.MiddleCenter, new Color(0.92f, 0.94f, 0.98f));
 
             ui.Bind(titleBg, ctrlPanel, playBtn, ctrlBtn, muteBtn, muteBtn.GetComponentInChildren<Text>(), null, null, continueBtn);
@@ -2074,11 +2074,11 @@ namespace Arpeggio.Editor
 
             // 3. Delicate silvery-pink vertical wind threads + glowing hole target rings + crisp bottom labels (Do [D], Mi [F], Sol [J], Si [K])
             float[] holeXs = BambooFluteRhythmUI.FluteHoleXs;
-            string[] noteNames = { "Do", "Mi", "Sol", "Si" };
-            string[] keyTags = { "[D]", "[F]", "[J]", "[K]" };
-            var holeRings = new Image[4];
+            string[] noteNames = { "Do", "Re", "Mi", "Sol", "La" };
+            string[] keyTags = { "[D]", "[F]", "[Space]", "[J]", "[K]" };
+            var holeRings = new Image[5];
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 // Subtle translucent vertical drop line from Sakura Branch (Y=+225) down to Bamboo Flute hole (Y=-190)
                 var thread = MakeImage($"WindThread_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], 18f), new Vector2(2.5f, 415f), new Color(1f, 0.88f, 0.94f, 0.28f));
@@ -2122,7 +2122,7 @@ namespace Arpeggio.Editor
             AddSoftShadow(headerTxt.gameObject);
 
             var fbTxt = MakeText("FeedbackText", rootImg.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(1020f, 36f),
-                "Catch each falling sakura petal on the bamboo flute: D (Do) • F (Mi) • J (Sol) • K (Si)", font, 21, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.84f));
+                "Catch each falling sakura petal on the bamboo flute: D (Do) • F (Re) • Space (Mi) • J (Sol) • K (La)", font, 21, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.84f));
             AddSoftShadow(fbTxt.gameObject);
 
             // 6. Clean End-of-Song Result Overlay

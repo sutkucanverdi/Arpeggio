@@ -343,18 +343,21 @@ namespace Arpeggio
             {
                 if (hits[i].TryGetComponent<BeastEnemyController>(out var enemy))
                 {
+                    if (!enemy.IsDead)
+                    {
+                        GainEnergy(1);
+                    }
                     if (enemy.TakeDamage(slashDmg, dir, false))
                     {
                         landedHit = true;
-                        GainEnergy(1);
                     }
                 }
                 else if (hits[i].TryGetComponent<WarlordBossController>(out var boss))
                 {
+                    if (boss.IsActive && !boss.IsDead) GainEnergy(1);
                     if (boss.TakeDamage(slashDmg, false))
                     {
                         landedHit = true;
-                        GainEnergy(1);
                     }
                 }
             }
@@ -403,7 +406,17 @@ namespace Arpeggio
 
             ArpeggioMusicManager.Instance?.PlaySpiritArc();
             Vector3 spawn = transform.position + Vector3.up * 1.05f + new Vector3(_facingSign * 0.85f, 0f, 0f);
-            var proj = Projectile.Spawn(spawn, new Vector3(_facingSign, 0f, 0f), arcSpeed, 1, true, new Color(0.45f, 0.95f, 1f));
+            Vector3 aim = Vector3.right * _facingSign;
+            foreach (var bell in Object.FindObjectsByType<ResonanceBellTarget>(FindObjectsSortMode.None))
+            {
+                Vector3 delta = bell.transform.position - spawn;
+                if (!bell.IsRung && delta.sqrMagnitude < 121f && delta.x * _facingSign >= -0.5f)
+                {
+                    aim = delta.normalized;
+                    break;
+                }
+            }
+            Projectile.Spawn(spawn, aim, arcSpeed, 1, true, new Color(0.45f, 0.95f, 1f));
             GameFeelManager.Instance?.SpawnSparkBurst(spawn, new Color(0.55f, 0.95f, 1f), 6, 3.2f, 0.10f);
         }
 
@@ -475,10 +488,10 @@ namespace Arpeggio
 
             if (_nearbyInteractable is ResonanceAltar altar)
             {
-                if (kb.digit1Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Do, this);
+                if (kb.digit1Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Re, this);
                 else if (kb.digit2Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Mi, this);
                 else if (kb.digit3Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Sol, this);
-                else if (kb.digit4Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Si, this);
+                else if (kb.digit4Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.La, this);
             }
         }
 
@@ -489,10 +502,7 @@ namespace Arpeggio
                 TakeDamage(1, true);
                 if (LifeCells > 0)
                 {
-                    _cc.enabled = false;
-                    transform.position = _lastSafePos + Vector3.up * 0.8f;
-                    _verticalVel = 0f;
-                    _cc.enabled = true;
+                    TeleportAndRestore(_lastSafePos, LifeCells, EnergyCells);
                 }
             }
         }
@@ -569,7 +579,26 @@ namespace Arpeggio
             _verticalVel = 0f;
             _currentHorizVel = 0f;
 
+            _dashTimer = _jumpBufferTimer = _coyoteTimer = 0f;
+            _canDoubleJump = true;
+            _wasGrounded = false;
+            _nearbyBounceBell = null;
+            _nearbyInteractable = null;
+            GameManager.Instance?.SetPrompt(string.Empty);
             Vector3 cleanPos = new Vector3(worldPos.x, worldPos.y, 0f);
+            if (_cc != null)
+            {
+                _cc.enabled = false;
+                float nearest = float.PositiveInfinity;
+                foreach (var hit in Physics.RaycastAll(cleanPos + Vector3.up * 1.5f,
+                             Vector3.down, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.collider is CharacterController || hit.transform.IsChildOf(transform)
+                        || hit.normal.y < .65f || hit.distance >= nearest) continue;
+                    nearest = hit.distance;
+                    cleanPos.y = hit.point.y + _cc.height * .5f - _cc.center.y + _cc.skinWidth + .08f;
+                }
+            }
             _lastSafePos = cleanPos;
 
             if (_cc != null) _cc.enabled = false;

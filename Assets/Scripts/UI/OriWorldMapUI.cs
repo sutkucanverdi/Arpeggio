@@ -209,7 +209,7 @@ namespace Arpeggio
 
             if (statusFooterText != null)
             {
-                statusFooterText.text = $"SANCTUARY MAP   •   NOTES IN PACK: {gm.CollectedNoteCount}/4   •   DRAG / WASD PAN  •  SCROLL ZOOM  •  [M / TAB] CLOSE";
+                statusFooterText.text = $"SANCTUARY MAP   •   NOTES IN PACK: {gm.CollectedNoteCount}/5   •   DRAG / WASD PAN  •  SCROLL ZOOM  •  [M / TAB] CLOSE";
             }
         }
     }

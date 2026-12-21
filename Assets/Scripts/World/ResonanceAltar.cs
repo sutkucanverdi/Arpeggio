@@ -55,7 +55,7 @@ namespace Arpeggio
         {
             if (!_active || _done) return;
             if (other.TryGetComponent<SamuraiCatController>(out var cat))
-                cat.SetNearbyInteractable(this, "[1] Do   [2] Mi   [3] Sol   [4] Si   •   [E] Replay Melody");
+                cat.SetNearbyInteractable(this, "[1] Re   [2] Mi   [3] Sol   [4] La   •   [E] Replay Melody");
         }
 
         private void OnTriggerExit(Collider other)
@@ -103,7 +103,7 @@ namespace Arpeggio
                 _nextStep = 0;
                 ResetVisuals();
                 player.TakeDamage(1, true);
-                GameManager.Instance?.ShowSubtleToast("Dissonant order — play [1] Do -> [2] Mi -> [3] Sol -> [4] Si", 2.8f);
+                GameManager.Instance?.ShowSubtleToast("Dissonant order — play [1] Re -> [2] Mi -> [3] Sol -> [4] La", 2.8f);
             }
         }
 

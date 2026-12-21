@@ -4,13 +4,13 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Collectible Sacred Musical Note (Do, Mi, Sol, Si).
+    /// Collectible Sacred Musical Note (Re, Mi, Sol, La).
     /// Pulses softly with golden sound rings; upon collection, gracefully arcs directly into the
     /// Samurai Cat's woven backpack sack (never trailing behind the cat!).
     /// </summary>
     public class SacredNotePickup : MonoBehaviour
     {
-        [SerializeField] private NoteId noteId = NoteId.Do;
+        [SerializeField] private NoteId noteId = NoteId.Re;
         [SerializeField] private bool startsSealed;
         [SerializeField] private GameObject sealVisual;
         [SerializeField] private ResonanceBellTarget requiredBell;
@@ -71,7 +71,7 @@ namespace Arpeggio
 
             if (startsSealed)
             {
-                GameManager.Instance?.ShowSubtleToast("Sealed — ring the Golden Bell above with Spirit Arc [RMB]!", 2.6f);
+                GameManager.Instance?.ShowSubtleToast(GameManager.Instance.IsAbilityUnlocked(AbilityType.SpiritArc) ? "Ring Golden Bell [K / RMB]" : "Find the Spirit Arc Shrine to the left [E]", 2.6f);
                 return;
             }
 

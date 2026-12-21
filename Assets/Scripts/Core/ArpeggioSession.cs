@@ -28,7 +28,7 @@ namespace Arpeggio
             public int energyCells = 5;
         }
 
-        private static string SaveFilePath => Path.Combine(Application.persistentDataPath, "arpeggio_save.json");
+        private static string SaveFilePath => Path.Combine(Application.persistentDataPath, "arpeggio_city_spirits_v1.json");
 
         public static bool HasActiveSession { get; private set; }
         public static readonly bool[] NotesInSack = new bool[4];

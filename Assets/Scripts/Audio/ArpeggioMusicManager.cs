@@ -34,7 +34,7 @@ namespace Arpeggio
         public bool IsMuted { get; private set; }
 
         // Sacred Notes: C4 (Do), E4 (Mi), G4 (Sol), B4 (Si)
-        private static readonly float[] SacredFreqs = { 261.63f, 329.63f, 392.00f, 493.88f };
+        private static readonly float[] SacredFreqs = { 293.66f, 329.63f, 392f, 440f, 261.63f };
         // Warm Japanese/Major Pentatonic scale for harmonic movement
         private static readonly float[] MovementScale = { 261.63f, 293.66f, 329.63f, 392.00f, 440.00f, 523.25f, 659.25f };
 
@@ -144,7 +144,7 @@ namespace Arpeggio
 
         public void PlayNoteTone(NoteId note, float volScale = 1f)
         {
-            float f = SacredFreqs[Mathf.Clamp((int)note, 0, 3)];
+            float f = SacredFreqs[Mathf.Clamp((int)note, 0, 4)];
             var clip = SynthesizeKotoNote($"Note_{note}", f, 0.85f, 0.52f);
             _sfxSource.PlayOneShot(clip, sfxVolume * volScale);
         }
@@ -196,14 +196,14 @@ namespace Arpeggio
 
         public void PlayGateUnseal()
         {
-            var clip = SynthesizeArpeggio("GateUnseal", new[] { 261.63f, 329.63f, 392.00f, 493.88f, 523.25f }, 0.14f);
+            var clip = SynthesizeArpeggio("GateUnseal", new[] { 261.63f, 329.63f, 392.00f, 440f, 523.25f }, 0.14f);
             _sfxSource.PlayOneShot(clip, sfxVolume);
         }
 
         public void PlayVictoryArpeggio()
         {
             _victoryPlayed = true;
-            var clip = SynthesizeArpeggio("Victory", new[] { 261.63f, 329.63f, 392.00f, 493.88f, 523.25f, 659.25f, 783.99f, 1046.5f }, 0.15f);
+            var clip = SynthesizeArpeggio("Victory", new[] { 261.63f, 329.63f, 392.00f, 440f, 523.25f, 659.25f, 783.99f, 1046.5f }, 0.15f);
             _sfxSource.PlayOneShot(clip, sfxVolume * 1.05f);
         }
 
