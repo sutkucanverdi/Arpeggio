@@ -4,7 +4,7 @@ namespace Arpeggio
 {
     /// <summary>
     /// Glowing Summit Portal placed directly behind the unsealed SanctumGate in 01_MountainSanctuary.
-    /// Once all 4 Sacred Notes rest inside Kuro-Neko's woven backpack sack, touching the portal
+    /// Once all 5 Sacred Notes rest inside Kuro-Neko's woven backpack sack, touching the portal
     /// (or pressing [E]) fades smoothly to black and loads 02_BossSanctum.
     /// </summary>
     public class SanctumPortal : MonoBehaviour, IInteractable
@@ -61,7 +61,7 @@ namespace Arpeggio
         private void RefreshVisualState()
         {
             var gm = GameManager.Instance;
-            _isAwakened = gm != null && gm.CollectedNoteCount >= 4;
+            _isAwakened = gm != null && gm.CollectedNoteCount >= 5;
 
             if (coreRenderer != null && coreRenderer.material != null)
             {
@@ -84,10 +84,10 @@ namespace Arpeggio
             if (!other.TryGetComponent<SamuraiCatController>(out var cat)) return;
 
             var gm = GameManager.Instance;
-            if (gm != null && gm.CollectedNoteCount < 4)
+            if (gm != null && gm.CollectedNoteCount < 5)
             {
-                cat.SetNearbyInteractable(this, $"[E] Summit Portal (Need 4 Sacred Notes: {gm.CollectedNoteCount}/4)");
-                gm.ShowSubtleToast($"Recover all 4 Sacred Notes ({gm.CollectedNoteCount}/4) to enter the Summit.", 2.6f);
+                cat.SetNearbyInteractable(this, $"[E] Summit Portal (Need 5 Sacred Notes: {gm.CollectedNoteCount}/5)");
+                gm.ShowSubtleToast($"Recover all 5 Sacred Notes ({gm.CollectedNoteCount}/5) to enter the Summit.", 2.6f);
                 return;
             }
 
@@ -106,9 +106,9 @@ namespace Arpeggio
         {
             if (_triggered) return;
             var gm = GameManager.Instance;
-            if (gm != null && gm.CollectedNoteCount < 4)
+            if (gm != null && gm.CollectedNoteCount < 5)
             {
-                gm.ShowSubtleToast($"Need all 4 Sacred Notes in pack ({gm.CollectedNoteCount}/4).", 2.4f);
+                gm.ShowSubtleToast($"Need all 5 Sacred Notes in pack ({gm.CollectedNoteCount}/5).", 2.4f);
                 return;
             }
             ActivatePortalTransition(player);

@@ -5,12 +5,12 @@ namespace Arpeggio
     /// <summary>
     /// Signature ARPEGGIO BOUNCE floating musical chime bell!
     /// When the Samurai Cat jumps near a Chime Bell and presses [Space], he launches rhythmically
-    /// upward & forward while ringing an ascending arpeggio pitch (Do -> Mi -> Sol -> Si) and
+    /// upward & forward while ringing an ascending arpeggio pitch (Do -> Re -> Mi -> Sol -> La) and
     /// refreshing Double Jump & Wind Dash for effortless Ori-style aerial flow.
     /// </summary>
     public class ChimeBounceBell : MonoBehaviour
     {
-        [SerializeField] private int pitchStepIndex = 0; // 0=Do, 1=Mi, 2=Sol, 3=Si
+        [SerializeField] private int pitchStepIndex = 0; // 0=Do, 1=Re, 2=Mi, 3=Sol, 4=La
         [SerializeField] private float bounceUpVelocity = 14.5f;
         [SerializeField] private Renderer bellRenderer;
         [SerializeField] private Transform ringHalo;
@@ -64,7 +64,7 @@ namespace Arpeggio
             if (other.TryGetComponent<SamuraiCatController>(out var cat))
             {
                 cat.SetNearbyBounceBell(this);
-                GameManager.Instance?.SetPrompt("[Space] Arpeggio Bounce");
+                GameManager.Instance?.SetPrompt("[Space]");
             }
         }
 

@@ -1,12 +1,12 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Arpeggio
 {
     /// <summary>
-    /// Adaptive Japanese-pentatonic & Arpeggio soundtrack engine:
-    /// - 4 harmonic layers unlock permanently as each Sacred Note enters the cat's backpack sack.
-    /// - Smooth distance-based Boss Proximity Tension crossfade as the player approaches Shogun Kurokiba.
-    /// - Harmonic movement SFX (jumps, double-jumps, chime bounces, katana slashes play musical scale notes).
+    /// Adaptive soundtrack. One 36-second lullaby is split into five synchronized stems:
+    /// piano and cello always play, and each recovered voice (Re, Mi, Sol, La) adds its instrument for good.
+    /// Near the Guardian the lullaby gives way to the duel track.
     /// </summary>
     public class ArpeggioMusicManager : MonoBehaviour
     {
@@ -18,25 +18,32 @@ namespace Arpeggio
         [Header("Mix Settings")]
         [Range(0f, 1f)] [SerializeField] private float musicVolume = 0.30f;
         [Range(0f, 1f)] [SerializeField] private float sfxVolume = 0.48f;
+        private float SfxLevel => sfxVolume * GameSettings.Effects * 1.25f;
         [SerializeField] private float bossProximityStartDist = 38f;
         [SerializeField] private float bossProximityFullDist = 14f;
 
-        private AudioSource _baseDroneSource;
+        private const double BeatSeconds = 0.75;
+        private double _songStartDsp;
+        private AudioSource _baseSource;
         private readonly AudioSource[] _layerSources = new AudioSource[4];
-        private AudioSource _bossTensionSource;
+        private AudioSource _duelSource;
         private AudioSource _sfxSource;
+        private AudioSource _highSource;
+        private readonly AudioClip[] _tones = new AudioClip[5];
+        private AudioClip _missClip, _successClip, _hushClip;
 
         private readonly bool[] _unlockedLayers = new bool[4];
+        private AudioListener _listener;
         private bool _bossDefeated;
         private bool _victoryPlayed;
-        private int _comboNoteStep;
 
         public bool IsMuted { get; private set; }
 
-        // Sacred Notes: C4 (Do), E4 (Mi), G4 (Sol), B4 (Si)
-        private static readonly float[] SacredFreqs = { 261.63f, 329.63f, 392.00f, 493.88f };
         // Warm Japanese/Major Pentatonic scale for harmonic movement
         private static readonly float[] MovementScale = { 261.63f, 293.66f, 329.63f, 392.00f, 440.00f, 523.25f, 659.25f };
+
+        // Balance between the stems, relative to musicVolume.
+        private const float BaseMix = 2.2f, LayerMix = 2.7f, DuelMix = 1.3f, ToneGain = 1.8f;
 
         private void Awake()
         {
@@ -54,51 +61,168 @@ namespace Arpeggio
             _sfxSource.playOnAwake = false;
             _sfxSource.spatialBlend = 0f;
 
-            // Synchronized 8-second adaptive layers matching Group 6 Brief:
-            // Start: near-silent subterranean wind/pad
-            // Note 1 (Do): Bamboo Flute | Note 2 (Mi): Taiko Drums | Note 3 (Sol): Koto | Note 4 (Si): Temple Chimes
-            _baseDroneSource = CreateLoopSource(BuildSoftPadLoop("BaseQuietWind", new[] { 130.81f, 196.00f, 164.81f, 146.83f }, 2.0f, 0.10f), musicVolume * 0.25f);
-            _layerSources[0] = CreateLoopSource(BuildFluteLoop("Layer0_BambooFlute", new[] { 523.25f, 0f, 659.25f, 587.33f, 523.25f, 0f, 392.00f, 440.00f }, 1.0f, 0.28f), 0f);
-            _layerSources[1] = CreateLoopSource(BuildBossHeartbeatLoop("Layer1_TaikoDrums", 8.0f), 0f);
-            _layerSources[2] = CreateLoopSource(BuildPluckLoop("Layer2_Koto", new[] { 261.63f, 329.63f, 392.00f, 523.25f, 392.00f, 329.63f, 293.66f, 392.00f, 261.63f, 329.63f, 440.00f, 392.00f, 329.63f, 293.66f, 261.63f, 0f }, 0.5f, 0.34f), 0f);
-            _layerSources[3] = CreateLoopSource(BuildPluckLoop("Layer3_TempleChimes", new[] { 523.25f, 659.25f, 783.99f, 987.77f, 783.99f, 659.25f, 523.25f, 0f, 587.33f, 783.99f, 987.77f, 1046.5f, 987.77f, 783.99f, 659.25f, 0f }, 0.5f, 0.22f), 0f);
-            _bossTensionSource = CreateLoopSource(BuildBossHeartbeatLoop("BossTension", 8.0f), 0f);
+            _highSource = gameObject.AddComponent<AudioSource>();
+            _highSource.playOnAwake = false;
+            _highSource.spatialBlend = 0f;
+            _highSource.pitch = 2f; // one octave up
+
+            _songStartDsp = AudioSettings.dspTime + 0.25;
+            _baseSource = CreateLoopSource("Stem0_PianoCello");
+            _layerSources[0] = CreateLoopSource("Stem1_Flute");
+            _layerSources[1] = CreateLoopSource("Stem2_Viola");
+            _layerSources[2] = CreateLoopSource("Stem3_Strings");
+            _layerSources[3] = CreateLoopSource("Stem4_Harp");
+            _duelSource = CreateLoopSource("Stem5_Duel");
+
+            // Same order as NoteId.
+            string[] tones = { "Re", "Mi", "Sol", "La", "Do" };
+            for (int i = 0; i < tones.Length; i++) _tones[i] = LoadClip("Tone_" + tones[i]);
+            _missClip = LoadClip("Sfx_Miss");
+            _successClip = LoadClip("Sfx_Success");
         }
 
-        private AudioSource CreateLoopSource(AudioClip clip, float initialVol)
+        private static AudioClip LoadClip(string clipName)
+        {
+            var clip = Resources.Load<AudioClip>("Music/" + clipName);
+            if (clip == null) Debug.LogError($"[ArpeggioMusicManager] Missing audio clip Resources/Music/{clipName}");
+            return clip;
+        }
+
+        /// <summary>All stems start on the same audio clock tick, so they stay in time when they fade in.</summary>
+        private AudioSource CreateLoopSource(string clipName)
         {
             var src = gameObject.AddComponent<AudioSource>();
-            src.clip = clip;
+            src.clip = LoadClip(clipName);
             src.loop = true;
             src.playOnAwake = false;
             src.spatialBlend = 0f;
-            src.volume = initialVol;
-            src.Play();
+            src.volume = 0f;
+            src.PlayScheduled(_songStartDsp);
             return src;
+        }
+
+        /// <summary>Seconds until the next beat of the lullaby (80 beats per minute).</summary>
+        public float SecondsToNextBeat()
+        {
+            double played = AudioSettings.dspTime - _songStartDsp;
+            if (played < 0) return (float)-played;
+            return (float)(BeatSeconds - played % BeatSeconds);
         }
 
         private void Update()
         {
+            if (_listener == null) { _listener = FindAnyObjectByType<AudioListener>(); if (_listener != null && _listener.GetComponent<MasterLimiter>() == null) _listener.gameObject.AddComponent<MasterLimiter>(); }
+            if (UpdateFilm()) return;
             float bossTension = ComputeBossProximityTension();
-            float peaceFactor = _victoryPlayed ? 1.18f : Mathf.Lerp(1f, 0.14f, bossTension);
+            float peaceFactor = _victoryPlayed ? 1.1f : Mathf.Lerp(1f, 0f, bossTension);
 
-            _baseDroneSource.volume = Mathf.MoveTowards(_baseDroneSource.volume, musicVolume * 0.72f * peaceFactor, Time.deltaTime * 0.7f);
+            _baseSource.volume = Mathf.MoveTowards(_baseSource.volume, musicVolume * GameSettings.Music * 1.25f * BaseMix * peaceFactor, Time.deltaTime * 0.7f);
 
             for (int i = 0; i < 4; i++)
             {
-                float target = (_unlockedLayers[i] || _victoryPlayed) ? musicVolume * 0.65f * peaceFactor : 0f;
+                float target = (_unlockedLayers[i] || _victoryPlayed) ? musicVolume * GameSettings.Music * 1.25f * LayerMix * peaceFactor : 0f;
                 _layerSources[i].volume = Mathf.MoveTowards(_layerSources[i].volume, target, Time.deltaTime * 0.8f);
             }
 
-            float targetBossVol = (_bossDefeated || _victoryPlayed) ? 0f : musicVolume * 1.05f * bossTension;
-            _bossTensionSource.volume = Mathf.MoveTowards(_bossTensionSource.volume, targetBossVol, Time.deltaTime * 1.1f);
+            float targetBossVol = (_bossDefeated || _victoryPlayed || _duelHushed) ? 0f : musicVolume * GameSettings.Music * 1.25f * DuelMix * bossTension;
+            _duelSource.volume = Mathf.MoveTowards(_duelSource.volume, targetBossVol, Time.deltaTime * 1.1f);
+        }
+
+        // --- The duel in two movements. The second one is a semitone higher, and so is every sound in it, so nothing clashes.
+        private const float Semitone = 1.0594631f;
+        private float _key = 1f;
+        private double _duelStartDsp;
+        private bool _duelHushed;
+
+        /// <summary>Half a beat of the duel, in seconds.</summary>
+        public float Beat => (float)(BeatSeconds * 0.5 / _key);
+
+        /// <summary>Waits at least this long and then until the next beat (or half beat), so that blows land in time.</summary>
+        public float UntilBeat(float atLeast, bool half)
+        {
+            double step = BeatSeconds / _key * (half ? 0.5 : 1.0), at = AudioSettings.dspTime + atLeast - (_key > 1f ? _duelStartDsp : _songStartDsp);
+            return at <= 0 ? atLeast : atLeast + (float)((step - at % step) % step);
+        }
+
+        public void HushDuel() { _duelHushed = true; SetWind(0.55f); }
+
+        public void RaiseDuel()
+        {
+            _duelHushed = false; SetWind(0f); SetKey(Semitone); _duelStartDsp = AudioSettings.dspTime + 0.05;
+            _duelSource.Stop(); _duelSource.volume = musicVolume * GameSettings.Music * 1.25f * DuelMix; _duelSource.PlayScheduled(_duelStartDsp);
+        }
+
+        private void SetKey(float key) { _key = key; _duelSource.pitch = key; _sfxSource.pitch = key; _highSource.pitch = 2f * key; foreach (var v in _voices) if (v != null) v.pitch = key; }
+
+        /// <summary>Back to the lullaby's own key, all stems in time again.</summary>
+        private void EndDuelKey() { bool raised = _key != 1f; if (_duelHushed) SetWind(0f); _duelHushed = false; if (!raised) return; SetKey(1f); RestartSong(0.05f); }
+
+        // --- Films play the same stems, one by one.
+        private float[] _film;
+        private float _filmRate = 1f;
+        private AudioSource _wind;
+        private float _windTarget;
+
+        /// <summary>piano, flute, viola, strings, harp, duel: 0..1. Rate = change per second.</summary>
+        public void FilmMix(float rate, float piano, float flute, float viola, float strings, float harp, float duel = 0f)
+        {
+            _filmRate = rate; _film = new[] { piano, flute, viola, strings, harp, duel };
+        }
+
+        public void EndFilm() { _film = null; _windTarget = 0f; }
+
+        /// <summary>Lonely air, for when there is no song.</summary>
+        public void SetWind(float level)
+        {
+            _windTarget = level;
+            if (_wind != null || level <= 0f) return;
+            const int seconds = 6; int n = SR * seconds, fade = SR; var data = new float[n + fade]; var rng = new System.Random(7); float a = 0f, b = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / (float)SR; a += ((float)rng.NextDouble() * 2f - 1f - a) * 0.045f; b += (a - b) * 0.09f;
+                data[i] = b * 3.4f * (0.55f + 0.45f * Mathf.Sin(t * 2f * Mathf.PI / seconds * 2f + 0.6f));
+            }
+            for (int i = 0; i < fade; i++) data[i] = Mathf.Lerp(data[n + i], data[i], i / (float)fade); // seamless loop
+            var loop = new float[n]; System.Array.Copy(data, loop, n);
+            _wind = gameObject.AddComponent<AudioSource>(); _wind.clip = MakeClip("Wind", loop); _wind.loop = true; _wind.volume = 0f; _wind.spatialBlend = 0f; _wind.Play();
+        }
+
+        /// <summary>Every stem starts again from the first bar, together.</summary>
+        public void RestartSong(float delay = 0.1f)
+        {
+            _songStartDsp = AudioSettings.dspTime + delay;
+            foreach (var s in new[] { _baseSource, _layerSources[0], _layerSources[1], _layerSources[2], _layerSources[3], _duelSource }) { s.Stop(); s.volume = 0f; s.PlayScheduled(_songStartDsp); }
+        }
+
+        /// <summary>A door of air closing: the moment a voice is taken.</summary>
+        public void PlayHush(float level = 1f)
+        {
+            if (_hushClip != null) { Play(_hushClip, 1.6f * level); return; }
+            int n = Mathf.RoundToInt(SR * 1.5f); var data = new float[n]; float phase = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR; phase += 2f * Mathf.PI * Mathf.Lerp(92f, 34f, Mathf.Clamp01(t * 1.6f)) / SR;
+                data[i] = (Mathf.Sin(phase) + 0.35f * Mathf.Sin(phase * 2f)) * Mathf.Clamp01(t / 0.012f) * Mathf.Exp(-t * 3.1f) * 0.75f;
+            }
+            _hushClip = MakeClip("Hush", data); Play(_hushClip, 1.6f * level);
+        }
+
+        private bool UpdateFilm()
+        {
+            if (_wind != null) _wind.volume = Mathf.MoveTowards(_wind.volume, _windTarget * GameSettings.Effects, Time.unscaledDeltaTime * 0.5f);
+            if (_film == null) return false;
+            float level = musicVolume * GameSettings.Music * 1.25f, step = Time.unscaledDeltaTime * _filmRate;
+            _baseSource.volume = Mathf.MoveTowards(_baseSource.volume, level * BaseMix * _film[0], step);
+            for (int i = 0; i < 4; i++) _layerSources[i].volume = Mathf.MoveTowards(_layerSources[i].volume, level * LayerMix * _film[i + 1], step);
+            _duelSource.volume = Mathf.MoveTowards(_duelSource.volume, level * DuelMix * _film[5], step);
+            return true;
         }
 
         private float ComputeBossProximityTension()
         {
             if (_bossDefeated || _victoryPlayed) return 0f;
             var gm = GameManager.Instance;
-            if (gm == null || gm.SceneRole == ArpeggioSceneRole.MainMenu) return 0f;
+            if (gm == null || gm.SceneRole == ArpeggioSceneRole.MainMenu || gm.IsRhythmOpen) return 0f;
 
             if (gm.Boss != null && !gm.Boss.IsDead)
             {
@@ -124,6 +248,7 @@ namespace Arpeggio
         {
             _bossDefeated = false;
             _victoryPlayed = false;
+            EndDuelKey();
             for (int i = 0; i < _unlockedLayers.Length; i++)
                 _unlockedLayers[i] = ArpeggioSession.NotesInSack[i];
         }
@@ -140,268 +265,102 @@ namespace Arpeggio
                 _unlockedLayers[index] = true;
         }
 
-        public void SetBossDefeated() => _bossDefeated = true;
+        public void SetBossDefeated() { _bossDefeated = true; EndDuelKey(); }
 
         public void PlayNoteTone(NoteId note, float volScale = 1f)
         {
-            float f = SacredFreqs[Mathf.Clamp((int)note, 0, 3)];
-            var clip = SynthesizeKotoNote($"Note_{note}", f, 0.85f, 0.52f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * volScale);
+            Play(_tones[Mathf.Clamp((int)note, 0, 4)], volScale * ToneGain);
         }
 
         public void PlayChimeBounce(int stepIndex)
         {
-            float f = SacredFreqs[Mathf.Clamp(stepIndex % 4, 0, 3)] * (stepIndex >= 4 ? 2f : 1f);
-            var clip = SynthesizeKotoNote($"Bounce_{stepIndex}", f, 0.65f, 0.56f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.95f);
+            // Climbs Do, Re, Mi, Sol, La, then repeats an octave higher.
+            stepIndex = Mathf.Max(0, stepIndex);
+            int step = stepIndex % 5;
+            var clip = _tones[step == 0 ? (int)NoteId.Do : step - 1];
+            if (clip != null) (stepIndex >= 5 ? _highSource : _sfxSource).PlayOneShot(clip, SfxLevel * ToneGain);
         }
 
-        public void PlayHarmonicJump(bool isDoubleJump)
+        // ==================== EFFECTS ====================
+        // Made by Tools/make_sfx.py and tuned to the lullaby. Every effect gets its own voice, so its pitch can vary a little.
+        private readonly AudioSource[] _voices = new AudioSource[14];
+        private readonly Dictionary<string, AudioClip> _bank = new Dictionary<string, AudioClip>();
+        private readonly Dictionary<string, float> _lastPlayed = new Dictionary<string, float>();
+        private int _voiceAt, _comboNote, _echoNote, _turn; private float _comboAt = -9f, _echoAt = -9f;
+
+        private void Sfx(string name, float volume, float vary = 0f)
         {
-            float f = isDoubleJump ? 659.25f : 392.00f;
-            var clip = SynthesizeKotoNote(isDoubleJump ? "DoubleJump" : "Jump", f, 0.24f, isDoubleJump ? 0.34f : 0.20f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.72f);
+            float now = Time.unscaledTime; if (_lastPlayed.TryGetValue(name, out float at) && now >= at && now - at < 0.035f) return; _lastPlayed[name] = now; // three raiders hit at once are one sound, not three times as loud
+            if (!_bank.TryGetValue(name, out var clip)) { clip = Resources.Load<AudioClip>("Sfx/" + name); if (clip == null) Debug.LogError($"[ArpeggioMusicManager] Missing audio clip Resources/Sfx/{name}"); _bank[name] = clip; }
+            if (clip == null) return; int i = _voiceAt = (_voiceAt + 1) % _voices.Length;
+            if (_voices[i] == null) { _voices[i] = gameObject.AddComponent<AudioSource>(); _voices[i].playOnAwake = false; _voices[i].spatialBlend = 0f; }
+            var v = _voices[i]; v.Stop(); v.clip = clip; v.pitch = _key * (1f + Random.Range(-vary, vary)); v.volume = Mathf.Clamp01(SfxLevel * volume); v.Play();
         }
+        private int Next(int count) => _turn++ % count;
 
-        public void PlayKatanaSlash(int comboStep)
+        /// <summary>Is this moment on a beat of the song that is playing now?</summary>
+        public bool InTime(float slack = 0.095f)
         {
-            float f = MovementScale[(comboStep + _comboNoteStep++) % MovementScale.Length];
-            var clip = SynthesizeSlashChime($"Slash_{comboStep}", f, 0.16f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.75f);
+            double step = BeatSeconds / _key, t = AudioSettings.dspTime - (_key > 1f ? _duelStartDsp : _songStartDsp); if (t < 0) return false;
+            double off = t % step; return off < slack || step - off < slack;
         }
 
-        public void PlayWindDash()
+        // ---- the cat
+        public void PlayHarmonicJump(bool isDoubleJump) => Sfx(isDoubleJump ? "jump_2" : "jump", 0.95f);
+        public void PlayLand(float force) => Sfx("land", Mathf.Lerp(0.35f, 1.1f, force), 0.05f);
+        public void PlayStep() => Sfx("step_" + Next(4), 0.85f, 0.06f);
+        public void PlayKatanaSlash(int comboStep) => Sfx("slash_" + (comboStep == 0 ? 0 : comboStep), 0.80f, 0.04f);
+        public void PlayWindDash() => Sfx("dash", 1f, 0.02f);
+        public void PlaySpiritArc() => Sfx("arc", 0.95f);
+        public void PlayChordSmash() => Sfx("smash", 1.25f);
+        public void PlayDissonance() => Sfx("hurt", 1.1f);
+        public void PlayDeflect() => Sfx("deflect", 1.15f);
+        public void PlayCrit() => Sfx("crit", 0.80f);
+
+        /// <summary>Every blow that lands plays the next note of the scale: a long combo is a melody.</summary>
+        public void PlayEnemyHit(bool heavy = false)
         {
-            var clip = SynthesizeBreathSweep("WindDash", 320f, 780f, 0.22f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.78f);
+            Sfx(heavy ? "hit_heavy" : "hit_" + Next(4), heavy ? 1.15f : 1f, 0.05f);
+            if (Time.time - _comboAt > 1.6f) _comboNote = 0; _comboAt = Time.time; int n = _comboNote++ % 8; Sfx("koto_" + (n < 5 ? n : 8 - n), 0.72f);
         }
 
-        public void PlaySpiritArc()
+        // ---- the raiders
+        public void PlayAlert() => Sfx("alert", 0.70f);
+        public void PlayReady(bool low) => Sfx(low ? "ready_low" : "ready", 0.75f);
+        public void PlayRaiderSwing(int kind) => Sfx("raider_" + kind, 0.90f, 0.05f);
+        public void PlayBow() => Sfx("bow", 0.95f, 0.03f);
+        public void PlayArrowHit() => Sfx("arrow_hit", 0.60f, 0.06f);
+        public void PlaySlam() => Sfx("slam", 1.15f, 0.03f);
+        public void PlayShieldClang() => Sfx("block_" + Next(3), 0.90f, 0.01f);
+        public void PlayGuardBreak() => Sfx("break", 1.2f);
+        public void PlayEnemyFall() => Sfx("fall_" + Next(3), 0.95f);
+
+        // ---- rewards
+        public void PlayShrineChime() => Play(_successClip, 0.9f);
+        public void PlayMiss() => Play(_missClip, 1.2f);
+        public void PlayGateUnseal() => Sfx("gate", 1.1f);
+        public void PlayVictoryArpeggio() { _victoryPlayed = true; Sfx("victory", 1.2f); }
+        public void PlayEcho() { if (Time.time - _echoAt > 0.8f) _echoNote = 0; _echoAt = Time.time; int n = _echoNote++ % 8; Sfx("echo_" + (n < 5 ? n : 8 - n), 0.55f); }
+        public void PlayTick(int i) => Play(_tones[Mathf.Abs(i) % _tones.Length], 0.55f);
+
+        /// <summary>Soft babble while someone talks: short plucks from the lullaby's own scale.</summary>
+        public void PlayVoice(int seed)
         {
-            var clip = SynthesizeKotoNote("SpiritArc", 783.99f, 0.30f, 0.42f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.8f);
+            int k = Mathf.Abs(seed * 7 + seed / 3) % 5; if (_babble[k] == null) _babble[k] = SynthesizeKotoNote("Voice" + k, MovementScale[k] * 0.75f, 0.10f, 0.30f);
+            _sfxSource.PlayOneShot(_babble[k], SfxLevel * 0.30f);
         }
+        private readonly AudioClip[] _babble = new AudioClip[5];
 
-        public void PlayChordSmash()
-        {
-            var clip = SynthesizeChord("ChordSmash", new[] { 130.81f, 261.63f, 329.63f, 392.00f }, 0.62f);
-            _sfxSource.PlayOneShot(clip, sfxVolume);
-        }
+        private void Play(AudioClip clip, float scale) { if (clip != null) _sfxSource.PlayOneShot(clip, SfxLevel * scale); }
 
-        public void PlayShrineChime()
-        {
-            var clip = SynthesizeArpeggio("Shrine", new[] { 261.63f, 329.63f, 392.00f, 523.25f }, 0.11f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.9f);
-        }
-
-        public void PlayGateUnseal()
-        {
-            var clip = SynthesizeArpeggio("GateUnseal", new[] { 261.63f, 329.63f, 392.00f, 493.88f, 523.25f }, 0.14f);
-            _sfxSource.PlayOneShot(clip, sfxVolume);
-        }
-
-        public void PlayVictoryArpeggio()
-        {
-            _victoryPlayed = true;
-            var clip = SynthesizeArpeggio("Victory", new[] { 261.63f, 329.63f, 392.00f, 493.88f, 523.25f, 659.25f, 783.99f, 1046.5f }, 0.15f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 1.05f);
-        }
-
-        public void PlayEnemyHit()
-        {
-            var clip = SynthesizeBreathSweep("Hit", 260f, 110f, 0.11f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.7f);
-        }
-
-        public void PlayShieldClang()
-        {
-            var clip = SynthesizeKotoNote("Clang", 185f, 0.18f, 0.45f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.85f);
-        }
-
-        public void PlayDissonance()
-        {
-            var clip = SynthesizeChord("Dissonance", new[] { 155.56f, 164.81f, 220f, 233.08f }, 0.45f);
-            _sfxSource.PlayOneShot(clip, sfxVolume * 0.85f);
-        }
-
-        // --- Warm Procedural Synthesis (Smooth Overtones, Never Harsh) ---
         private const int SR = 22050;
-
-        private static AudioClip BuildSoftPadLoop(string name, float[] notes, float noteDur, float amp)
-        {
-            int samplesPerNote = Mathf.RoundToInt(SR * noteDur);
-            int total = samplesPerNote * notes.Length;
-            float[] data = new float[total];
-            for (int n = 0; n < notes.Length; n++)
-            {
-                float f = notes[n];
-                for (int i = 0; i < samplesPerNote; i++)
-                {
-                    float t = i / (float)SR;
-                    float env = Mathf.Sin(Mathf.PI * (i / (float)samplesPerNote));
-                    float s = Mathf.Sin(2f * Mathf.PI * f * t) * 0.7f
-                            + Mathf.Sin(2f * Mathf.PI * (f * 2f) * t) * 0.2f
-                            + Mathf.Sin(2f * Mathf.PI * (f * 1.5f) * t) * 0.1f;
-                    data[n * samplesPerNote + i] = s * env * amp;
-                }
-            }
-            return MakeClip(name, data);
-        }
-
-        private static AudioClip BuildPluckLoop(string name, float[] notes, float noteDur, float amp)
-        {
-            int samplesPerNote = Mathf.RoundToInt(SR * noteDur);
-            int total = samplesPerNote * notes.Length;
-            float[] data = new float[total];
-            for (int n = 0; n < notes.Length; n++)
-            {
-                float f = notes[n];
-                if (f <= 1f) continue;
-                for (int i = 0; i < samplesPerNote; i++)
-                {
-                    float t = i / (float)SR;
-                    float attack = Mathf.Clamp01(t / 0.012f);
-                    float decay = Mathf.Exp(-t * 5.2f);
-                    float s = Mathf.Sin(2f * Mathf.PI * f * t) * 0.65f
-                            + Mathf.Sin(2f * Mathf.PI * (f * 2f) * t) * 0.25f * Mathf.Exp(-t * 8f)
-                            + Mathf.Sin(2f * Mathf.PI * (f * 3f) * t) * 0.10f * Mathf.Exp(-t * 12f);
-                    data[n * samplesPerNote + i] = s * attack * decay * amp;
-                }
-            }
-            return MakeClip(name, data);
-        }
-
-        private static AudioClip BuildFluteLoop(string name, float[] notes, float noteDur, float amp)
-        {
-            int samplesPerNote = Mathf.RoundToInt(SR * noteDur);
-            int total = samplesPerNote * notes.Length;
-            float[] data = new float[total];
-            for (int n = 0; n < notes.Length; n++)
-            {
-                float f = notes[n];
-                if (f <= 1f) continue;
-                for (int i = 0; i < samplesPerNote; i++)
-                {
-                    float t = i / (float)SR;
-                    float u = i / (float)samplesPerNote;
-                    float env = Mathf.Sin(Mathf.PI * u);
-                    float vibrato = 1f + 0.008f * Mathf.Sin(2f * Mathf.PI * 5.2f * t);
-                    float s = Mathf.Sin(2f * Mathf.PI * f * vibrato * t) * 0.85f
-                            + Mathf.Sin(2f * Mathf.PI * f * 2f * t) * 0.15f;
-                    data[n * samplesPerNote + i] = s * env * amp;
-                }
-            }
-            return MakeClip(name, data);
-        }
-
-        private static AudioClip BuildBossHeartbeatLoop(string name, float duration)
-        {
-            int total = Mathf.RoundToInt(SR * duration);
-            float[] data = new float[total];
-            float beatDur = 0.5f; // 120 BPM tense taiko + dark drone
-            for (int i = 0; i < total; i++)
-            {
-                float t = i / (float)SR;
-                float beatT = t % beatDur;
-                int beatIdx = Mathf.FloorToInt(t / beatDur);
-                // Taiko thump on beats 0, 2, 3 (syncopated samurai drum)
-                float drum = 0f;
-                if (beatIdx % 4 == 0 || beatIdx % 4 == 2 || beatIdx % 8 == 7)
-                {
-                    float pitch = Mathf.Lerp(115f, 52f, Mathf.Clamp01(beatT * 6f));
-                    drum = Mathf.Sin(2f * Mathf.PI * pitch * beatT) * Mathf.Exp(-beatT * 11f) * 0.52f;
-                }
-                // Low ominous minor drone (C2 + Eb2 subtle tension)
-                float drone = (Mathf.Sin(2f * Mathf.PI * 65.41f * t) * 0.25f
-                             + Mathf.Sin(2f * Mathf.PI * 77.78f * t) * 0.12f)
-                             * (0.75f + 0.25f * Mathf.Sin(2f * Mathf.PI * 0.5f * t));
-                data[i] = Mathf.Clamp(drum + drone, -0.9f, 0.9f);
-            }
-            return MakeClip(name, data);
-        }
-
         private static AudioClip SynthesizeKotoNote(string name, float freq, float dur, float amp)
         {
-            int total = Mathf.RoundToInt(SR * dur);
-            float[] data = new float[total];
-            for (int i = 0; i < total; i++)
+            var data = new float[Mathf.RoundToInt(SR * dur)];
+            for (int i = 0; i < data.Length; i++)
             {
-                float t = i / (float)SR;
-                float env = Mathf.Clamp01(t / 0.008f) * Mathf.Exp(-t * 4.5f);
-                float s = Mathf.Sin(2f * Mathf.PI * freq * t) * 0.65f
-                        + Mathf.Sin(2f * Mathf.PI * freq * 2f * t) * 0.25f * Mathf.Exp(-t * 7f)
-                        + Mathf.Sin(2f * Mathf.PI * freq * 3f * t) * 0.10f * Mathf.Exp(-t * 11f);
-                data[i] = s * env * amp;
-            }
-            return MakeClip(name, data);
-        }
-
-        private static AudioClip SynthesizeSlashChime(string name, float freq, float dur)
-        {
-            int total = Mathf.RoundToInt(SR * dur);
-            float[] data = new float[total];
-            System.Random rng = new System.Random(name.GetHashCode());
-            for (int i = 0; i < total; i++)
-            {
-                float t = i / (float)SR;
-                float env = Mathf.Exp(-t * 16f);
-                float chime = Mathf.Sin(2f * Mathf.PI * freq * t) * 0.45f;
-                float air = ((float)rng.NextDouble() * 2f - 1f) * 0.20f * Mathf.Exp(-t * 22f);
-                data[i] = (chime + air) * env;
-            }
-            return MakeClip(name, data);
-        }
-
-        private static AudioClip SynthesizeBreathSweep(string name, float f0, float f1, float dur)
-        {
-            int total = Mathf.RoundToInt(SR * dur);
-            float[] data = new float[total];
-            float phase = 0f;
-            for (int i = 0; i < total; i++)
-            {
-                float u = i / (float)total;
-                float f = Mathf.Lerp(f0, f1, u);
-                phase += 2f * Mathf.PI * f / SR;
-                float env = Mathf.Sin(Mathf.PI * u);
-                data[i] = Mathf.Sin(phase) * env * 0.42f;
-            }
-            return MakeClip(name, data);
-        }
-
-        private static AudioClip SynthesizeChord(string name, float[] freqs, float dur)
-        {
-            int total = Mathf.RoundToInt(SR * dur);
-            float[] data = new float[total];
-            float inv = 1f / Mathf.Max(1, freqs.Length);
-            for (int i = 0; i < total; i++)
-            {
-                float t = i / (float)SR;
-                float env = Mathf.Clamp01(t / 0.01f) * Mathf.Exp(-t * 3.8f);
-                float sum = 0f;
-                for (int k = 0; k < freqs.Length; k++)
-                    sum += Mathf.Sin(2f * Mathf.PI * freqs[k] * t);
-                data[i] = sum * inv * env * 0.65f;
-            }
-            return MakeClip(name, data);
-        }
-
-        private static AudioClip SynthesizeArpeggio(string name, float[] freqs, float stepDur)
-        {
-            int stepSamples = Mathf.RoundToInt(SR * stepDur);
-            int tail = Mathf.RoundToInt(SR * 0.65f);
-            int total = stepSamples * freqs.Length + tail;
-            float[] data = new float[total];
-            for (int n = 0; n < freqs.Length; n++)
-            {
-                int start = n * stepSamples;
-                float f = freqs[n];
-                for (int i = 0; i < tail && start + i < total; i++)
-                {
-                    float t = i / (float)SR;
-                    float env = Mathf.Clamp01(t / 0.008f) * Mathf.Exp(-t * 4.5f);
-                    data[start + i] += (Mathf.Sin(2f * Mathf.PI * f * t) * 0.5f + Mathf.Sin(2f * Mathf.PI * f * 2f * t) * 0.18f) * env * 0.45f;
-                }
+                float t = i / (float)SR, env = Mathf.Clamp01(t / 0.008f) * Mathf.Exp(-t * 4.5f) * Mathf.Clamp01((dur - t) / 0.012f), w = 2f * Mathf.PI * freq * t;
+                data[i] = (Mathf.Sin(w) * 0.65f + Mathf.Sin(w * 2f) * 0.25f * Mathf.Exp(-t * 7f) + Mathf.Sin(w * 3f) * 0.10f * Mathf.Exp(-t * 11f)) * env * amp;
             }
             return MakeClip(name, data);
         }

@@ -27,10 +27,16 @@ namespace Arpeggio.Editor
             BuildWindowsInternal(openFolderWhenDone: false);
         }
 
-        private static void BuildWindowsInternal(bool openFolderWhenDone)
+        /// <summary>The big valley version goes to its own folder; the Milestone 2 playtest build stays as it was.</summary>
+        [MenuItem("Arpeggio/Build Windows Valley (.exe)")]
+        public static void BuildValleyMenu() => BuildWindowsInternal(true, "Arpeggio_Valley");
+
+        public static void BuildValleyCli() => BuildWindowsInternal(false, "Arpeggio_Valley");
+
+        private static void BuildWindowsInternal(bool openFolderWhenDone, string folder = "Arpeggio_Playtest")
         {
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            string buildDir = Path.Combine(projectRoot, "Build", "Arpeggio_Playtest");
+            string buildDir = Path.Combine(projectRoot, "Build", folder);
             string exePath = Path.Combine(buildDir, "Arpeggio.exe");
 
             Directory.CreateDirectory(buildDir);

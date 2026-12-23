@@ -4,10 +4,12 @@ namespace Arpeggio
 {
     public enum NoteId
     {
-        Do = 0,
+        // Keep existing serialized pickup slots. Do is intrinsic.
+        Re = 0,
         Mi = 1,
         Sol = 2,
-        Si = 3
+        La = 3,
+        Do = 4
     }
 
     public enum AbilityType
@@ -21,11 +23,12 @@ namespace Arpeggio
     public enum SanctuaryZone
     {
         Courtyard = 0,
-        SpringGarden = 1,
-        ChimeGorge = 2,
-        LanternTerrace = 3,
-        SilentBridge = 4,
-        BossSanctum = 5
+        KoiLanterns = 1,
+        WaterfallTemple = 2,
+        BambooPass = 3,
+        PillowTown = 4,
+        BossSanctum = 5,
+        SummitPath = 6
     }
 
     public enum EnemyArchetype

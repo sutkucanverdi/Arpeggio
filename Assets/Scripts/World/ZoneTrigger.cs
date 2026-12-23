@@ -7,7 +7,7 @@ namespace Arpeggio
     /// </summary>
     public class ZoneTrigger : MonoBehaviour
     {
-        [SerializeField] private SanctuaryZone zone = SanctuaryZone.SpringGarden;
+        [SerializeField] private SanctuaryZone zone = SanctuaryZone.KoiLanterns;
 
         public void Configure(SanctuaryZone z) => zone = z;
 

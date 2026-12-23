@@ -25,6 +25,7 @@ Shader "Arpeggio/ParallaxBackdrop"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ArpeggioHush.hlsl"
 
             struct Attributes
             {
@@ -38,6 +39,7 @@ Shader "Arpeggio/ParallaxBackdrop"
                 float2 uv1        : TEXCOORD0;
                 float2 uv2        : TEXCOORD1;
                 float2 rawUv      : TEXCOORD2;
+                float3 ws         : TEXCOORD3;
             };
 
             TEXTURE2D(_MainTex);
@@ -63,6 +65,7 @@ Shader "Arpeggio/ParallaxBackdrop"
                 OUT.uv1 = IN.uv * _MainTex_ST.xy + _MainTex_ST.zw;
                 OUT.uv2 = IN.uv * _SecondTex_ST.xy + _SecondTex_ST.zw;
                 OUT.rawUv = IN.uv;
+                OUT.ws = TransformObjectToWorld(IN.positionOS.xyz);
                 return OUT;
             }
 
@@ -84,7 +87,7 @@ Shader "Arpeggio/ParallaxBackdrop"
                 half mistFactor = heightMask * heightMask * (0.42h + 0.58h * mistNoise) * _MistColor.a;
 
                 half3 finalCol = lerp(painted, _MistColor.rgb, saturate(mistFactor));
-                return half4(finalCol, 1.0h);
+                return half4(ArpHush(finalCol, IN.ws), 1.0h);
             }
             ENDHLSL
         }

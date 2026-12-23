@@ -20,6 +20,7 @@ namespace Arpeggio
         [SerializeField] private ParticleSystem sakuraPetals;
 
         private SanctuaryZone _currentZone = SanctuaryZone.Courtyard;
+        private bool _titleDusk;
         private int _awakenedNotes;
         private bool _fullBloom;
 
@@ -39,6 +40,7 @@ namespace Arpeggio
                 return;
             }
             Instance = this;
+            _titleDusk = gameObject.scene.name == GameManager.SceneMainMenu;
         }
 
         public void Configure(Light sun, Material skyMat, ParticleSystem petals)
@@ -52,14 +54,24 @@ namespace Arpeggio
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 16f;
-            RenderSettings.fogEndDistance = 72f;
+            RenderSettings.fogStartDistance = 22f;
+            RenderSettings.fogEndDistance = 80f;
 
             GetTargets(out _curFog, out _curAmbient, out _curSkyTop, out _curSkyMid, out _curSkyHorizon, out _curSunColor, out _curSunIntensity);
             ApplyColors();
         }
 
         public void SetZone(SanctuaryZone zone) => _currentZone = zone;
+
+        private SanctuaryZone? _film;
+
+        /// <summary>A film shot brings its own light at once. Null gives the light back to the game.</summary>
+        public void SetFilmLight(SanctuaryZone? zone)
+        {
+            _film = zone;
+            GetTargets(out _curFog, out _curAmbient, out _curSkyTop, out _curSkyMid, out _curSkyHorizon, out _curSunColor, out _curSunIntensity);
+            ApplyColors();
+        }
 
         public void OnNoteAwakened(int noteCount)
         {
@@ -101,7 +113,7 @@ namespace Arpeggio
         {
             float bloomT = _fullBloom ? 1f : _awakenedNotes * 0.22f;
 
-            if (_fullBloom)
+            if (_fullBloom && !_film.HasValue)
             {
                 fog = new Color(0.54f, 0.38f, 0.44f);
                 amb = new Color(0.32f, 0.24f, 0.30f);
@@ -113,54 +125,59 @@ namespace Arpeggio
                 return;
             }
 
-            switch (_currentZone)
+            skyTop = new Color(0.12f, 0.13f, 0.25f);
+            skyMid = new Color(0.40f, 0.26f, 0.36f);
+            skyHor = new Color(0.76f, 0.56f, 0.52f);
+
+            // Fog takes the color of the painting behind it, so far 3D shapes melt into the picture.
+            switch (_film ?? (_titleDusk ? SanctuaryZone.KoiLanterns : _currentZone))
             {
-                case SanctuaryZone.BossSanctum:
-                    fog = new Color(0.14f, 0.11f, 0.22f);
-                    amb = new Color(0.14f, 0.12f, 0.22f);
-                    skyTop = new Color(0.06f, 0.06f, 0.14f);
-                    skyMid = new Color(0.18f, 0.13f, 0.28f);
-                    skyHor = new Color(0.36f, 0.22f, 0.36f);
-                    sunCol = new Color(0.66f, 0.58f, 0.95f);
-                    sunInt = 0.95f;
+                case SanctuaryZone.KoiLanterns: // lake at dusk, lit by lanterns
+                    fog = new Color(0.42f, 0.36f, 0.56f);
+                    amb = new Color(0.30f, 0.28f, 0.44f);
+                    sunCol = new Color(0.98f, 0.74f, 0.70f);
+                    sunInt = 1.12f;
                     break;
-                case SanctuaryZone.SilentBridge:
-                    fog = Color.Lerp(new Color(0.17f, 0.19f, 0.29f), new Color(0.26f, 0.30f, 0.44f), bloomT);
-                    amb = new Color(0.16f, 0.18f, 0.28f);
-                    skyTop = new Color(0.09f, 0.12f, 0.24f);
-                    skyMid = new Color(0.26f, 0.30f, 0.45f);
-                    skyHor = new Color(0.56f, 0.54f, 0.66f);
-                    sunCol = new Color(0.78f, 0.84f, 1.00f);
+                case SanctuaryZone.WaterfallTemple:
+                    fog = new Color(0.24f, 0.50f, 0.52f);
+                    amb = new Color(0.24f, 0.36f, 0.40f);
+                    sunCol = new Color(1.00f, 0.94f, 0.80f);
+                    sunInt = 1.3f;
+                    break;
+                case SanctuaryZone.BambooPass:
+                    fog = new Color(0.34f, 0.52f, 0.42f);
+                    amb = new Color(0.24f, 0.34f, 0.30f);
+                    sunCol = new Color(0.98f, 0.98f, 0.76f);
+                    sunInt = 1.18f;
+                    break;
+                case SanctuaryZone.PillowTown: // lavender night
+                    fog = new Color(0.40f, 0.34f, 0.62f);
+                    amb = new Color(0.32f, 0.29f, 0.50f);
+                    sunCol = new Color(0.86f, 0.82f, 1.00f);
+                    sunInt = 1.12f;
+                    break;
+                case SanctuaryZone.SummitPath:
+                    fog = new Color(0.32f, 0.28f, 0.54f);
+                    amb = new Color(0.28f, 0.26f, 0.46f);
+                    sunCol = new Color(0.84f, 0.84f, 1.00f);
+                    sunInt = 1.1f;
+                    break;
+                case SanctuaryZone.BossSanctum:
+                    fog = new Color(0.20f, 0.17f, 0.34f);
+                    amb = new Color(0.20f, 0.18f, 0.32f);
+                    sunCol = new Color(0.80f, 0.76f, 1.00f);
                     sunInt = 1.15f;
                     break;
-                case SanctuaryZone.LanternTerrace:
-                    fog = Color.Lerp(new Color(0.28f, 0.18f, 0.20f), new Color(0.45f, 0.28f, 0.24f), bloomT);
-                    amb = new Color(0.24f, 0.16f, 0.18f);
-                    skyTop = new Color(0.14f, 0.10f, 0.20f);
-                    skyMid = new Color(0.48f, 0.24f, 0.26f);
-                    skyHor = new Color(0.88f, 0.56f, 0.36f);
-                    sunCol = new Color(1.00f, 0.78f, 0.52f);
-                    sunInt = 1.35f;
-                    break;
-                case SanctuaryZone.ChimeGorge:
-                    fog = Color.Lerp(new Color(0.16f, 0.27f, 0.34f), new Color(0.24f, 0.36f, 0.44f), bloomT);
-                    amb = new Color(0.16f, 0.24f, 0.30f);
-                    skyTop = new Color(0.11f, 0.16f, 0.30f);
-                    skyMid = new Color(0.26f, 0.44f, 0.52f);
-                    skyHor = new Color(0.76f, 0.84f, 0.78f);
-                    sunCol = new Color(0.92f, 0.96f, 0.90f);
-                    sunInt = 1.36f;
-                    break;
-                default: // Courtyard & SpringGarden — warm misty cherry-blossom golden twilight (Ori contrast!)
-                    fog = Color.Lerp(new Color(0.26f, 0.20f, 0.28f), new Color(0.44f, 0.30f, 0.38f), bloomT);
-                    amb = Color.Lerp(new Color(0.20f, 0.17f, 0.24f), new Color(0.28f, 0.22f, 0.28f), bloomT);
-                    skyTop = new Color(0.12f, 0.13f, 0.25f);
-                    skyMid = Color.Lerp(new Color(0.40f, 0.26f, 0.36f), new Color(0.68f, 0.42f, 0.52f), bloomT);
-                    skyHor = Color.Lerp(new Color(0.76f, 0.56f, 0.52f), new Color(0.96f, 0.76f, 0.62f), bloomT);
-                    sunCol = new Color(1.00f, 0.86f, 0.76f);
-                    sunInt = 1.28f + bloomT * 0.22f;
+                default: // Sakura Courtyard at golden hour
+                    fog = new Color(0.66f, 0.44f, 0.46f);
+                    amb = new Color(0.34f, 0.27f, 0.34f);
+                    sunCol = new Color(1.00f, 0.86f, 0.72f);
+                    sunInt = 1.32f;
                     break;
             }
+            // The valley warms up with every voice that comes home.
+            amb = Color.Lerp(amb, amb * 1.18f, bloomT);
+            sunInt += bloomT * 0.16f;
         }
 
         private void ApplyColors()

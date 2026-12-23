@@ -1,0 +1,52 @@
+using UnityEngine;
+
+namespace Arpeggio
+{
+    /// <summary>The list of controls. Shows the keyboard or the controller, whichever is in the player's hands, and changes while you look at it.</summary>
+    public class ControlsSheet : MonoBehaviour
+    {
+        private RectTransform _all;
+        private static readonly Vector2 Mid = new Vector2(0.5f, 0.5f);
+
+        private void OnEnable() { GameInput.OnDeviceChanged += Build; Build(); }
+        private void OnDisable() => GameInput.OnDeviceChanged -= Build;
+
+        private void Row(string keys, string words, float x, float y, float gap = 330f)
+        {
+            UiKit.Box("K", _all, Mid, new Vector2(x, y), Vector2.zero).gameObject.AddComponent<KeyLine>().Set(keys, 27, UiKit.Ivory);
+            UiKit.Label("T", _all, Mid, new Vector2(x + gap, y), new Vector2(480f, 50f), words, 28, UiKit.Ivory, TextAnchor.MiddleLeft);
+        }
+
+        private void Build()
+        {
+            if (_all != null) Destroy(_all.gameObject); _all = UiKit.Fill("All", transform);
+            if (GameInput.PadActive) Controller(); else Keyboard();
+        }
+
+        private void Keyboard()
+        {
+            (string k, string t)[] left = { ("[A] [D]", "Walk"), ("[Space]", "Jump, and again in the air"), ("[L]", "Wind Dash"), ("[E]", "Talk, use, save"), ("[M]", "Map and travel"), ("[N]", "Notebook") }, right = { ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[Q]", "Chord Smash, 2 Energy"), ("[Esc]", "Rest"), ("[D] [F] [Space] [J] [K]", "The flute, at the summit"), ("", "Mouse buttons also slash and shoot") };
+            for (int i = 0; i < 6; i++) { Row(left[i].k, left[i].t, -460f, 170f - i * 72f); Row(right[i].k, right[i].t, 330f, 170f - i * 72f); }
+            // The flute needs more room for its five keys.
+            var five = _all.GetComponentsInChildren<KeyLine>(); foreach (var k in five) if (k.Width > 200f) ((RectTransform)k.transform).anchoredPosition += Vector2.left * 60f;
+            UiKit.Box("PadNote", _all, Mid, new Vector2(0f, -276f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set("An Xbox controller works too. Just pick it up.", 23, UiKit.Soft);
+        }
+
+        private void Controller()
+        {
+            // The controller itself, with every button where the thumb finds it.
+            const float S = 300f; var c = UiKit.Box("Pad", _all, Mid, new Vector2(0f, 4f), Vector2.zero);
+            UiKit.Picture("Glow", c, Mid, Vector2.zero, new Vector2(900f, 640f), ProceduralUiIcons.SoftGlow, new Color(0.42f, 0.50f, 1f, 0.20f));
+            UiKit.Picture("Body", c, Mid, Vector2.zero, Vector2.one * S * 2f, ProceduralUiIcons.PadBody, UiKit.Ivory);
+            void At(string k, float x, float y, float h) { PadButtons.Draw(k, c, h, out var rt); rt.anchoredPosition = new Vector2(x, y) * S; }
+            At("LS", -0.52f, 0.17f, 74f); At("RS", 0.23f, -0.13f, 74f); At("Left", -0.23f, -0.13f, 74f); At("Right", -0.23f, -0.13f, 74f);
+            At("A", 0.52f, 0.05f, 38f); At("B", 0.65f, 0.17f, 38f); At("X", 0.39f, 0.17f, 38f); At("Y", 0.52f, 0.29f, 38f); At("View", -0.13f, 0.20f, 30f); At("Menu", 0.13f, 0.20f, 30f);
+            At("LB", -0.52f, 0.53f, 38f); At("RB", 0.52f, 0.53f, 38f); At("LT", -0.52f, 0.69f, 38f); At("RT", 0.52f, 0.69f, 38f);
+
+            (string k, string t)[] left = { ("[|LS]", "Walk. Push fully to run"), ("[M]", "Map and travel"), ("[N]", "Notebook"), ("[Esc]", "Rest") }, right = { ("[Space]", "Jump, and again in the air"), ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[E]", "Talk, use, save"), ("[L]", "Wind Dash"), ("[Q]", "Chord Smash, 2 Energy") };
+            for (int i = 0; i < left.Length; i++) Row(left[i].k, left[i].t, -800f, 112f - i * 72f, 290f);
+            for (int i = 0; i < right.Length; i++) Row(right[i].k, right[i].t, 420f, 184f - i * 72f, 290f);
+            UiKit.Box("Flute", _all, Mid, new Vector2(0f, -274f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set("[D|Left] [F|Right] [Space|X] [J|A] [K|B]   The flute at the summit, from the left hole to the right", 26, UiKit.Ivory);
+        }
+    }
+}

@@ -98,8 +98,8 @@ namespace Arpeggio
             if (other.TryGetComponent<SamuraiCatController>(out var cat))
             {
                 string prompt = _isActiveCheckpoint
-                    ? $"[E] Rest & Save at {wellDisplayName}"
-                    : $"[E] Kindle {wellDisplayName} (Save & Restore)";
+                    ? "Press [E] to *rest and save*"
+                    : "Press [E] to light the *Spirit Well* and save";
                 cat.SetNearbyInteractable(this, prompt);
             }
         }
@@ -117,7 +117,7 @@ namespace Arpeggio
             GameManager.Instance?.ActivateSpiritWell(this);
             if (player != null)
             {
-                player.SetNearbyInteractable(this, $"[E] Rest & Save at {wellDisplayName}");
+                player.SetNearbyInteractable(this, "Press [E] to *rest and save*");
             }
         }
     }

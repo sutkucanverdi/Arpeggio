@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace Arpeggio
 {
@@ -28,12 +27,12 @@ namespace Arpeggio
         [SerializeField] private SanctumGate sanctumGate;
         [SerializeField] private WarlordBossController boss;
         [SerializeField] private ResonanceAltar resonanceAltar;
-        [SerializeField] private LayeredMangaCutsceneUI cutsceneUI;
+        [SerializeField] private CinemaDirector cinema;
         [SerializeField] private OriWorldMapUI worldMapUI;
         [SerializeField] private BambooFluteRhythmUI rhythmUI;
 
         private readonly bool[] _notesInSack = new bool[4];
-        private readonly bool[] _discoveredZones = new bool[6];
+        private readonly bool[] _discoveredZones = new bool[ArpeggioSession.ZoneCount];
         private bool _windDashUnlocked;
         private bool _spiritArcUnlocked;
         private bool _chordSmashUnlocked;
@@ -44,6 +43,23 @@ namespace Arpeggio
         public bool IsCutsceneOpen { get; private set; }
         public bool IsRhythmOpen { get; private set; }
         public bool IsMapOpen { get; private set; }
+        public bool IsDialogueOpen { get; private set; }
+        public bool IsMenuOpen { get; private set; }
+        private int _resumeFrame = -1; // the key that closes a window must not also act in the world
+
+        public void SetDialogueOpen(bool on)
+        {
+            IsDialogueOpen = on;
+            if (!on) _resumeFrame = Time.frameCount + 1;
+            NotifyStateChanged();
+        }
+
+        public void SetMenuOpen(bool on)
+        {
+            IsMenuOpen = on;
+            if (!on) _resumeFrame = Time.frameCount + 1;
+            NotifyStateChanged();
+        }
         public bool IsBossDefeated { get; private set; }
         public bool IsVictory { get; private set; }
         public bool IsTransitioning { get; private set; }
@@ -55,6 +71,9 @@ namespace Arpeggio
             && !IsCutsceneOpen
             && !IsRhythmOpen
             && !IsMapOpen
+            && !IsDialogueOpen
+            && !IsMenuOpen
+            && Time.frameCount > _resumeFrame
             && !IsVictory
             && !IsTransitioning;
 
@@ -67,6 +86,20 @@ namespace Arpeggio
         public event Action OnStateChanged;
         public event Action<string, float> OnSubtleToast;
         public event Action<string> OnPromptChanged;
+        public event Action<string, string> OnZoneTitle;
+        public event Action<string> OnHintChanged;
+
+        // Indexed by SanctuaryZone.
+        private static readonly (string title, string line)[] ZoneTitles =
+        {
+            ("SAKURA COURTYARD", "Only Do still remembers the stones under the water."),
+            ("KOI LANTERNS", "The boatmen used to find each other in the fog by flute."),
+            ("WATERFALL TEMPLE", "The heart of the falls has stopped. Wake the golden bells."),
+            ("BAMBOO PASS", "The wind forgot its chord, and something hollow took its place."),
+            ("PILLOW TOWN", "The town that sang kittens to sleep can no longer wake them."),
+            ("MOONLIT SUMMIT", "The Guardian of Silence is waiting."),
+            ("SUMMIT PATH", "Five voices, one lullaby.")
+        };
 
         private void Awake()
         {
@@ -127,7 +160,7 @@ namespace Arpeggio
         {
             ArpeggioMusicManager.Instance?.SyncWithSession();
             AtmosphereManager.Instance?.SetZone(CurrentZone);
-            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount);
+            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount - 1);
 
             if (sceneRole == ArpeggioSceneRole.MountainSanctuary)
             {
@@ -139,10 +172,10 @@ namespace Arpeggio
                 }
                 else
                 {
-                    ShowSubtleToast("Venture East — kindle Spirit Wells [E] to save progress.", 3.8f);
+                    ShowSubtleToast("The old teacher is waiting by the gate.", 4.2f);
                 }
 
-                if (CollectedNoteCount >= 4)
+                if (CollectedNoteCount >= 5)
                     sanctumGate?.UnsealGate();
             }
             else if (sceneRole == ArpeggioSceneRole.BossSanctum)
@@ -150,7 +183,9 @@ namespace Arpeggio
                 if (ArpeggioSession.SpawnAtCheckpointOnNextLoad && ArpeggioSession.HasCheckpoint && player != null)
                 {
                     ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
-                    player.TeleportAndRestore(ArpeggioSession.CheckpointPos, player.MaxLifeCells, Mathf.Max(3, ArpeggioSession.SavedEnergyCells));
+                    // The last well may stand in the valley. Its place means nothing up here, so the cat starts at the arena gate instead.
+                    bool here = string.Equals(ArpeggioSession.CheckpointSceneName, SceneBossSanctum, StringComparison.Ordinal) && SamuraiCatController.HasGroundAt(ArpeggioSession.CheckpointPos);
+                    player.TeleportAndRestore(here ? ArpeggioSession.CheckpointPos : player.transform.position, player.MaxLifeCells, Mathf.Max(3, ArpeggioSession.SavedEnergyCells));
                 }
 
                 if (!_preBossCutscenePlayed && boss != null && !boss.IsDead)
@@ -165,24 +200,20 @@ namespace Arpeggio
 
         private void Update()
         {
-            var kb = Keyboard.current;
-            if (kb == null || IsTransitioning) return;
+            if (IsTransitioning) return;
+            if (IsGameplayActive) ArpeggioSession.Minutes += Time.deltaTime / 60f;
+            if (IsRhythmOpen || IsDialogueOpen || IsMenuOpen) return;
 
             if (sceneRole != ArpeggioSceneRole.MainMenu && !IsTitleOpen && !IsCutsceneOpen && !IsVictory)
             {
-                if (kb.mKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)
+                if (GameInput.MapDown)
                 {
                     ToggleWorldMap();
                 }
-                else if (IsMapOpen && kb.escapeKey.wasPressedThisFrame)
+                else if (IsMapOpen && GameInput.Back)
                 {
                     SetMapOpen(false);
                 }
-            }
-
-            if (IsGameplayActive && kb.rKey.wasPressedThisFrame)
-            {
-                ResetRun();
             }
         }
 
@@ -196,7 +227,7 @@ namespace Arpeggio
             SanctumGate gate,
             WarlordBossController warlord,
             ResonanceAltar altar,
-            LayeredMangaCutsceneUI cutscene,
+            CinemaDirector films,
             OriWorldMapUI mapUi,
             BambooFluteRhythmUI fluteRhythm = null)
         {
@@ -204,13 +235,20 @@ namespace Arpeggio
             sanctumGate = gate;
             boss = warlord;
             resonanceAltar = altar;
-            cutsceneUI = cutscene;
+            cinema = films;
             worldMapUI = mapUi;
             rhythmUI = fluteRhythm;
         }
 
         public void BeginPreBossRhythmPhase()
         {
+            // A song that was played well still counts after a defeat; nobody has to play it twice.
+            if (ArpeggioSession.GoldHarmonyAchieved || ArpeggioSession.ReachedSecondMovement)
+            {
+                ShowSubtleToast(ArpeggioSession.ReachedSecondMovement ? "The voices remember how far you came" : "Your song still holds", 3f);
+                boss?.ActivateBoss(ArpeggioSession.GoldHarmonyAchieved); NotifyStateChanged(); return;
+            }
+
             if (rhythmUI == null)
             {
                 ArpeggioSession.GoldHarmonyAchieved = false;
@@ -232,11 +270,10 @@ namespace Arpeggio
                 if (isGoldHarmony && player != null)
                 {
                     player.RestoreFullVitals();
-                    ShowSubtleToast("GOLDEN HARMONY! Silence Armor Shattered • 5/5 Energy • 50% Crit!", 4.2f);
+                    ShowSubtleToast("*Golden Harmony!*   Full Energy, and your blade sings twice as often", 4.2f);
                 }
                 else
                 {
-                    ShowSubtleToast("Guardian of Silence keeps Silence Armor — Break it with Chord Smash [Q]!", 4.0f);
                 }
 
                 boss?.ActivateBoss(isGoldHarmony);
@@ -255,7 +292,7 @@ namespace Arpeggio
 
             if (sceneRole == ArpeggioSceneRole.MainMenu)
             {
-                if (playIntroCutscene && cutsceneUI != null)
+                if (playIntroCutscene && cinema != null)
                 {
                     PlayCutscene(CutsceneId.Intro, () => LoadSceneWithFade(SceneMountainSanctuary));
                 }
@@ -266,16 +303,16 @@ namespace Arpeggio
                 return;
             }
 
-            if (playIntroCutscene && cutsceneUI != null)
+            if (playIntroCutscene && cinema != null)
             {
                 PlayCutscene(CutsceneId.Intro, () =>
                 {
-                    ShowSubtleToast("Venture East — recover the 4 Sacred Notes for your pack.", 3.6f);
+                    ShowSubtleToast("Do survived in your flute. Find the four missing voices.", 4.2f);
                 });
             }
             else
             {
-                ShowSubtleToast("Venture East — recover the 4 Sacred Notes.", 3.0f);
+                ShowSubtleToast("Venture East — find the four missing voices.", 3.0f);
             }
         }
 
@@ -308,6 +345,7 @@ namespace Arpeggio
 
             player.RestoreFullVitals();
 
+            ArpeggioSession.SetFlag("well_" + well.WellId);
             string currentScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             ArpeggioSession.SaveCheckpointToDisk(
                 currentScene,
@@ -332,7 +370,7 @@ namespace Arpeggio
             {
                 ArpeggioSession.ResetVitalsForBossRetry();
                 ArpeggioSession.SpawnAtCheckpointOnNextLoad = true;
-                ShowSubtleToast($"Defeated — Returning to {ArpeggioSession.CheckpointWellName}...", 1.4f);
+                ShowSubtleToast("The song breaks off. Once more!", 1.4f);
                 LoadSceneWithFade(SceneBossSanctum);
                 return;
             }
@@ -367,6 +405,25 @@ namespace Arpeggio
             });
         }
 
+        /// <summary>Map travel between kindled wells. Life and Energy stay as they are; resting still needs [E] at the well.</summary>
+        public void TravelToWell(string wellId, string label, Vector3 position)
+        {
+            if (IsTransitioning || IsVictory || player == null || player.IsCarried || sceneRole != ArpeggioSceneRole.MountainSanctuary) return;
+            SetMapOpen(false);
+            IsTransitioning = true;
+            NotifyStateChanged();
+            ArpeggioMusicManager.Instance?.PlayShrineChime();
+            ScreenFader.EnsureInstance().FadeAction(
+                () => player.TeleportAndRestore(position, player.LifeCells, player.EnergyCells), 0.35f, 0.45f,
+                () =>
+                {
+                    IsTransitioning = false;
+                    GameFeelManager.Instance?.SpawnSoundRing(player.transform.position + Vector3.up, new Color(1f, 0.88f, 0.42f), 4f, 0.6f);
+                    ShowSubtleToast(label, 2.4f);
+                    NotifyStateChanged();
+                });
+        }
+
         public void LoadSceneWithFade(string sceneName)
         {
             if (IsTransitioning || string.IsNullOrEmpty(sceneName)) return;
@@ -389,7 +446,7 @@ namespace Arpeggio
 
         public void PlayCutscene(CutsceneId id, Action onComplete = null)
         {
-            if (cutsceneUI == null)
+            if (cinema == null)
             {
                 onComplete?.Invoke();
                 return;
@@ -398,12 +455,15 @@ namespace Arpeggio
             IsCutsceneOpen = true;
             NotifyStateChanged();
 
-            cutsceneUI.PlayCutscene(id, () =>
-            {
-                IsCutsceneOpen = false;
-                NotifyStateChanged();
-                onComplete?.Invoke();
-            });
+            cinema.Play(id, () => CloseFilm(onComplete));
+        }
+
+        private void CloseFilm(Action onComplete)
+        {
+            IsCutsceneOpen = false;
+            _resumeFrame = Time.frameCount + 1;
+            NotifyStateChanged();
+            onComplete?.Invoke();
         }
 
         public void ToggleWorldMap() => SetMapOpen(!IsMapOpen);
@@ -419,6 +479,7 @@ namespace Arpeggio
 
         public bool HasNote(NoteId note)
         {
+            if (note == NoteId.Do) return true;
             int idx = (int)note;
             return idx >= 0 && idx < _notesInSack.Length && _notesInSack[idx];
         }
@@ -427,7 +488,7 @@ namespace Arpeggio
         {
             get
             {
-                int c = 0;
+                int c = 1; // Do is always carried.
                 for (int i = 0; i < _notesInSack.Length; i++)
                     if (_notesInSack[i]) c++;
                 return c;
@@ -483,7 +544,7 @@ namespace Arpeggio
 
             ArpeggioMusicManager.Instance?.PlayNoteTone(note, 0.9f);
             ArpeggioMusicManager.Instance?.UnlockNoteLayer(idx);
-            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount);
+            AtmosphereManager.Instance?.OnNoteAwakened(CollectedNoteCount - 1);
 
             if (player != null)
             {
@@ -494,26 +555,39 @@ namespace Arpeggio
             }
 
             int total = CollectedNoteCount;
-            if (total >= 4)
+            if (total >= 5)
             {
                 sanctumGate?.UnsealGate();
                 ArpeggioMusicManager.Instance?.PlayGateUnseal();
-                ShowSubtleToast($"Note {note} recovered (4/4) — Enter the Sanctum Gate to play your Bamboo Flute!", 4.2f);
+                ShowSubtleToast("Five voices, one breath. The gate at the summit is open.", 4.2f);
             }
             else
             {
-                string[] layerNames = { "Bamboo Flute", "Taiko Drums", "Koto Strings", "Temple Chimes" };
-                string layerLabel = idx >= 0 && idx < layerNames.Length ? layerNames[idx] : "Harmony";
-                ShowSubtleToast($"Note {note} recovered ({total}/4) — {layerLabel} layer awakened!", 3.2f);
+                ShowSubtleToast($"*{note}* is home. {total} of 5 voices.", 3.2f);
             }
 
             NotifyStateChanged();
+
+            if (cinema != null && player != null && note != NoteId.Do && !cinema.IsPlaying)
+            {
+                SetMapOpen(false); SetPrompt(string.Empty); IsCutsceneOpen = true; NotifyStateChanged();
+                player.ShowSteady();
+                cinema.PlayVoice(note, player, () => CloseFilm(null));
+            }
         }
+
+        private bool _zoneTitleShown;
 
         public void EnterZone(SanctuaryZone zone)
         {
+            bool changed = CurrentZone != zone || !_zoneTitleShown;
             CurrentZone = zone;
             _discoveredZones[(int)zone] = true;
+            if (changed && sceneRole == ArpeggioSceneRole.MountainSanctuary)
+            {
+                _zoneTitleShown = true;
+                OnZoneTitle?.Invoke(ZoneTitles[(int)zone].title, ZoneTitles[(int)zone].line);
+            }
             ArpeggioSession.DiscoverZone(zone);
             AtmosphereManager.Instance?.SetZone(zone);
             NotifyStateChanged();
@@ -530,7 +604,6 @@ namespace Arpeggio
             if (IsBossDefeated) return;
             IsBossDefeated = true;
             ArpeggioMusicManager.Instance?.SetBossDefeated();
-            ShowSubtleToast("The Guardian of Silence falls — music and color return to the valley!", 4.2f);
             TriggerVictory();
         }
 
@@ -538,19 +611,36 @@ namespace Arpeggio
         {
             if (IsVictory) return;
             IsVictory = true;
-            ArpeggioMusicManager.Instance?.PlayVictoryArpeggio();
             AtmosphereManager.Instance?.TriggerFullBloom();
             NotifyStateChanged();
 
             PlayCutscene(CutsceneId.Victory, () =>
             {
+                ArpeggioMusicManager.Instance?.PlayVictoryArpeggio();
                 NotifyStateChanged();
             });
         }
 
+        /// <summary>Large words in the middle of the screen, like the name of a region.</summary>
+        public void ShowTitle(string title, string line) => OnZoneTitle?.Invoke(title, line);
+
         public void ShowSubtleToast(string message, float duration = 2.6f)
         {
             OnSubtleToast?.Invoke(message, duration);
+        }
+
+        private object _hintOwner;
+        private string _hint = string.Empty;
+
+        /// <summary>One teaching line at the bottom of the screen. Only the spot that set it can clear it.</summary>
+        public void SetHint(object owner, string text)
+        {
+            text ??= string.Empty;
+            if (text.Length == 0 && _hintOwner != owner) return;
+            if (_hint == text) return;
+            _hintOwner = owner;
+            _hint = text;
+            OnHintChanged?.Invoke(text);
         }
 
         public void SetPrompt(string prompt)
@@ -580,9 +670,8 @@ namespace Arpeggio
                 return;
             }
 
-            ArpeggioSession.ResetNewRun();
-            ArpeggioMusicManager.Instance?.SyncWithSession();
-            LoadSceneWithFade(SceneMountainSanctuary);
+            // [R] in the valley: back to the last Spirit Well. A new game starts only from the title screen.
+            HandlePlayerDeath();
         }
 
         private static string FormatAbility(AbilityType ability)

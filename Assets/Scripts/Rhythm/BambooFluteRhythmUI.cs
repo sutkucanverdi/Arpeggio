@@ -1,17 +1,16 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Arpeggio
 {
     /// <summary>
-    /// Pre-Boss Bamboo Flute Rhythm Phase (16 Notes: Do [D], Mi [F], Sol [J], Si [K]).
+    /// Pre-Boss Bamboo Flute Rhythm Phase (16 notes: Do [D], Re [F], Mi [Space], Sol [J], La [K]).
     /// Styled directly after Group 6's hand-painted concept:
     /// - Lush sakura tree branch overhanging across the top.
-    /// - Pink sakura petals carrying clear note names (Do, Mi, Sol, Si) gently sway & drift straight down
-    ///   along faint vertical wind threads into the 4 round finger holes of Kuro-Neko's realistic bamboo flute.
+    /// - Pink sakura petals carrying clear note names (Do, Re, Mi, Sol, La) gently sway & drift straight down
+    ///   along faint vertical wind threads into the five finger holes of Kuro-Neko's realistic bamboo flute.
     /// - Zero ugly colored lane boxes; Harmony Bar accurately fills 0% -> 100% (turns Gold at >= 75% / 12 of 16).
     /// </summary>
     public class BambooFluteRhythmUI : MonoBehaviour
@@ -21,23 +20,25 @@ namespace Arpeggio
 
         private static readonly NoteId[] SongSequence =
         {
-            NoteId.Do,  NoteId.Mi,  NoteId.Sol, NoteId.Si,
-            NoteId.Sol, NoteId.Mi,  NoteId.Do,  NoteId.Mi,
-            NoteId.Sol, NoteId.Si,  NoteId.Si,  NoteId.Sol,
-            NoteId.Mi,  NoteId.Do,  NoteId.Sol, NoteId.Si
+            NoteId.Do,  NoteId.Re,  NoteId.Sol, NoteId.La,
+            NoteId.Sol, NoteId.Mi,  NoteId.Do,  NoteId.Re,
+            NoteId.Sol, NoteId.La,  NoteId.La,  NoteId.Sol,
+            NoteId.Mi,  NoteId.Do,  NoteId.Sol, NoteId.La
         };
 
-        private static readonly string[] LaneNoteNames = { "Do", "Mi", "Sol", "Si" };
+        private static readonly NoteId[] Pitches = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La };
+        private static readonly string[] LaneNoteNames = { "Do", "Re", "Mi", "Sol", "La" };
         private static readonly Color[] PetalTints =
         {
             new Color(1.00f, 0.78f, 0.88f, 0.98f), // Do: Soft Blossom Pink
+            new Color(0.65f, 0.95f, 0.95f, 0.98f), // Re: Spring Water
             new Color(0.92f, 0.88f, 1.00f, 0.98f), // Mi: Moonlit Lavender Petal
             new Color(1.00f, 0.86f, 0.80f, 0.98f), // Sol: Warm Peach Sakura
-            new Color(1.00f, 0.94f, 0.72f, 0.98f)  // Si: Golden Dawn Petal
+            new Color(1.00f, 0.94f, 0.72f, 0.98f)  // La: Golden Dawn Petal
         };
 
-        // Exact X positions matching the 4 circular finger holes on Rhythm_KuroNekoFlute.png (1960x1102 at -40, -210)
-        public static readonly float[] FluteHoleXs = { -65f, 19f, 131f, 219f };
+        // Exact X positions matching the circular finger holes on Rhythm_KuroNekoFlute.png (1960x1102 at -40, -210)
+        public static readonly float[] FluteHoleXs = { -190f, -65f, 19f, 131f, 219f };
         public const float BranchSpawnY = 235f;
         public const float FluteHitY = -190f;
 
@@ -46,7 +47,7 @@ namespace Arpeggio
         [SerializeField] private Image harmonyFill;
         [SerializeField] private Text harmonyHeaderText;
         [SerializeField] private Text feedbackText;
-        [SerializeField] private Image[] fluteHoleRings = new Image[4];
+        [SerializeField] private Image[] fluteHoleRings = new Image[5];
         [SerializeField] private GameObject resultPanel;
         [SerializeField] private Text resultTitleText;
         [SerializeField] private Text resultDetailText;
@@ -55,7 +56,7 @@ namespace Arpeggio
 
         [Header("Timing")]
         [SerializeField] private float leadInSeconds = 1.5f;
-        [SerializeField] private float beatInterval = 0.76f;
+        [SerializeField] private float beatInterval = 0.75f;
         [SerializeField] private float fallDuration = 2.15f;
         [SerializeField] private float hitWindowSeconds = 0.26f;
 
@@ -70,10 +71,10 @@ namespace Arpeggio
         }
 
         private readonly List<ActivePetal> _petals = new List<ActivePetal>();
-        private readonly float[] _holeFlashTimers = new float[4];
+        private readonly float[] _holeFlashTimers = new float[5];
 
         private bool _isPlayingSong;
-        private bool _isShowingResult;
+        private bool _isShowingResult; private float _resultAge;
         private float _songTime;
         private int _hits;
         private int _resolvedCount;
@@ -124,7 +125,7 @@ namespace Arpeggio
                     }
                 }
             }
-            if (rootObj != null) rootObj.SetActive(false);
+            if (rootObj != null && _onFinished == null) rootObj.SetActive(false);
             if (resultPanel != null) resultPanel.SetActive(false);
             if (enterBossButton != null) enterBossButton.onClick.AddListener(ConfirmEnterBoss);
             if (replaySongButton != null) replaySongButton.onClick.AddListener(RestartSong);
@@ -132,34 +133,48 @@ namespace Arpeggio
 
         public void BeginRhythmPhase(Action<int, bool> onComplete)
         {
-            _onFinished = onComplete;
+            _onFinished = onComplete; BuildKeys();
             if (rootObj != null) rootObj.SetActive(true);
             RestartSong();
         }
 
+        // Key caps under the holes and on the two result buttons. They follow the device in the player's hands.
+        private bool _keysBuilt;
+        private void BuildKeys()
+        {
+            if (_keysBuilt || rootObj == null) return; _keysBuilt = true; var mid = new Vector2(0.5f, 0.5f);
+            for (int i = 0; i < 5; i++) UiKit.Box("HoleKey", rootObj.transform, mid, new Vector2(FluteHoleXs[i], -312f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set(GameInput.HoleKeys[i], 26, UiKit.Ivory);
+            if (resultPanel != null) resultPanel.transform.SetAsLastSibling();
+            void Key(Button b, string words) { if (b == null) return; var t = b.GetComponentInChildren<Text>(); if (t != null) t.text = string.Empty; UiKit.Box("Key", b.transform, mid, Vector2.zero, Vector2.zero).gameObject.AddComponent<KeyLine>().Set(words, 19, UiKit.Ivory); }
+            Key(enterBossButton, "[Space|A]  Enter the duel"); Key(replaySongButton, "[R|Y]  Play it again");
+        }
+
         public void RestartSong()
         {
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null); // a clicked button would answer to the next [Enter] as well
             ClearPetals();
             _hits = 0;
             _resolvedCount = 0;
-            _songTime = 0f;
+            // 3-2-1 count-in, stretched a little so every petal lands on a beat of the lullaby.
+            _songTime = -3f - (ArpeggioMusicManager.Instance != null ? ArpeggioMusicManager.Instance.SecondsToNextBeat() : 0f);
             _isPlayingSong = true;
             _isShowingResult = false;
             if (resultPanel != null) resultPanel.SetActive(false);
             if (feedbackText != null)
             {
-                feedbackText.text = "Catch each falling sakura petal on the bamboo flute: D (Do) • F (Mi) • J (Sol) • K (Si)";
+                feedbackText.text = "Play each petal when it touches its hole";
                 feedbackText.color = new Color(1f, 0.94f, 0.84f);
             }
             _feedbackTimer = 2.4f;
 
             for (int i = 0; i < SongSequence.Length; i++)
             {
-                int lane = (int)SongSequence[i];
+                int lane = Array.IndexOf(Pitches, SongSequence[i]);
                 float targetTime = leadInSeconds + i * beatInterval;
                 var petal = CreateSakuraNotePetal(lane, i);
                 petal.TargetTime = targetTime;
                 petal.SwayPhase = i * 1.35f;
+                petal.RootRect.gameObject.SetActive(false);
                 _petals.Add(petal);
             }
 
@@ -221,7 +236,6 @@ namespace Arpeggio
             if (!IsOpen) return;
 
             float dt = Time.unscaledDeltaTime;
-            var kb = Keyboard.current;
 
             if (_feedbackTimer > 0f)
             {
@@ -230,7 +244,7 @@ namespace Arpeggio
                     feedbackText.text = string.Empty;
             }
 
-            for (int l = 0; l < 4; l++)
+            for (int l = 0; l < 5; l++)
             {
                 if (_holeFlashTimers[l] > 0f)
                 {
@@ -246,25 +260,22 @@ namespace Arpeggio
 
             if (_isShowingResult)
             {
-                if (kb != null)
-                {
-                    if (kb.rKey.wasPressedThisFrame) RestartSong();
-                    else if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) ConfirmEnterBoss();
-                }
+                _resultAge += dt; if (_resultAge < 0.7f) return; // the last note of the song must not press a button
+                if (GameInput.PlayAgain) RestartSong(); else if (GameInput.PlayOn) ConfirmEnterBoss();
                 return;
             }
 
             if (!_isPlayingSong) return;
 
             _songTime += dt;
-
-            if (kb != null)
+            if (_songTime < 0f)
             {
-                if (kb.dKey.wasPressedThisFrame || kb.digit1Key.wasPressedThisFrame) HandleLanePress(0);
-                if (kb.fKey.wasPressedThisFrame || kb.digit2Key.wasPressedThisFrame) HandleLanePress(1);
-                if (kb.jKey.wasPressedThisFrame || kb.digit3Key.wasPressedThisFrame) HandleLanePress(2);
-                if (kb.kKey.wasPressedThisFrame || kb.digit4Key.wasPressedThisFrame) HandleLanePress(3);
+                if (feedbackText != null) feedbackText.text = Mathf.Min(3, Mathf.CeilToInt(-_songTime)).ToString();
+                return;
             }
+            if (_songTime < dt) ShowFeedback("Ready!", Color.white);
+
+            for (int lane = 0; lane < 5; lane++) if (GameInput.Hole(lane)) HandleLanePress(lane);
 
             for (int i = 0; i < _petals.Count; i++)
             {
@@ -328,15 +339,15 @@ namespace Arpeggio
             {
                 best.Resolved = true;
                 _resolvedCount++;
-                _hits++;
+                _hits++; GameInput.Rumble(0f, 0.38f, 0.07f);
                 best.RootRect.gameObject.SetActive(false);
-                ArpeggioMusicManager.Instance?.PlayNoteTone((NoteId)lane, 0.95f);
+                ArpeggioMusicManager.Instance?.PlayNoteTone(Pitches[lane], 0.95f);
                 UpdateHarmonyBarUI();
                 ShowFeedback(bestAbsDiff < 0.11f ? $"PURE HARMONY — {LaneNoteNames[lane]}! (+1)" : $"HARMONY — {LaneNoteNames[lane]} (+1)", new Color(1f, 0.90f, 0.45f));
             }
             else
             {
-                ArpeggioMusicManager.Instance?.PlayNoteTone((NoteId)lane, 0.35f);
+                ArpeggioMusicManager.Instance?.PlayNoteTone(Pitches[lane], 0.35f);
                 ShowFeedback("Off-beat note (+0)", new Color(0.88f, 0.78f, 0.62f));
             }
         }
@@ -371,7 +382,7 @@ namespace Arpeggio
         private void FinishSong()
         {
             _isPlayingSong = false;
-            _isShowingResult = true;
+            _isShowingResult = true; _resultAge = 0f;
             ClearPetals();
 
             bool gold = _hits >= GoldThresholdHits;
@@ -393,8 +404,8 @@ namespace Arpeggio
             if (resultDetailText != null)
             {
                 resultDetailText.text = gold
-                    ? "• Guardian of Silence's Silence Armor SHATTERED (Starts at 0 Shield!)\n• Kuro-Neko enters the duel with FULL 5/5 Energy\n• Harmonic Critical Hit doubled: 25% -> 50% (1d4: 3 or 4)!\n\n[SPACE] Enter Boss Duel   |   [R] Replay Flute Song"
-                    : "• The Sanctum Gate opens (never locked!)\n• Guardian of Silence keeps 4-HP Silence Armor (break with Chord Smash [Q])\n• Kuro-Neko fights with normal 25% Harmonic Crit chance\n\n[SPACE] Enter Boss Duel   |   [R] Replay Flute Song";
+                    ? "• Guardian of Silence's Silence Armor SHATTERED (Starts at 0 Shield!)\n• Kuro-Neko enters the duel with FULL 5/5 Energy\n• Harmonic Critical Hit doubled: 25% -> 50% (1d4: 3 or 4)!"
+                    : "• The Sanctum Gate opens (never locked!)\n• Guardian of Silence keeps 4-HP Silence Armor (break with Chord Smash)\n• Kuro-Neko fights with normal 25% Harmonic Crit chance";
             }
         }
 

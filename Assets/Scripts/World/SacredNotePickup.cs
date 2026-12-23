@@ -4,16 +4,19 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Collectible Sacred Musical Note (Do, Mi, Sol, Si).
+    /// Collectible Sacred Musical Note (Re, Mi, Sol, La).
     /// Pulses softly with golden sound rings; upon collection, gracefully arcs directly into the
     /// Samurai Cat's woven backpack sack (never trailing behind the cat!).
     /// </summary>
     public class SacredNotePickup : MonoBehaviour
     {
-        [SerializeField] private NoteId noteId = NoteId.Do;
+        [SerializeField] private NoteId noteId = NoteId.Re;
         [SerializeField] private bool startsSealed;
         [SerializeField] private GameObject sealVisual;
         [SerializeField] private ResonanceBellTarget requiredBell;
+
+        [SerializeField] private string sealedHint = "This voice is still sealed.";
+        [SerializeField] private GameObject wayBlocker;
 
         private bool _collected;
         private Vector3 _basePos;
@@ -30,12 +33,27 @@ namespace Arpeggio
             requiredBell = bell;
         }
 
+        /// <summary>wall: closes the road behind the note, so no voice can be left behind by accident.</summary>
+        public void ConfigureRoad(string hint, GameObject wall)
+        {
+            sealedHint = hint; wayBlocker = wall;
+        }
+
+        public void Unseal()
+        {
+            if (!startsSealed) return;
+            startsSealed = false;
+            if (sealVisual != null) sealVisual.SetActive(false);
+            GameFeelManager.Instance?.SpawnSoundRing(transform.position, new Color(1f, 0.88f, 0.35f), 3.0f, 0.45f);
+        }
+
         private void Start()
         {
             _basePos = transform.position;
             if (ArpeggioSession.HasActiveSession && (int)noteId < ArpeggioSession.NotesInSack.Length && ArpeggioSession.NotesInSack[(int)noteId])
             {
                 _collected = true;
+                if (wayBlocker != null) wayBlocker.SetActive(false);
                 gameObject.SetActive(false);
                 return;
             }
@@ -47,11 +65,7 @@ namespace Arpeggio
             if (_collected) return;
 
             if (startsSealed && requiredBell != null && requiredBell.IsRung)
-            {
-                startsSealed = false;
-                if (sealVisual != null) sealVisual.SetActive(false);
-                GameFeelManager.Instance?.SpawnSoundRing(transform.position, new Color(1f, 0.88f, 0.35f), 3.0f, 0.45f);
-            }
+                Unseal();
 
             transform.position = _basePos + Vector3.up * (Mathf.Sin(Time.time * 2.8f + (int)noteId) * 0.22f);
             transform.Rotate(0f, 55f * Time.deltaTime, 0f, Space.World);
@@ -71,7 +85,7 @@ namespace Arpeggio
 
             if (startsSealed)
             {
-                GameManager.Instance?.ShowSubtleToast("Sealed — ring the Golden Bell above with Spirit Arc [RMB]!", 2.6f);
+                GameManager.Instance?.ShowSubtleToast(sealedHint, 2.6f);
                 return;
             }
 
@@ -100,7 +114,10 @@ namespace Arpeggio
                 yield return null;
             }
 
+            // Land first: the short film stops the world, and nobody should hang in the air.
+            for (float w = 0f; w < 1.5f && cat != null && !cat.IsGrounded; w += Time.deltaTime) yield return null;
             GameManager.Instance?.StoreNoteInSack(noteId);
+            if (wayBlocker != null) wayBlocker.SetActive(false);
             gameObject.SetActive(false);
         }
     }

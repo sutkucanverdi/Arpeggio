@@ -45,9 +45,11 @@ Shader "Arpeggio/SoftPainterly"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "ArpeggioHush.hlsl"
 
             struct Attributes
             {
@@ -141,14 +143,17 @@ Shader "Arpeggio/SoftPainterly"
 
                 // URP Additional Point Lights (warm Lanterns, Torches & Spirit Save Wells!)
                 half3 addLightCol = half3(0, 0, 0);
-                #ifdef _ADDITIONAL_LIGHTS
-                uint lightCount = GetAdditionalLightsCount();
-                for (uint li = 0u; li < lightCount; ++li)
-                {
-                    Light addL = GetAdditionalLight(li, IN.positionWS);
+                #if defined(_ADDITIONAL_LIGHTS) || USE_CLUSTER_LIGHT_LOOP
+                InputData inputData = (InputData)0;
+                inputData.positionWS = IN.positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionCS);
+                uint pixelLightCount = GetAdditionalLightsCount();
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light addL = GetAdditionalLight(lightIndex, IN.positionWS);
                     half addNdotL = saturate(dot(N, addL.direction) * 0.65h + 0.35h);
-                    addLightCol += albedo * addL.color * (addL.distanceAttenuation * addNdotL * 1.15h);
-                }
+                    addLightCol += addL.color * (addL.distanceAttenuation * addNdotL);
+                LIGHT_LOOP_END
+                addLightCol = albedo * addLightCol / (1.0h + 0.6h * max(addLightCol.r, max(addLightCol.g, addLightCol.b)));
                 #endif
 
                 half upMask = saturate(N.y * 0.5h + 0.5h);
@@ -159,7 +164,7 @@ Shader "Arpeggio/SoftPainterly"
 
                 half3 col = (litColor + amb + addLightCol) * bottomFactor + rim + _EmissionColor.rgb;
                 col = MixFog(col, IN.fogFactor);
-                return half4(col, _BaseColor.a);
+                return half4(ArpHush(col, IN.positionWS), _BaseColor.a);
             }
             ENDHLSL
         }

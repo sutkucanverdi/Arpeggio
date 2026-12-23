@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -20,7 +21,13 @@ namespace Arpeggio
             public float posX;
             public float posY;
             public bool[] notes = new bool[4];
-            public bool[] zones = new bool[6];
+            public bool[] zones = new bool[ZoneCount];
+            public List<string> flags = new List<string>();
+            public string explored = "";
+            public int echoes;
+            public List<string> counterNames = new List<string>();
+            public List<int> counterValues = new List<int>();
+            public float minutes;
             public bool windDash;
             public bool spiritArc;
             public bool chordSmash;
@@ -28,11 +35,55 @@ namespace Arpeggio
             public int energyCells = 5;
         }
 
-        private static string SaveFilePath => Path.Combine(Application.persistentDataPath, "arpeggio_save.json");
+        public const int ZoneCount = 7;
+
+        // v2: the valley was rebuilt, so positions in older saves no longer exist. Old files are left alone.
+        private static string SaveFilePath => Path.Combine(Application.persistentDataPath, "arpeggio_save_v2.json");
 
         public static bool HasActiveSession { get; private set; }
         public static readonly bool[] NotesInSack = new bool[4];
-        public static readonly bool[] DiscoveredZones = new bool[6];
+        public static readonly bool[] DiscoveredZones = new bool[ZoneCount];
+
+        // Things that stay changed in the world: raised bridge, rung bells, woken kittens.
+        // Quest progress, learned techniques.
+        private static readonly Dictionary<string, int> Counters = new Dictionary<string, int>();
+        public static int Count(string id) => Counters.TryGetValue(id, out int v) ? v : 0;
+        public static void Add(string id, int n) => Counters[id] = Count(id) + n;
+        public static int Echoes { get; private set; }
+        public static void AddEchoes(int n) => Echoes += n;
+        public static bool SpendEchoes(int n) { if (Echoes < n) return false; Echoes -= n; return true; }
+        public static float Minutes { get; set; }
+
+        private static void ClearJourney() { WorldFlags.Clear(); Counters.Clear(); Echoes = 0; Minutes = 0f; Array.Clear(MapCells, 0, MapCells.Length); }
+
+        // World map: one cell per 10 m of road.
+        private const float MapStart = -20f, MapCell = 10f;
+        private static readonly bool[] MapCells = new bool[97];
+
+        public static void Explore(float fromX, float toX)
+        {
+            int a = Mathf.Max(0, Mathf.FloorToInt((fromX - MapStart) / MapCell)), b = Mathf.Min(MapCells.Length - 1, Mathf.FloorToInt((toX - MapStart) / MapCell));
+            for (int i = a; i <= b; i++) MapCells[i] = true;
+        }
+
+        /// <summary>0 = never seen, 1 = explored, with a soft border in between.</summary>
+        public static float Explored(float x)
+        {
+            float f = (x - MapStart) / MapCell - 0.5f; int i = Mathf.FloorToInt(f);
+            float a = i >= 0 && i < MapCells.Length && MapCells[i] ? 1f : 0f, b = i + 1 >= 0 && i + 1 < MapCells.Length && MapCells[i + 1] ? 1f : 0f;
+            if (i < 0) a = b;
+            return Mathf.Lerp(a, b, f - i);
+        }
+
+        public static float ExploredShare()
+        {
+            int n = 0; foreach (bool c in MapCells) if (c) n++;
+            return n / (float)MapCells.Length;
+        }
+
+        private static readonly HashSet<string> WorldFlags = new HashSet<string>();
+        public static bool HasFlag(string flag) => WorldFlags.Contains(flag);
+        public static void SetFlag(string flag) => WorldFlags.Add(flag);
 
         public static bool WindDashUnlocked { get; private set; }
         public static bool SpiritArcUnlocked { get; private set; }
@@ -52,12 +103,15 @@ namespace Arpeggio
 
         // Pre-Boss Bamboo Flute Rhythm Phase (Harmony Bar) State
         public static bool GoldHarmonyAchieved { get; set; }
+        /// <summary>How far the duel got before a defeat. A second try starts in the second movement if the cat has heard it.</summary>
+        public static bool ReachedSecondMovement { get; set; }
         public static int LastHarmonyHits { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticStateOnPlay()
         {
             HasActiveSession = false;
+            ClearJourney();
             for (int i = 0; i < NotesInSack.Length; i++) NotesInSack[i] = false;
             for (int i = 0; i < DiscoveredZones.Length; i++) DiscoveredZones[i] = false;
             WindDashUnlocked = false;
@@ -72,13 +126,14 @@ namespace Arpeggio
             CheckpointWellName = "Courtyard Spirit Well";
             CheckpointPos = new Vector3(-3.0f, 0.8f, 0f);
             SpawnAtCheckpointOnNextLoad = false;
-            GoldHarmonyAchieved = false;
+            GoldHarmonyAchieved = false; ReachedSecondMovement = false;
             LastHarmonyHits = 0;
         }
 
         public static void ResetNewRun()
         {
             HasActiveSession = true;
+            ClearJourney();
             for (int i = 0; i < NotesInSack.Length; i++) NotesInSack[i] = false;
             for (int i = 0; i < DiscoveredZones.Length; i++) DiscoveredZones[i] = false;
             DiscoveredZones[(int)SanctuaryZone.Courtyard] = true;
@@ -97,7 +152,7 @@ namespace Arpeggio
             CheckpointWellName = "Courtyard Spirit Well";
             CheckpointPos = new Vector3(-3.0f, 0.8f, 0f);
             SpawnAtCheckpointOnNextLoad = false;
-            GoldHarmonyAchieved = false;
+            GoldHarmonyAchieved = false; ReachedSecondMovement = false;
             LastHarmonyHits = 0;
         }
 
@@ -139,7 +194,13 @@ namespace Arpeggio
                     energyCells = SavedEnergyCells
                 };
                 for (int i = 0; i < 4; i++) payload.notes[i] = NotesInSack[i];
-                for (int i = 0; i < 6; i++) payload.zones[i] = DiscoveredZones[i];
+                for (int i = 0; i < ZoneCount; i++) payload.zones[i] = DiscoveredZones[i];
+                payload.flags.AddRange(WorldFlags);
+                payload.echoes = Echoes; payload.minutes = Minutes;
+                foreach (var c in Counters) { payload.counterNames.Add(c.Key); payload.counterValues.Add(c.Value); }
+                var seen = new System.Text.StringBuilder();
+                foreach (bool c in MapCells) seen.Append(c ? '1' : '0');
+                payload.explored = seen.ToString();
 
                 string json = JsonUtility.ToJson(payload, true);
                 File.WriteAllText(SaveFilePath, json);
@@ -156,6 +217,17 @@ namespace Arpeggio
             catch { return false; }
         }
 
+        /// <summary>One line for the title screen.</summary>
+        public static string DescribeSave()
+        {
+            try
+            {
+                var p = JsonUtility.FromJson<SavePayload>(File.ReadAllText(SaveFilePath)); int v = 1; foreach (bool n in p.notes) if (n) v++;
+                return $"{p.wellName}     {v}/5 voices     {Mathf.FloorToInt(p.minutes / 60f)}h {Mathf.FloorToInt(p.minutes % 60f)}m";
+            }
+            catch { return string.Empty; }
+        }
+
         public static bool TryLoadFromDisk(out string targetScene)
         {
             targetScene = GameManager.SceneMountainSanctuary;
@@ -169,7 +241,13 @@ namespace Arpeggio
 
                 HasActiveSession = true;
                 for (int i = 0; i < 4; i++) NotesInSack[i] = payload.notes != null && i < payload.notes.Length && payload.notes[i];
-                for (int i = 0; i < 6; i++) DiscoveredZones[i] = payload.zones != null && i < payload.zones.Length && payload.zones[i];
+                for (int i = 0; i < MapCells.Length; i++) MapCells[i] = payload.explored != null && i < payload.explored.Length && payload.explored[i] == '1';
+                if (string.IsNullOrEmpty(payload.explored)) Explore(MapStart, payload.posX); // save from before the map existed
+                Counters.Clear(); Echoes = payload.echoes; Minutes = payload.minutes;
+                if (payload.counterNames != null) for (int i = 0; i < payload.counterNames.Count && i < payload.counterValues.Count; i++) Counters[payload.counterNames[i]] = payload.counterValues[i];
+                WorldFlags.Clear();
+                if (payload.flags != null) foreach (var f in payload.flags) WorldFlags.Add(f);
+                for (int i = 0; i < ZoneCount; i++) DiscoveredZones[i] = payload.zones != null && i < payload.zones.Length && payload.zones[i];
                 DiscoveredZones[(int)SanctuaryZone.Courtyard] = true;
 
                 WindDashUnlocked = payload.windDash;
@@ -177,8 +255,8 @@ namespace Arpeggio
                 ChordSmashUnlocked = payload.chordSmash;
 
                 HasSavedVitals = true;
-                SavedLifeCells = Mathf.Clamp(payload.lifeCells, 1, 5);
-                SavedEnergyCells = Mathf.Clamp(payload.energyCells, 0, 5);
+                SavedLifeCells = Mathf.Clamp(payload.lifeCells, 1, 10);
+                SavedEnergyCells = Mathf.Clamp(payload.energyCells, 0, 10);
 
                 HasCheckpoint = true;
                 CheckpointSceneName = string.IsNullOrEmpty(payload.sceneName) ? GameManager.SceneMountainSanctuary : payload.sceneName;
@@ -215,7 +293,7 @@ namespace Arpeggio
             CheckpointSceneName = GameManager.SceneBossSanctum;
             CheckpointWellId = "BossSummitWell";
             CheckpointWellName = "Moonlit Summit Spirit Well";
-            CheckpointPos = new Vector3(-2.5f, 0.8f, 0f);
+            CheckpointPos = new Vector3(3.5f, 4.6f, 0f);
         }
 
         public static void EnsureAllNotesInSack()
@@ -226,8 +304,8 @@ namespace Arpeggio
         public static void ResetVitalsForBossRetry()
         {
             HasSavedVitals = true;
-            SavedLifeCells = 5;
-            SavedEnergyCells = Mathf.Max(3, SavedEnergyCells);
+            SavedLifeCells = 5 + Count("up_life");
+            SavedEnergyCells = 5 + Count("up_energy");
         }
 
         public static void SavePlayerVitals(SamuraiCatController cat)

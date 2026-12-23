@@ -18,33 +18,13 @@ namespace Arpeggio.Editor
     ///                                               animated waterfalls, Quaternius 3D props, HD-2D heroes & enemies, Shrines, Notes, Gate + Portal
     /// 2. Assets/Scenes/02_BossSanctum.unity       — Moonlit Boss Summit backed by Bg_03_MoonlitBossSummit, Shogun Kurokiba, Resonance Altar, Cutscenes
     /// </summary>
-    public static class ArpeggioSceneBuilder
+    public static partial class ArpeggioSceneBuilder
     {
         private const string MainMenuScenePath = "Assets/Scenes/00_MainMenu.unity";
         private const string MountainScenePath = "Assets/Scenes/01_MountainSanctuary.unity";
         private const string BossScenePath = "Assets/Scenes/02_BossSanctum.unity";
         private const string MatDir = "Assets/Materials";
         private const string SettingsDir = "Assets/Settings";
-
-        // 01_MountainSanctuary sculpted mountainous terrain ribbons (climbing cleanly up to X = 134)
-        private static readonly Vector2[] WestMountainProfile =
-        {
-            new Vector2(-12f, 4.2f), new Vector2(-6f, 3.6f), new Vector2(0f, 3.0f), new Vector2(6f, 2.2f),
-            new Vector2(12f, 1.8f),  new Vector2(18f, 2.6f), new Vector2(24f, 4.0f), new Vector2(30f, 5.4f),
-            new Vector2(36f, 6.2f),  new Vector2(43f, 6.6f)
-        };
-
-        private static readonly Vector2[] GorgeIslandProfile =
-        {
-            new Vector2(56f, 6.0f), new Vector2(60f, 6.4f), new Vector2(65f, 6.1f)
-        };
-
-        private static readonly Vector2[] EastMountainProfile =
-        {
-            new Vector2(73f, 8.2f),  new Vector2(79f, 7.6f), new Vector2(85f, 5.6f), new Vector2(91f, 4.0f),
-            new Vector2(97f, 3.0f),  new Vector2(104f, 3.2f), new Vector2(110f, 4.8f), new Vector2(116f, 7.2f),
-            new Vector2(122f, 9.4f), new Vector2(127f, 10.2f), new Vector2(130f, 10.3f), new Vector2(134f, 10.6f)
-        };
 
         // 02_BossSanctum sculpted moonlit mountain peak terrace
         private static readonly Vector2[] BossSummitProfile =
@@ -83,9 +63,12 @@ namespace Arpeggio.Editor
             var crystalMesh = ArpeggioMeshFactory.GetOrCreateCrystal();
             var mats = CreateMaterials();
 
+            PrepareValleyMaterials();
+            ValleyMeshes.Begin();
             BuildMainMenuScene(mats);
             BuildMountainSanctuaryScene(slashMesh, bellMesh, crystalMesh, mats);
             BuildBossSanctumScene(slashMesh, crystalMesh, mats);
+            ValleyMeshes.End();
 
             // Register all 3 scenes in exact order, removing obsolete MainGame.unity / SampleScene.unity
             EditorBuildSettings.scenes = new[]
@@ -96,7 +79,14 @@ namespace Arpeggio.Editor
             };
 
             AssetDatabase.SaveAssets();
-            EditorSceneManager.OpenScene(MainMenuScenePath, OpenSceneMode.Single);
+            // Reload every scene and make sure no component got lost while saving.
+            foreach (var path in new[] { BossScenePath, MountainScenePath, MainMenuScenePath })
+            {
+                var opened = EditorSceneManager.OpenScene(path, OpenSceneMode.Single); int lost = 0;
+                foreach (var top in opened.GetRootGameObjects())
+                    foreach (var child in top.GetComponentsInChildren<Transform>(true)) lost += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject);
+                if (lost > 0) Debug.LogError($"[ArpeggioSceneBuilder] {path}: {lost} components lost their script. Each saved component needs its own file.");
+            }
             Debug.Log("[ArpeggioSceneBuilder] Successfully built all 3 scenes (00_MainMenu, 01_MountainSanctuary, 02_BossSanctum)!");
         }
 
@@ -105,75 +95,29 @@ namespace Arpeggio.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            var sun = BuildLightingAndPostProcess(
-                new Color(1.0f, 0.88f, 0.78f), 1.40f,
-                new Color(0.24f, 0.19f, 0.28f),
-                new Color(0.32f, 0.23f, 0.33f));
-
-            var cam = BuildMainCamera(new Vector3(0f, 3.6f, -15.0f), 2.5f, false);
-            var backdrop = BuildParallaxBackdrop(
-                cam, mats["ParallaxMenu"], zDepth: 52f, parallax: 0.08f,
-                refX: 0f, refY: 3.6f, vertOffset: 1.0f,
-                enableCrossfade: false, breathingDrift: true);
-
-            var petalPs = BuildSakuraPetalSystem(cam.transform, mats["GlowPink"], 24f);
+            var sun = BuildLightingAndPostProcess(new Color(0.98f, 0.74f, 0.70f), 1.12f, new Color(0.30f, 0.28f, 0.44f), new Color(0.42f, 0.36f, 0.56f));
+            var cam = BuildMainCamera(new Vector3(0.2f, 3.1f, -10.6f), 3.0f, false);
+            cam.gameObject.AddComponent<TitleCamera>();
+            var backdrop = BuildParallaxBackdrop(cam, mats["ParallaxMenu"], zDepth: 52f, parallax: 0.08f, refX: 0f, refY: 3.6f, vertOffset: 1.0f, enableCrossfade: false, breathingDrift: true);
+            mats["ParallaxMenu"].SetColor("_Tint", new Color(0.78f, 0.70f, 0.98f)); EditorUtility.SetDirty(mats["ParallaxMenu"]);
+            var petalPs = BuildSakuraPetalSystem(cam.transform, mats["GlowPink"], 22f);
 
             var mgrRoot = new GameObject("_Managers");
             var gm = mgrRoot.AddComponent<GameManager>();
             gm.ConfigureSceneRole(ArpeggioSceneRole.MainMenu);
             mgrRoot.AddComponent<GameFeelManager>();
-            var atmo = mgrRoot.AddComponent<AtmosphereManager>();
-            atmo.Configure(sun, mats["ParallaxMenu"], petalPs);
-
+            mgrRoot.AddComponent<AtmosphereManager>().Configure(sun, mats["ParallaxMenu"], petalPs);
             BuildStandaloneMusicManager();
-
-            // Scenic foreground mountain overlook framing the live painted valley
-            var scenicRoot = new GameObject("MainMenuScenicOverlook");
-            SpawnRibbon(scenicRoot.transform, "Menu_OverlookTerrace", MainMenuOverlookProfile, mats, depthZ: 4.8f, bottomY: -10f);
-
-            var treeLeft = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/FantasyNature/BigTree2.fbx", scenicRoot.transform, new Vector3(-7.4f, SampleProfile(MainMenuOverlookProfile, -7.4f) - 0.15f, 2.4f), Quaternion.Euler(0f, 28f, 0f), 7.6f);
-            if (treeLeft != null) RetintTreeToSakura(treeLeft, mats["Bark"], mats["SakuraPink"]);
-
-            var treeRight = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/FantasyNature/SmallTree.fbx", scenicRoot.transform, new Vector3(8.5f, SampleProfile(MainMenuOverlookProfile, 8.5f) - 0.15f, 3.4f), Quaternion.Euler(0f, -35f, 0f), 6.2f);
-            if (treeRight != null) RetintTreeToSakura(treeRight, mats["Bark"], mats["SakuraDeep"]);
-
-            float[] rockXs = { -9.2f, -6.0f, -2.2f, 4.5f, 8.2f };
-            for (int i = 0; i < rockXs.Length; i++)
-            {
-                float rx = rockXs[i];
-                float ry = SampleProfile(MainMenuOverlookProfile, rx) - 0.18f;
-                float rockH = 1.9f + (i % 3) * 0.65f;
-                var rock = SpawnQuaterniusAtHeight($"Assets/ThirdParty/Quaternius/Platformer/Rock{(i % 4) + 1}.fbx", scenicRoot.transform, new Vector3(rx, ry, 2.1f), Quaternion.Euler(0f, i * 42f, 0f), rockH);
-                if (rock != null) ApplyMaterialAll(rock, mats["RockMossy"]);
-            }
-
-            float torchGroundY = SampleProfile(MainMenuOverlookProfile, -3.8f) - 0.05f;
-            var torch = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Dungeon/Torch.fbx", scenicRoot.transform, new Vector3(-3.8f, torchGroundY, 1.5f), Quaternion.identity, 1.8f, out var menuTorchBounds);
-            if (torch != null) ApplyMaterialAll(torch, mats["TempleStone"]);
-            Vector3 menuFlamePos = new Vector3(menuTorchBounds.center.x, menuTorchBounds.max.y + 0.05f, menuTorchBounds.center.z);
-            Prim(PrimitiveType.Sphere, scenicRoot.transform, menuFlamePos, Vector3.one * 0.28f, mats["LanternGlow"], false);
-            var tl = new GameObject("MenuTorchLight").AddComponent<Light>();
-            tl.transform.SetParent(scenicRoot.transform);
-            tl.transform.position = menuFlamePos + new Vector3(0f, 0.22f, -0.7f);
-            tl.type = LightType.Point; tl.color = new Color(1f, 0.78f, 0.42f); tl.range = 10f; tl.intensity = 2.8f;
-
-            // True 3D Samurai Cat standing peacefully on the overlook gazing east
-            var heroGo = new GameObject("MenuSamuraiCat");
-            heroGo.transform.SetParent(scenicRoot.transform);
-            heroGo.transform.position = new Vector3(-5.2f, SampleProfile(MainMenuOverlookProfile, -5.2f), 0f);
-            heroGo.transform.rotation = Quaternion.Euler(0f, 118f, 0f);
-            BuildSamuraiCatVisualRig(heroGo.transform, mats, out _, out _, out _, out _);
-            var menuShadow = Prim(PrimitiveType.Cylinder, heroGo.transform, new Vector3(0f, 0.03f, 0f), new Vector3(1.2f, 0.02f, 0.8f), mats["ContactShadow"], false);
-            menuShadow.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            var lake = BuildLake(mats, 0f, false);
 
             BuildEventSystem();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var canvasObj = CreateCanvasRoot();
 
-            var cutscene = BuildLayeredMangaCutscene(canvasObj.transform, font, includeIntro: true, includePreBoss: false, includeVictory: false);
-            var title = BuildTitleOverlay(canvasObj.transform, font);
+            var films = BuildCinema(m => { FourTowns(400f, m); SummitSet(800f, m); CliffSet(900f, m); }, mats, lake);
+            BuildTitleOverlay(canvasObj.transform);
 
-            gm.ConfigureSceneRefs(null, null, null, null, cutscene, null);
+            gm.ConfigureSceneRefs(null, null, null, null, films, null);
             backdrop.GetComponent<ParallaxBackdropRig>().SyncImmediate(cam);
 
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);
@@ -202,57 +146,31 @@ namespace Arpeggio.Editor
             var mgrRoot = new GameObject("_Managers");
             var gm = mgrRoot.AddComponent<GameManager>();
             gm.ConfigureSceneRole(ArpeggioSceneRole.MountainSanctuary);
+            mgrRoot.AddComponent<MapExplorer>();
+            mgrRoot.AddComponent<RaiderWatch>();
             mgrRoot.AddComponent<GameFeelManager>();
             var atmo = mgrRoot.AddComponent<AtmosphereManager>();
             atmo.Configure(sun, mats["ParallaxSanctuary"], petalPs);
 
             BuildStandaloneMusicManager();
 
-            var worldRoot = new GameObject("SanctuaryWorld_Mountain25D");
-            BuildChimeGorgeWaterfalls(worldRoot.transform, mats);
-            BuildMountainSanctuaryTerrain(worldRoot.transform, mats);
-            DecorateSanctuaryWithQuaternius(worldRoot.transform, mats);
-            BuildForegroundSilhouettes(worldRoot.transform, new[] { -4f, 16f, 42f, 74f, 102f, 125f }, SampleSanctuaryY, mats);
+            var worldRoot = new GameObject("SanctuaryWorld_Valley");
+            var gate = BuildValley(worldRoot.transform, crystalMesh, mats);
+            var rig = backdrop.GetComponent<ParallaxBackdropRig>();
+            ConfigureValleyBackdrop(rig);
+            rig.SyncImmediate(cam);
 
-            BuildChimeBounceChain(worldRoot.transform, bellMesh, mats);
-
-            BuildAbilityShrine(worldRoot.transform, new Vector3(29f, SampleSanctuaryY(29f), 0f), AbilityType.WindDash, "[E] Attune Wind Dash Shrine", crystalMesh, mats);
-            BuildAbilityShrine(worldRoot.transform, new Vector3(60.5f, SampleSanctuaryY(60.5f), 0f), AbilityType.SpiritArc, "[E] Attune Spirit Arc Shrine", crystalMesh, mats);
-            BuildAbilityShrine(worldRoot.transform, new Vector3(88f, SampleSanctuaryY(88f), 0f), AbilityType.ChordSmash, "[E] Attune Chord Smash Shrine", crystalMesh, mats);
-
-            // Ori-style Spirit Save Wells (Press [E] to Kindle, Restore Life/Energy & Save Respawn Point)
-            BuildSpiritSaveWell(worldRoot.transform, new Vector3(-1.2f, SampleSanctuaryY(-1.2f), 0f), "CourtyardWell", "Courtyard Spirit Well", true, crystalMesh, mats);
-            BuildSpiritSaveWell(worldRoot.transform, new Vector3(63.2f, SampleSanctuaryY(63.2f), 0f), "ChimeGorgeWell", "Chime Gorge Spirit Well", false, crystalMesh, mats);
-            BuildSpiritSaveWell(worldRoot.transform, new Vector3(124.2f, SampleSanctuaryY(124.2f), 0f), "SummitGateWell", "Summit Gate Spirit Well", false, crystalMesh, mats);
-
-            var targetBell = BuildResonanceBellTarget(worldRoot.transform, new Vector3(71.5f, 11.4f, 0f), bellMesh, NoteId.Mi, mats);
-
-            BuildSacredNote(worldRoot.transform, new Vector3(40f, SampleSanctuaryY(40f) + 1.6f, 0f), NoteId.Do, false, null, mats);
-            BuildSacredNote(worldRoot.transform, new Vector3(76f, SampleSanctuaryY(76f) + 1.7f, 0f), NoteId.Mi, true, targetBell, mats);
-            BuildSacredNote(worldRoot.transform, new Vector3(102f, SampleSanctuaryY(102f) + 1.8f, 0f), NoteId.Sol, false, null, mats);
-            BuildSacredNote(worldRoot.transform, new Vector3(122f, SampleSanctuaryY(122f) + 2.0f, 0f), NoteId.Si, false, null, mats);
-
-            BuildBeastEnemy(worldRoot.transform, new Vector3(24.5f, SampleSanctuaryY(24.5f), 0f), EnemyArchetype.LynxRonin, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(34f, SampleSanctuaryY(34f), 0f), EnemyArchetype.FerretNinja, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(69f, 9.14f, 0f), EnemyArchetype.WolfArcher, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(96f, SampleSanctuaryY(96f), 0f), EnemyArchetype.BoarBrute, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(111f, SampleSanctuaryY(111f), 0f), EnemyArchetype.LynxRonin, mats);
-            BuildBeastEnemy(worldRoot.transform, new Vector3(118f, SampleSanctuaryY(118f), 0f), EnemyArchetype.WolfArcher, mats);
-
-            // Towering Sanctum Gate & glowing Summit Portal right behind it at X ~ 128.5
-            var gate = BuildSanctumGate(worldRoot.transform, new Vector3(127f, SampleSanctuaryY(127f), 0f), mats);
-            BuildSanctumPortal(worldRoot.transform, new Vector3(129.0f, SampleSanctuaryY(129.0f) + 1.85f, 0f), crystalMesh, mats);
-
-            var cat = BuildSamuraiCat(new Vector3(2f, SampleSanctuaryY(2f) + 0.1f, 0f), slashMesh, mats);
+            var cat = BuildSamuraiCat(new Vector3(2f, 3.3f, 0f), mats);
+            followCam.SetLimits(-6f, 915f);
             followCam.Configure(cat.transform, backdrop.transform);
 
             BuildEventSystem();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var canvasObj = CreateCanvasRoot();
             BuildOriHud(canvasObj.transform, font);
-            var mapUi = BuildOriWorldMap(canvasObj.transform, font, isBossScene: false);
+            var mapUi = BuildOriWorldMap(canvasObj.transform, isBossScene: false);
 
-            gm.ConfigureSceneRefs(cat, gate, null, null, null, mapUi);
+            gm.ConfigureSceneRefs(cat, gate, null, null, BuildCinema(null, mats), mapUi);
 
             EditorSceneManager.SaveScene(scene, MountainScenePath);
         }
@@ -288,35 +206,35 @@ namespace Arpeggio.Editor
             BuildStandaloneMusicManager();
 
             var worldRoot = new GameObject("BossSummitWorld");
-            SpawnRibbon(worldRoot.transform, "Mountain_BossSummitTerrace", BossSummitProfile, mats, depthZ: 6.0f, bottomY: -12f);
+            UseValleyKit(worldRoot.transform, mats);
+            Land(SanctuaryZone.SummitPath, false, 0.75f, BossSummitProfile);
+            Distance(SanctuaryZone.SummitPath, -14f, 44f, _ => 2f, 77);
 
             BuildInvisibleWall(worldRoot.transform, "LeftBound", new Vector3(-4.2f, 10f, 0f));
             BuildInvisibleWall(worldRoot.transform, "RightBound", new Vector3(32.5f, 10f, 0f));
             BuildZoneTrigger(worldRoot.transform, "Zone_BossSanctum", new Vector3(14f, 8f, 0f), new Vector3(46f, 24f, 8f), SanctuaryZone.BossSanctum);
 
             DecorateBossSummitWithQuaternius(worldRoot.transform, mats);
-            BuildForegroundSilhouettes(worldRoot.transform, new[] { -3.5f, 7.5f, 22.5f, 32.0f }, SampleBossY, mats);
 
             // Moonlit Summit Spirit Well (Checkpoint before Shogun Kurokiba)
             BuildSpiritSaveWell(worldRoot.transform, new Vector3(0.5f, SampleBossY(0.5f), 0f), "BossSummitWell", "Moonlit Summit Spirit Well", true, crystalMesh, mats);
 
             // Shogun Kurokiba + 4-Pedestal Resonance Altar beneath the moonlit Great Sakura Spirit Tree
-            var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(19.5f, SampleBossY(19.5f), 0f), 2.0f, 27.0f, mats);
-            var altar = BuildResonanceAltar(worldRoot.transform, new Vector3(27.5f, SampleBossY(27.5f), 0f), mats);
+            var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(19.5f, SampleBossY(19.5f), 0f), -1.0f, 29.5f, mats, slashMesh);
 
-            var cat = BuildSamuraiCat(new Vector3(3.5f, SampleBossY(3.5f) + 0.1f, 0f), slashMesh, mats);
+            var cat = BuildSamuraiCat(new Vector3(3.5f, SampleBossY(3.5f) + 0.1f, 0f), mats);
             followCam.Configure(cat.transform, backdrop.transform);
 
             BuildEventSystem();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var canvasObj = CreateCanvasRoot();
             BuildOriHud(canvasObj.transform, font);
-            var mapUi = BuildOriWorldMap(canvasObj.transform, font, isBossScene: true);
-            var cutscene = BuildLayeredMangaCutscene(canvasObj.transform, font, includeIntro: false, includePreBoss: true, includeVictory: true);
+            var mapUi = BuildOriWorldMap(canvasObj.transform, isBossScene: true);
+            var films = BuildCinema(m => { ArenaActors(m); FourTowns(400f, m); }, mats, BuildLake(mats, 300f, true));
             var rhythmUi = BuildBambooFluteRhythmUI(canvasObj.transform, font);
-            BuildVictoryOverlay(canvasObj.transform, font);
+            BuildVictoryOverlay(canvasObj.transform);
 
-            gm.ConfigureSceneRefs(cat, null, boss, altar, cutscene, mapUi, rhythmUi);
+            gm.ConfigureSceneRefs(cat, null, boss, null, films, mapUi, rhythmUi);
 
             EditorSceneManager.SaveScene(scene, BossScenePath);
         }
@@ -347,17 +265,15 @@ namespace Arpeggio.Editor
             {
                 var rig = Object.FindAnyObjectByType<ParallaxBackdropRig>();
 
-                // Shot 2: Mountain Climb & Courtyard (Valley Backdrop _Blend = 0)
-                cam.transform.position = new Vector3(11.5f, 5.2f, -15.5f);
-                cam.transform.rotation = Quaternion.Euler(4.5f, 0f, 0f);
-                if (rig != null) rig.SyncImmediate(cam);
-                RenderCameraToPng(cam, Path.Combine(outDir, "02_MountainClimb_Courtyard.png"), 1920, 1080);
-
-                // Shot 3: Chime Gorge Waterfall (Crossfade into Bg_02_ChimeGorgeWaterfall + Animated Waterfalls)
-                cam.transform.position = new Vector3(62.0f, 8.8f, -18.5f);
-                cam.transform.rotation = Quaternion.Euler(4.5f, 0f, 0f);
-                if (rig != null) rig.SyncImmediate(cam);
-                RenderCameraToPng(cam, Path.Combine(outDir, "03_ChimeGorge_Waterfall.png"), 1920, 1080);
+                void Shot(string file, float x, float y)
+                {
+                    cam.transform.position = new Vector3(x, y + 2.9f, -17.6f);
+                    cam.transform.rotation = Quaternion.Euler(4.5f, 0f, 0f);
+                    if (rig != null) rig.SyncImmediate(cam);
+                    RenderCameraToPng(cam, Path.Combine(outDir, file), 1920, 1080);
+                }
+                Shot("02_MountainClimb_Courtyard.png", 8f, 3.2f);
+                Shot("03_ChimeGorge_Waterfall.png", 398f, 23.5f);
             }
 
             // 4. 02_BossSanctum (Moonlit Boss Summit)
@@ -396,14 +312,6 @@ namespace Arpeggio.Editor
         }
 
         // ==================== TERRAIN HEIGHT SAMPLERS ====================
-        private static float SampleSanctuaryY(float x)
-        {
-            if (x <= 43f) return SampleProfile(WestMountainProfile, x);
-            if (x >= 56f && x <= 65f) return SampleProfile(GorgeIslandProfile, x);
-            if (x >= 73f) return SampleProfile(EastMountainProfile, x);
-            return 6.0f;
-        }
-
         private static float SampleBossY(float x) => SampleProfile(BossSummitProfile, x);
 
         private static float SampleProfile(Vector2[] pts, float x)
@@ -524,8 +432,6 @@ namespace Arpeggio.Editor
             d["GlowCyan"] = MakeMat("Mat_GlowCyan", unlit, new Color(0.45f, 0.96f, 1.0f) * 1.7f);
             d["GlowPink"] = MakeMat("Mat_GlowPink", unlit, new Color(1.0f, 0.78f, 0.88f) * 1.3f);
             d["ContactShadow"] = MakeTransparentMat("Mat_ContactShadow", new Color(0.05f, 0.04f, 0.08f, 0.55f));
-            d["HpRed"] = MakeMat("Mat_HpRed", unlit, new Color(0.95f, 0.30f, 0.32f));
-            d["HpBg"] = MakeMat("Mat_HpBg", unlit, new Color(0.10f, 0.10f, 0.14f));
 
             // 3D Character & Equipment Painterly Materials
             d["CatFur"] = MakeSoftMat("Mat_CatFur", soft, new Color(0.86f, 0.66f, 0.44f), new Color(0.42f, 0.30f, 0.26f), new Color(1f, 0.95f, 0.85f), 0.85f, 0.15f);
@@ -642,21 +548,21 @@ namespace Arpeggio.Editor
             string profilePath = $"{SettingsDir}/ArpeggioVolumeProfile.asset";
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);
             if (profile == null) { profile = ScriptableObject.CreateInstance<VolumeProfile>(); AssetDatabase.CreateAsset(profile, profilePath); }
+            foreach (var old in AssetDatabase.LoadAllAssetsAtPath(profilePath)) if (old is VolumeComponent) AssetDatabase.RemoveObjectFromAsset(old);
             profile.components.Clear();
+            // Every effect must be stored inside the profile file. Without this the game runs with no grading at all.
+            T Effect<T>() where T : VolumeComponent { var e = profile.Add<T>(false); e.name = typeof(T).Name; AssetDatabase.AddObjectToAsset(e, profile); return e; }
 
-            var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.overrideState = true; bloom.threshold.value = 0.86f;
-            bloom.intensity.overrideState = true; bloom.intensity.value = 0.68f;
-            bloom.scatter.overrideState = true; bloom.scatter.value = 0.72f;
+            var bloom = Effect<Bloom>();
+            bloom.threshold.Override(0.92f); bloom.intensity.Override(0.40f); bloom.scatter.Override(0.66f); bloom.tint.Override(Color.white);
 
-            var vig = profile.Add<Vignette>(true);
-            vig.intensity.overrideState = true; vig.intensity.value = 0.24f;
-            vig.smoothness.overrideState = true; vig.smoothness.value = 0.48f;
-            vig.color.overrideState = true; vig.color.value = new Color(0.05f, 0.04f, 0.11f);
+            var vig = Effect<Vignette>();
+            vig.intensity.Override(0.24f); vig.smoothness.Override(0.48f); vig.color.Override(new Color(0.05f, 0.04f, 0.11f));
 
-            var colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.contrast.overrideState = true; colorAdj.contrast.value = 10f;
-            colorAdj.saturation.overrideState = true; colorAdj.saturation.value = 14f;
+            var colorAdj = Effect<ColorAdjustments>();
+            colorAdj.contrast.Override(13f); colorAdj.saturation.Override(12f); colorAdj.postExposure.Override(0.06f);
+
+            Effect<Tonemapping>().mode.Override(TonemappingMode.None); // the paintings already hold their final colors
 
             vol.sharedProfile = profile;
             EditorUtility.SetDirty(profile);
@@ -734,171 +640,12 @@ namespace Arpeggio.Editor
             vel.x = new ParticleSystem.MinMaxCurve(-2.4f, -1.0f);
             vel.y = new ParticleSystem.MinMaxCurve(-1.4f, -0.7f);
             vel.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
-            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = petalMat;
+            var rot = ps.main; rot.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            var spin = ps.rotationOverLifetime; spin.enabled = true; spin.z = new ParticleSystem.MinMaxCurve(-1.6f, 1.6f);
+            var petal = MakeTransparentMat("Mat_Petal", new Color(1f, 0.92f, 0.95f, 1f));
+            petal.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Foliage/Petal.png"));
+            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = petal;
             return ps;
-        }
-
-        // ==================== SCENE 1 TERRAIN, WATERFALLS & PROPS ====================
-        private static void BuildMountainSanctuaryTerrain(Transform root, Dictionary<string, Material> mats)
-        {
-            var terrainRoot = new GameObject("SculptedMountainTerrain");
-            terrainRoot.transform.SetParent(root);
-
-            SpawnRibbon(terrainRoot.transform, "Mountain_WestSpring", WestMountainProfile, mats);
-            SpawnRibbon(terrainRoot.transform, "Mountain_GorgeSpire", GorgeIslandProfile, mats);
-            SpawnRibbon(terrainRoot.transform, "Mountain_EastMountain", EastMountainProfile, mats);
-
-            Vector2[] archerCliff = { new Vector2(66.5f, 9.0f), new Vector2(70f, 9.2f), new Vector2(72.5f, 9.0f) };
-            SpawnRibbon(terrainRoot.transform, "Ledge_ArcherCrag", archerCliff, mats, depthZ: 4.0f, bottomY: 6.2f);
-
-            Vector2[] springCrag = { new Vector2(15f, 5.2f), new Vector2(18.5f, 5.4f), new Vector2(21.5f, 5.1f) };
-            SpawnRibbon(terrainRoot.transform, "Ledge_SpringCrag", springCrag, mats, depthZ: 3.6f, bottomY: 3.9f);
-
-            BuildInvisibleWall(terrainRoot.transform, "LeftBound", new Vector3(-11f, 8f, 0f));
-            BuildInvisibleWall(terrainRoot.transform, "RightBound", new Vector3(132.5f, 14f, 0f));
-
-            BuildZoneTrigger(root, "Zone_Courtyard", new Vector3(1f, 6f, 0f), new Vector3(24f, 16f, 8f), SanctuaryZone.Courtyard);
-            BuildZoneTrigger(root, "Zone_SpringGarden", new Vector3(28f, 8f, 0f), new Vector3(30f, 18f, 8f), SanctuaryZone.SpringGarden);
-            BuildZoneTrigger(root, "Zone_ChimeGorge", new Vector3(58f, 10f, 0f), new Vector3(30f, 22f, 8f), SanctuaryZone.ChimeGorge);
-            BuildZoneTrigger(root, "Zone_LanternTerrace", new Vector3(90f, 8f, 0f), new Vector3(30f, 18f, 8f), SanctuaryZone.LanternTerrace);
-            BuildZoneTrigger(root, "Zone_SilentBridge", new Vector3(118f, 10f, 0f), new Vector3(24f, 20f, 8f), SanctuaryZone.SilentBridge);
-        }
-
-        private static void BuildChimeGorgeWaterfalls(Transform root, Dictionary<string, Material> mats)
-        {
-            var wfRoot = new GameObject("ChimeGorge_AnimatedWaterfalls");
-            wfRoot.transform.SetParent(root);
-
-            (Vector3 pos, Vector3 scale)[] cascades =
-            {
-                (new Vector3(49.2f, 3.8f, 8.2f), new Vector3(6.2f, 22f, 1f)),
-                (new Vector3(54.2f, 5.2f, 11.4f), new Vector3(7.6f, 26f, 1f)),
-                (new Vector3(68.2f, 3.6f, 9.6f), new Vector3(5.4f, 22f, 1f))
-            };
-
-            for (int i = 0; i < cascades.Length; i++)
-            {
-                var wf = Prim(PrimitiveType.Quad, wfRoot.transform, cascades[i].pos, cascades[i].scale, mats["AnimatedWaterfall"], false);
-                wf.name = $"AnimatedWaterfall_{i}";
-                wf.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-
-                var glow = new GameObject($"WaterfallGlow_{i}").AddComponent<Light>();
-                glow.transform.SetParent(wfRoot.transform);
-                glow.transform.position = new Vector3(cascades[i].pos.x, cascades[i].pos.y + 3.5f, 3.8f);
-                glow.type = LightType.Point;
-                glow.color = new Color(0.45f, 0.92f, 1.0f);
-                glow.range = 17f;
-                glow.intensity = 3.0f;
-            }
-        }
-
-        private static void DecorateSanctuaryWithQuaternius(Transform root, Dictionary<string, Material> mats)
-        {
-            var deco = new GameObject("QuaterniusCC0_Environment");
-            deco.transform.SetParent(root);
-
-            string[] sakuraTreePaths =
-            {
-                "Assets/ThirdParty/Quaternius/FantasyNature/BigTree.fbx",
-                "Assets/ThirdParty/Quaternius/FantasyNature/BigTree2.fbx",
-                "Assets/ThirdParty/Quaternius/FantasyNature/Tree.fbx",
-                "Assets/ThirdParty/Quaternius/FantasyNature/SmallTree.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Tree1.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Tree2.fbx",
-            };
-            string[] rockPaths =
-            {
-                "Assets/ThirdParty/Quaternius/Platformer/Rock1.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Rock2.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Rock3.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Rock4.fbx",
-            };
-            string[] foliagePaths =
-            {
-                "Assets/ThirdParty/Quaternius/FantasyNature/BigBush.fbx",
-                "Assets/ThirdParty/Quaternius/FantasyNature/Bush.fbx",
-                "Assets/ThirdParty/Quaternius/FantasyNature/Flower.fbx",
-                "Assets/ThirdParty/Quaternius/FantasyNature/Flower2.fbx",
-                "Assets/ThirdParty/Quaternius/FantasyNature/Mushroom.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Grass1.fbx",
-            };
-            float[] foliageHeights = { 1.75f, 1.35f, 0.85f, 0.90f, 0.75f, 1.05f };
-
-            // Lush Ori-scale Sakura Trees (5.8m to 8.8m tall)
-            float[] treeXs = { -5f, 5f, 13f, 22f, 32f, 41f, 59f, 75f, 84f, 94f, 106f, 117f, 132.5f };
-            for (int i = 0; i < treeXs.Length; i++)
-            {
-                float x = treeXs[i];
-                float y = SampleSanctuaryY(x) - 0.18f;
-                float z = (i % 2 == 0) ? 3.8f : 6.4f;
-                float treeH = 5.8f + (i % 4) * 0.95f;
-                var t = SpawnQuaterniusAtHeight(sakuraTreePaths[i % sakuraTreePaths.Length], deco.transform, new Vector3(x, y, z), Quaternion.Euler(0f, i * 47f, 0f), treeH);
-                if (t != null) RetintTreeToSakura(t, mats["Bark"], i % 2 == 0 ? mats["SakuraPink"] : mats["SakuraDeep"]);
-            }
-
-            // Sculpted Cliff Boulders (1.8m to 3.6m tall) along slopes and cliff ledges
-            for (float x = -8f; x <= 132f; x += 6.5f)
-            {
-                if (x > 43.5f && x < 55.5f) continue;
-                if (x > 65.5f && x < 72.5f) continue;
-                float y = SampleSanctuaryY(x);
-                int idx = Mathf.Abs(Mathf.RoundToInt(x)) % rockPaths.Length;
-                float backH = 2.1f + (idx % 3) * 0.65f;
-                var rBack = SpawnQuaterniusAtHeight(rockPaths[idx], deco.transform, new Vector3(x, y - 0.22f, 3.1f + (idx % 2) * 1.4f), Quaternion.Euler(0f, x * 23f, 0f), backH);
-                if (rBack != null) ApplyMaterialAll(rBack, mats["RockMossy"]);
-                float edgeH = 1.85f + ((idx + 1) % 3) * 0.55f;
-                var rEdge = SpawnQuaterniusAtHeight(rockPaths[(idx + 1) % rockPaths.Length], deco.transform, new Vector3(x + 1.5f, y - 0.95f, -2.5f), Quaternion.Euler(0f, x * 37f, 0f), edgeH);
-                if (rEdge != null) ApplyMaterialAll(rEdge, mats["CliffRock"]);
-            }
-
-            // Extra boulder clusters anchoring Chime Gorge canyon ledges
-            float[] ledgeRockXs = { 42.0f, 56.8f, 64.2f, 74.0f };
-            for (int i = 0; i < ledgeRockXs.Length; i++)
-            {
-                float lx = ledgeRockXs[i];
-                var lr = SpawnQuaterniusAtHeight(rockPaths[i % rockPaths.Length], deco.transform, new Vector3(lx, SampleSanctuaryY(lx) - 0.28f, 2.5f), Quaternion.Euler(0f, i * 65f, 0f), 2.8f + (i % 2) * 0.7f);
-                if (lr != null) ApplyMaterialAll(lr, mats["RockMossy"]);
-            }
-
-            // Bushes, grass, blossoms & glowing mushrooms (0.75m to 1.75m tall)
-            for (float x = -4f; x <= 130f; x += 4.2f)
-            {
-                if (x > 42.5f && x < 56.5f) continue;
-                if (x > 64.5f && x < 73.5f) continue;
-                float y = SampleSanctuaryY(x);
-                int idx = Mathf.Abs(Mathf.RoundToInt(x * 3f)) % foliagePaths.Length;
-                float z = (idx % 2 == 0) ? 1.85f : -1.65f;
-                var f = SpawnQuaterniusAtHeight(foliagePaths[idx], deco.transform, new Vector3(x, y - 0.06f, z), Quaternion.Euler(0f, x * 41f, 0f), foliageHeights[idx]);
-                if (f != null) ApplyMaterialAll(f, idx == 2 || idx == 3 ? mats["SakuraPink"] : (idx == 4 ? mats["LanternGlow"] : mats["FoliageGreen"]));
-            }
-
-            // Ancient Stone Sanctuary Arches (5.8m to 6.5m tall)
-            float[] archXs = { 10.5f, 82.0f, 114.5f };
-            for (int i = 0; i < archXs.Length; i++)
-            {
-                float ax = archXs[i];
-                var arch = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Dungeon/Arch.fbx", deco.transform, new Vector3(ax, SampleSanctuaryY(ax) - 0.12f, 2.3f), Quaternion.identity, 6.2f);
-                if (arch != null) ApplyMaterialAll(arch, mats["TempleStone"]);
-            }
-
-            // Grounded Stone Torches (1.8m tall) with flame perched right at bounds.max.y!
-            float[] torchXs = { -1f, 10f, 24f, 37f, 58f, 77f, 92f, 108f, 120f, 126f };
-            for (int i = 0; i < torchXs.Length; i++)
-            {
-                float tx = torchXs[i];
-                float ty = SampleSanctuaryY(tx);
-                var torch = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Dungeon/Torch.fbx", deco.transform, new Vector3(tx, ty - 0.05f, 2.1f), Quaternion.identity, 1.8f, out var tb);
-                if (torch != null) ApplyMaterialAll(torch, mats["TempleStone"]);
-                Vector3 flamePos = new Vector3(tb.center.x, tb.max.y + 0.05f, tb.center.z);
-                Prim(PrimitiveType.Sphere, deco.transform, flamePos, Vector3.one * 0.28f, mats["LanternGlow"], false);
-                if (i % 2 == 0)
-                {
-                    var l = new GameObject($"TorchLight_{i}").AddComponent<Light>();
-                    l.transform.SetParent(deco.transform);
-                    l.transform.position = flamePos + new Vector3(0f, 0.22f, -0.9f);
-                    l.type = LightType.Point; l.color = new Color(1f, 0.76f, 0.40f); l.range = 10f; l.intensity = 2.8f;
-                }
-            }
         }
 
         // ==================== SCENE 2 BOSS SUMMIT PROPS ====================
@@ -921,82 +668,12 @@ namespace Arpeggio.Editor
                 if (col != null) ApplyMaterialAll(col, mats["TempleStone"]);
             }
 
-            // Side blossom trees framing far left & right edges (6.6m & 8.0m tall)
-            var leftTree = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/FantasyNature/SmallTree.fbx", deco.transform, new Vector3(-5.0f, SampleBossY(-5.0f) - 0.18f, 4.4f), Quaternion.Euler(0f, 35f, 0f), 6.6f);
-            if (leftTree != null) RetintTreeToSakura(leftTree, mats["Bark"], mats["SakuraDeep"]);
-            var rightTree = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/FantasyNature/Tree.fbx", deco.transform, new Vector3(32.5f, SampleBossY(32.5f) - 0.18f, 4.8f), Quaternion.Euler(0f, -25f, 0f), 8.0f);
-            if (rightTree != null) RetintTreeToSakura(rightTree, mats["Bark"], mats["SakuraPink"]);
+            // Great Sakura Music Tree behind the Resonance Altar
+            var summit = _looks[SanctuaryZone.SummitPath];
+            Tree(summit, 27.2f, SampleBossY(27.2f) - 0.2f, 6.0f, 5, 1.45f, -18f);
+            Lamp(new Vector3(27.2f, SampleBossY(27.2f) + 8f, 2.5f), new Color(1f, 0.72f, 0.86f), 20f, 5f);
 
-            // Towering Great Sakura Music Tree (14.0m tall!) framing the Resonance Altar
-            var greatTree = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/FantasyNature/BigTree.fbx", deco.transform, new Vector3(27.2f, SampleBossY(27.2f) - 0.25f, 6.4f), Quaternion.Euler(0f, -18f, 0f), 14.0f, out var greatBounds);
-            if (greatTree != null)
-            {
-                greatTree.name = "GreatSakuraMusicTree";
-                RetintTreeToSakura(greatTree, mats["Bark"], mats["SakuraPink"]);
-                var treeGlow = new GameObject("GreatSakuraGlowLight").AddComponent<Light>();
-                treeGlow.transform.SetParent(greatTree.transform);
-                treeGlow.transform.position = new Vector3(greatBounds.center.x, greatBounds.min.y + 9.5f, greatBounds.center.z - 2.5f);
-                treeGlow.type = LightType.Point; treeGlow.color = new Color(1f, 0.72f, 0.86f); treeGlow.range = 24f; treeGlow.intensity = 3.2f;
-            }
-
-            // Sculpted boulders (1.9m to 3.4m tall) along the summit rock terrace
-            string[] rockPaths =
-            {
-                "Assets/ThirdParty/Quaternius/Platformer/Rock1.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Rock2.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Rock3.fbx",
-                "Assets/ThirdParty/Quaternius/Platformer/Rock4.fbx"
-            };
-            for (float x = -7f; x <= 34f; x += 5.2f)
-            {
-                float y = SampleBossY(x);
-                int idx = Mathf.Abs(Mathf.RoundToInt(x)) % rockPaths.Length;
-                var rBack = SpawnQuaterniusAtHeight(rockPaths[idx], deco.transform, new Vector3(x, y - 0.24f, 3.3f), Quaternion.Euler(0f, x * 29f, 0f), 2.1f + (idx % 3) * 0.6f);
-                if (rBack != null) ApplyMaterialAll(rBack, mats["RockMossy"]);
-                var rFront = SpawnQuaterniusAtHeight(rockPaths[(idx + 1) % rockPaths.Length], deco.transform, new Vector3(x + 1.4f, y - 0.95f, -2.6f), Quaternion.Euler(0f, x * 41f, 0f), 1.85f + (idx % 2) * 0.55f);
-                if (rFront != null) ApplyMaterialAll(rFront, mats["CliffRock"]);
-            }
-
-            // Grounded glowing torches (1.8m tall) across the moonlit arena
-            float[] torchXs = { 0.0f, 7.8f, 15.5f, 23.2f, 29.8f };
-            for (int i = 0; i < torchXs.Length; i++)
-            {
-                float tx = torchXs[i];
-                float ty = SampleBossY(tx);
-                var torch = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Dungeon/Torch.fbx", deco.transform, new Vector3(tx, ty - 0.05f, 2.3f), Quaternion.identity, 1.8f, out var tb);
-                if (torch != null) ApplyMaterialAll(torch, mats["TempleStone"]);
-                Vector3 flamePos = new Vector3(tb.center.x, tb.max.y + 0.05f, tb.center.z);
-                Prim(PrimitiveType.Sphere, deco.transform, flamePos, Vector3.one * 0.28f, mats["LanternGlow"], false);
-
-                var l = new GameObject($"BossTorchLight_{i}").AddComponent<Light>();
-                l.transform.SetParent(deco.transform);
-                l.transform.position = flamePos + new Vector3(0f, 0.25f, -1.0f);
-                l.type = LightType.Point; l.color = new Color(1f, 0.76f, 0.42f); l.range = 11f; l.intensity = 2.8f;
-            }
-        }
-
-        private static void SpawnRibbon(Transform parent, string name, Vector2[] profile, Dictionary<string, Material> mats, float depthZ = 5.6f, float bottomY = -12f)
-        {
-            var mesh = ArpeggioMeshFactory.BuildAndSaveMountainRibbon($"Mesh_{name}", profile, depthZ, bottomY);
-            var go = new GameObject(name);
-            go.transform.SetParent(parent);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = new[] { mats["MossTop"], mats["CliffRock"] };
-            var mc = go.AddComponent<MeshCollider>();
-            mc.sharedMesh = mesh;
-        }
-
-        private static void BuildForegroundSilhouettes(Transform root, float[] fgXs, System.Func<float, float> sampleY, Dictionary<string, Material> mats)
-        {
-            var fg = new GameObject("OriForegroundSilhouettes");
-            fg.transform.SetParent(root);
-            for (int i = 0; i < fgXs.Length; i++)
-            {
-                float y = sampleY(fgXs[i]) - 1.65f;
-                var rock = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Platformer/Rock2.fbx", fg.transform, new Vector3(fgXs[i], y, -4.6f), Quaternion.Euler(0f, i * 60f, 0f), 2.8f + (i % 3) * 0.45f);
-                if (rock != null) ApplyMaterialAll(rock, mats["FgSilhouette"]);
-            }
+            foreach (float x in new[] { 7.8f, 15.5f, 23.2f, 31f }) StoneLamp(SanctuaryZone.SummitPath, x, SampleBossY(x), 2.3f);
         }
 
         private static GameObject SpawnQuaterniusAtHeight(string assetPath, Transform parent, Vector3 groundPos, Quaternion rot, float desiredHeightMeters)
@@ -1038,39 +715,6 @@ namespace Arpeggio.Editor
             b = ComputeWorldBounds(root);
             root.transform.position += new Vector3(0f, groundPos.y - b.min.y, 0f);
             finalBounds = ComputeWorldBounds(root);
-            return root;
-        }
-
-        private static GameObject SpawnQuaterniusAttached(string assetPath, Transform parent, Vector3 localPos, Quaternion localRot, float desiredMaxSizeMeters)
-        {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
-            if (prefab == null)
-            {
-                Debug.LogWarning($"[ArpeggioSceneBuilder] Missing Quaternius attachment FBX at {assetPath}");
-                return null;
-            }
-
-            var root = new GameObject(prefab.name);
-            root.transform.SetParent(parent, false);
-            root.transform.localPosition = localPos;
-            root.transform.rotation = Quaternion.identity;
-            root.transform.localScale = Vector3.one;
-            if (parent != null)
-            {
-                Vector3 pl = parent.lossyScale;
-                if (Mathf.Abs(pl.x) > 0.0001f && Mathf.Abs(pl.y) > 0.0001f && Mathf.Abs(pl.z) > 0.0001f)
-                    root.transform.localScale = new Vector3(1f / pl.x, 1f / pl.y, 1f / pl.z);
-            }
-
-            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform);
-            foreach (var col in inst.GetComponentsInChildren<Collider>(true))
-                Object.DestroyImmediate(col);
-
-            Bounds b = ComputeWorldBounds(root);
-            float maxDim = Mathf.Max(0.0001f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
-            float factor = desiredMaxSizeMeters / maxDim;
-            root.transform.localScale *= factor;
-            root.transform.localRotation = localRot;
             return root;
         }
 
@@ -1129,116 +773,7 @@ namespace Arpeggio.Editor
             }
         }
 
-        private static void ApplyStylizedWeaponMaterials(GameObject go, Dictionary<string, Material> mats)
-        {
-            if (go == null) return;
-            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-            {
-                var src = r.sharedMaterials;
-                var dst = new Material[src.Length];
-                for (int i = 0; i < src.Length; i++)
-                {
-                    string mn = src[i] != null ? src[i].name.ToLowerInvariant() : string.Empty;
-                    if (mn.Contains("gold")) dst[i] = mats["ChimeBell"];
-                    else if (mn.Contains("black") || mn.Contains("darkwood")) dst[i] = mats["CatKimono"];
-                    else if (mn.Contains("lightwood") || mn.Contains("wood")) dst[i] = mats["WovenSack"];
-                    else if (mn.Contains("white")) dst[i] = mats["StrawHat"];
-                    else if (mn.Contains("darksteel")) dst[i] = mats["BoarIron"];
-                    else dst[i] = mats["KatanaBlade"];
-                }
-                r.sharedMaterials = dst;
-            }
-        }
-
-        private static void ApplyKnightArchetypeMaterials(GameObject knight, Material armorMat, Material skinMat, Material bootsMat)
-        {
-            if (knight == null) return;
-            foreach (var r in knight.GetComponentsInChildren<Renderer>(true))
-            {
-                var src = r.sharedMaterials;
-                var dst = new Material[src.Length];
-                for (int i = 0; i < src.Length; i++)
-                {
-                    string mn = src[i] != null ? src[i].name.ToLowerInvariant() : string.Empty;
-                    if (mn.Contains("skin")) dst[i] = skinMat;
-                    else if (mn.Contains("boot")) dst[i] = bootsMat;
-                    else dst[i] = armorMat;
-                }
-                r.sharedMaterials = dst;
-            }
-        }
-
-        private static void RetintTreeToSakura(GameObject tree, Material barkMat, Material sakuraMat)
-        {
-            foreach (var r in tree.GetComponentsInChildren<Renderer>(true))
-            {
-                var src = r.sharedMaterials;
-                var dst = new Material[src.Length];
-                for (int i = 0; i < src.Length; i++)
-                {
-                    string mn = src[i] != null ? src[i].name.ToLower() : "";
-                    bool isTrunk = mn.Contains("bark") || mn.Contains("wood") || mn.Contains("trunk") || mn.Contains("brown") || (src.Length >= 2 && i == 0);
-                    dst[i] = isTrunk ? barkMat : sakuraMat;
-                }
-                r.sharedMaterials = dst;
-            }
-        }
-
         // ==================== CHIME BELLS, SHRINES, NOTES, GATE, PORTAL, ALTAR ====================
-        private static void BuildChimeBounceChain(Transform parent, Mesh bellMesh, Dictionary<string, Material> mats)
-        {
-            var root = new GameObject("ChimeBounceBells");
-            root.transform.SetParent(parent);
-
-            Vector3[] positions =
-            {
-                new Vector3(46.8f, 7.8f, 0f),
-                new Vector3(51.6f, 9.2f, 0f),
-                new Vector3(67.2f, 8.2f, 0f),
-                new Vector3(119.5f, 10.6f, 0f)
-            };
-            for (int i = 0; i < positions.Length; i++)
-            {
-                var go = new GameObject($"ChimeBell_{i}");
-                go.transform.SetParent(root.transform);
-                go.transform.position = positions[i];
-                var sc = go.AddComponent<SphereCollider>();
-                sc.isTrigger = true;
-                sc.radius = 2.2f;
-
-                var body = new GameObject("BellBody");
-                body.transform.SetParent(go.transform, false);
-                body.transform.localScale = Vector3.one * 1.25f;
-                body.AddComponent<MeshFilter>().sharedMesh = bellMesh;
-                var mr = body.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = mats["ChimeBell"];
-
-                var halo = Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * 0.36f, mats["LanternGlow"], false);
-                var l = new GameObject("BellLight").AddComponent<Light>();
-                l.transform.SetParent(go.transform, false);
-                l.type = LightType.Point; l.color = new Color(1f, 0.86f, 0.42f); l.range = 7f; l.intensity = 2.2f;
-
-                go.AddComponent<ChimeBounceBell>().Configure(i, mr, halo.transform, 14.8f);
-            }
-        }
-
-        private static ResonanceBellTarget BuildResonanceBellTarget(Transform parent, Vector3 pos, Mesh bellMesh, NoteId pitch, Dictionary<string, Material> mats)
-        {
-            var go = new GameObject("ResonanceBellTarget");
-            go.transform.SetParent(parent);
-            go.transform.position = pos;
-            var sc = go.AddComponent<SphereCollider>(); sc.isTrigger = true; sc.radius = 1.5f;
-            var vis = new GameObject("BellMesh");
-            vis.transform.SetParent(go.transform, false);
-            vis.transform.localScale = Vector3.one * 1.9f;
-            vis.AddComponent<MeshFilter>().sharedMesh = bellMesh;
-            var mr = vis.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mats["ChimeBell"];
-            var comp = go.AddComponent<ResonanceBellTarget>();
-            comp.Configure(mr, pitch);
-            return comp;
-        }
-
         private static void BuildAbilityShrine(Transform parent, Vector3 pos, AbilityType ability, string prompt, Mesh crystalMesh, Dictionary<string, Material> mats)
         {
             var go = new GameObject($"Shrine_{ability}");
@@ -1262,35 +797,11 @@ namespace Arpeggio.Editor
             go.AddComponent<AbilityShrine>().Configure(ability, prompt, mr);
         }
 
-        private static void BuildSacredNote(Transform parent, Vector3 pos, NoteId note, bool sealedStart, ResonanceBellTarget bell, Dictionary<string, Material> mats)
-        {
-            var go = new GameObject($"SacredNote_{note}");
-            go.transform.SetParent(parent);
-            go.transform.position = pos;
-            var sc = go.AddComponent<SphereCollider>(); sc.isTrigger = true; sc.radius = 1.4f;
-
-            Prim(PrimitiveType.Sphere, go.transform, new Vector3(-0.18f, -0.25f, 0f), new Vector3(0.55f, 0.42f, 0.42f), mats["GoldNote"], false);
-            Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0.06f, 0.35f, 0f), new Vector3(0.11f, 0.62f, 0.11f), mats["GoldNote"], false);
-            var flag = Prim(PrimitiveType.Cube, go.transform, new Vector3(0.30f, 0.78f, 0f), new Vector3(0.48f, 0.16f, 0.14f), mats["GoldNote"], false);
-            flag.transform.localRotation = Quaternion.Euler(0f, 0f, -24f);
-
-            var l = new GameObject("NoteLight").AddComponent<Light>();
-            l.transform.SetParent(go.transform, false);
-            l.type = LightType.Point; l.color = new Color(1f, 0.85f, 0.35f); l.range = 7f; l.intensity = 2.6f;
-
-            GameObject seal = sealedStart ? Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * 2.1f, mats["VioletBarrier"], false) : null;
-            go.AddComponent<SacredNotePickup>().Configure(note, sealedStart, seal, bell);
-        }
-
         private static SanctumGate BuildSanctumGate(Transform parent, Vector3 pos, Dictionary<string, Material> mats)
         {
             var go = new GameObject("SanctumGate");
             go.transform.SetParent(parent);
             go.transform.position = pos;
-
-            var arch = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Dungeon/Arch_Door.fbx", go.transform, pos, Quaternion.Euler(0f, 90f, 0f), 6.6f);
-            if (arch != null) ApplyMaterialAll(arch, mats["TempleStone"]);
-            else Prim(PrimitiveType.Cube, go.transform, new Vector3(0f, 5.5f, 0f), new Vector3(1.1f, 0.7f, 5.2f), mats["ToriiRed"], false);
 
             var barrier = Prim(PrimitiveType.Cube, go.transform, new Vector3(0f, 3.0f, 0f), new Vector3(0.45f, 6.2f, 4.4f), mats["VioletBarrier"], true);
             var gems = new Renderer[4];
@@ -1363,7 +874,7 @@ namespace Arpeggio.Editor
         }
 
         // ==================== TRUE 3D CHARACTERS (SAMURAI CAT, BANDITS, SHOGUN KUROKIBA) ====================
-        private static SamuraiCatController BuildSamuraiCat(Vector3 spawnPos, Mesh slashMesh, Dictionary<string, Material> mats)
+        private static SamuraiCatController BuildSamuraiCat(Vector3 spawnPos, Dictionary<string, Material> mats)
         {
             var go = new GameObject("PlayerSamuraiCat") { tag = "Player" };
             go.transform.position = spawnPos;
@@ -1376,7 +887,7 @@ namespace Arpeggio.Editor
             cc.slopeLimit = 54f;
             cc.stepOffset = 0.65f;
 
-            BuildSamuraiCatVisualRig(go.transform, mats, out _, out var sackPivot, out var sackRenderer, out var anim);
+            var anim = CharacterFactory.Build(CharacterFactory.Cast.KuroNeko, go.transform, out var sackPivot, out var sackRenderer);
 
             var shadow = Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.03f, 0f), new Vector3(1.2f, 0.02f, 0.8f), mats["ContactShadow"], false);
             shadow.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
@@ -1394,164 +905,8 @@ namespace Arpeggio.Editor
             tr.sharedMaterial = mats["GlowCyan"]; tr.shadowCastingMode = ShadowCastingMode.Off;
 
             var ctrl = go.AddComponent<SamuraiCatController>();
-            ctrl.ConfigureLinks(sackPivot, sackRenderer, anim, slashMesh, mats["GlowCyan"]);
+            ctrl.ConfigureLinks(sackPivot, sackRenderer, anim);
             return ctrl;
-        }
-
-        private static void BuildSamuraiCatVisualRig(
-            Transform owner, Dictionary<string, Material> mats,
-            out Transform visRoot, out Transform sackPivot, out Renderer sackRenderer, out SamuraiCatAnimator anim)
-        {
-            visRoot = new GameObject("Visuals").transform;
-            visRoot.SetParent(owner, false);
-
-            var crystalMesh = ArpeggioMeshFactory.GetOrCreateCrystal();
-            var hatMesh = ArpeggioMeshFactory.GetOrCreateStrawHat();
-
-            // Articulated Legs & Paws
-            var rightLegPivot = new GameObject("RightLegPivot").transform;
-            rightLegPivot.SetParent(visRoot, false);
-            rightLegPivot.localPosition = new Vector3(0.14f, 0.52f, 0f);
-            Prim(PrimitiveType.Cylinder, rightLegPivot, new Vector3(0f, -0.17f, 0f), new Vector3(0.20f, 0.18f, 0.22f), mats["CatKimono"], false);
-            Prim(PrimitiveType.Capsule, rightLegPivot, new Vector3(0f, -0.35f, 0.02f), new Vector3(0.13f, 0.14f, 0.13f), mats["CatFur"], false);
-            Prim(PrimitiveType.Sphere, rightLegPivot, new Vector3(0f, -0.45f, 0.06f), new Vector3(0.16f, 0.10f, 0.22f), mats["CatFur"], false);
-
-            var leftLegPivot = new GameObject("LeftLegPivot").transform;
-            leftLegPivot.SetParent(visRoot, false);
-            leftLegPivot.localPosition = new Vector3(-0.14f, 0.52f, 0f);
-            Prim(PrimitiveType.Cylinder, leftLegPivot, new Vector3(0f, -0.17f, 0f), new Vector3(0.20f, 0.18f, 0.22f), mats["CatKimono"], false);
-            Prim(PrimitiveType.Capsule, leftLegPivot, new Vector3(0f, -0.35f, 0.02f), new Vector3(0.13f, 0.14f, 0.13f), mats["CatFur"], false);
-            Prim(PrimitiveType.Sphere, leftLegPivot, new Vector3(0f, -0.45f, 0.06f), new Vector3(0.16f, 0.10f, 0.22f), mats["CatFur"], false);
-
-            // Tapered Dark Kimono Torso + Hakama Skirt + Obi Sash + Gourd
-            var torso = new GameObject("TorsoGroup").transform;
-            torso.SetParent(visRoot, false);
-            Prim(PrimitiveType.Cylinder, torso, new Vector3(0f, 0.56f, 0f), new Vector3(0.48f, 0.24f, 0.42f), mats["CatKimono"], false);
-            Prim(PrimitiveType.Cylinder, torso, new Vector3(0f, 0.85f, 0f), new Vector3(0.42f, 0.28f, 0.34f), mats["CatKimono"], false);
-            var lapelL = Prim(PrimitiveType.Cube, torso, new Vector3(-0.06f, 0.94f, 0.15f), new Vector3(0.14f, 0.24f, 0.06f), mats["CatKimono"], false);
-            lapelL.transform.localRotation = Quaternion.Euler(-8f, 0f, -22f);
-            var lapelR = Prim(PrimitiveType.Cube, torso, new Vector3(0.06f, 0.94f, 0.15f), new Vector3(0.14f, 0.24f, 0.06f), mats["CatKimono"], false);
-            lapelR.transform.localRotation = Quaternion.Euler(-8f, 0f, 22f);
-            Prim(PrimitiveType.Cylinder, torso, new Vector3(0f, 0.69f, 0f), new Vector3(0.45f, 0.06f, 0.37f), mats["CatScarf"], false);
-            Prim(PrimitiveType.Sphere, torso, new Vector3(0.22f, 0.66f, 0.06f), new Vector3(0.14f, 0.19f, 0.14f), mats["WovenSack"], false);
-
-            // Layered Crimson Samurai Scarf + Flowing Back Tail
-            var scarfPivot = new GameObject("ScarfPivot").transform;
-            scarfPivot.SetParent(visRoot, false);
-            scarfPivot.localPosition = new Vector3(0f, 1.07f, 0f);
-            Prim(PrimitiveType.Cylinder, scarfPivot, Vector3.zero, new Vector3(0.44f, 0.08f, 0.42f), mats["CatScarf"], false);
-            var scarfTail = Prim(PrimitiveType.Cube, scarfPivot, new Vector3(0.04f, -0.06f, -0.34f), new Vector3(0.16f, 0.05f, 0.48f), mats["CatScarf"], false);
-            scarfTail.transform.localRotation = Quaternion.Euler(20f, 10f, 0f);
-
-            // Tattered Indigo-Blue Cloak
-            var cloakPivot = new GameObject("CloakPivot").transform;
-            cloakPivot.SetParent(visRoot, false);
-            cloakPivot.localPosition = new Vector3(0f, 1.02f, -0.15f);
-            var cloakMain = Prim(PrimitiveType.Cube, cloakPivot, new Vector3(0f, -0.26f, -0.14f), new Vector3(0.52f, 0.56f, 0.07f), mats["CatCloak"], false);
-            cloakMain.transform.localRotation = Quaternion.Euler(22f, 0f, 0f);
-            var cloakTatterL = Prim(PrimitiveType.Cube, cloakPivot, new Vector3(-0.17f, -0.38f, -0.22f), new Vector3(0.20f, 0.42f, 0.06f), mats["CatCloak"], false);
-            cloakTatterL.transform.localRotation = Quaternion.Euler(28f, 8f, -7f);
-            var cloakTatterR = Prim(PrimitiveType.Cube, cloakPivot, new Vector3(0.17f, -0.36f, -0.21f), new Vector3(0.20f, 0.40f, 0.06f), mats["CatCloak"], false);
-            cloakTatterR.transform.localRotation = Quaternion.Euler(26f, -8f, 7f);
-
-            // Prominent 3D Woven Backpack Sack + Rolled Straw Mat
-            sackPivot = new GameObject("BackpackSackPivot").transform;
-            sackPivot.SetParent(visRoot, false);
-            sackPivot.localPosition = new Vector3(0f, 0.88f, -0.33f);
-            var sackBody = Prim(PrimitiveType.Sphere, sackPivot, Vector3.zero, new Vector3(0.46f, 0.52f, 0.36f), mats["WovenSack"], false);
-            sackRenderer = sackBody.GetComponent<Renderer>();
-            var strapL = Prim(PrimitiveType.Cube, sackPivot, new Vector3(-0.15f, 0.11f, 0.18f), new Vector3(0.06f, 0.32f, 0.28f), mats["WovenSack"], false);
-            strapL.transform.localRotation = Quaternion.Euler(-16f, 0f, 0f);
-            var strapR = Prim(PrimitiveType.Cube, sackPivot, new Vector3(0.15f, 0.11f, 0.18f), new Vector3(0.06f, 0.32f, 0.28f), mats["WovenSack"], false);
-            strapR.transform.localRotation = Quaternion.Euler(-16f, 0f, 0f);
-            var rolledMat = Prim(PrimitiveType.Cylinder, sackPivot, new Vector3(0f, 0.26f, -0.02f), new Vector3(0.16f, 0.24f, 0.16f), mats["StrawHat"], false);
-            rolledMat.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-
-            // Curving Tabby Tail
-            var tailPivot = new GameObject("TailPivot").transform;
-            tailPivot.SetParent(visRoot, false);
-            tailPivot.localPosition = new Vector3(0f, 0.55f, -0.20f);
-            var t1 = Prim(PrimitiveType.Capsule, tailPivot, new Vector3(0f, 0.02f, -0.18f), new Vector3(0.10f, 0.20f, 0.10f), mats["CatFur"], false);
-            t1.transform.localRotation = Quaternion.Euler(-74f, 0f, 0f);
-            var t2 = Prim(PrimitiveType.Capsule, tailPivot, new Vector3(0f, 0.15f, -0.38f), new Vector3(0.09f, 0.18f, 0.09f), mats["CatKimono"], false);
-            t2.transform.localRotation = Quaternion.Euler(-42f, 0f, 0f);
-            var t3 = Prim(PrimitiveType.Capsule, tailPivot, new Vector3(0f, 0.34f, -0.46f), new Vector3(0.08f, 0.15f, 0.08f), mats["CatFur"], false);
-            t3.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
-
-            // Warm Tabby Fur Head, Muzzle, Pink Nose, Amber Eyes, Ears & Custom Mesh_StrawHat
-            var headPivot = new GameObject("HeadPivot").transform;
-            headPivot.SetParent(visRoot, false);
-            headPivot.localPosition = new Vector3(0f, 1.28f, 0.03f);
-            Prim(PrimitiveType.Sphere, headPivot, Vector3.zero, new Vector3(0.46f, 0.42f, 0.44f), mats["CatFur"], false);
-            Prim(PrimitiveType.Sphere, headPivot, new Vector3(0f, -0.06f, 0.19f), new Vector3(0.22f, 0.14f, 0.16f), mats["StrawHat"], false);
-            Prim(PrimitiveType.Sphere, headPivot, new Vector3(0f, -0.02f, 0.26f), new Vector3(0.075f, 0.055f, 0.05f), mats["PinkNose"], false);
-            Prim(PrimitiveType.Sphere, headPivot, new Vector3(-0.10f, 0.03f, 0.19f), new Vector3(0.085f, 0.095f, 0.05f), mats["EyeAmber"], false);
-            Prim(PrimitiveType.Sphere, headPivot, new Vector3(0.10f, 0.03f, 0.19f), new Vector3(0.085f, 0.095f, 0.05f), mats["EyeAmber"], false);
-
-            var cheekL = Prim(PrimitiveType.Cube, headPivot, new Vector3(-0.21f, -0.04f, 0.08f), new Vector3(0.11f, 0.06f, 0.06f), mats["CatFur"], false);
-            cheekL.transform.localRotation = Quaternion.Euler(0f, 0f, 18f);
-            var cheekR = Prim(PrimitiveType.Cube, headPivot, new Vector3(0.21f, -0.04f, 0.08f), new Vector3(0.11f, 0.06f, 0.06f), mats["CatFur"], false);
-            cheekR.transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
-
-            // Pointed ears poking cleanly through Mesh_StrawHat!
-            BuildPointedEar(headPivot, new Vector3(-0.14f, 0.24f, 0.01f), Quaternion.Euler(0f, 0f, 15f), crystalMesh, mats["CatFur"], mats["PinkNose"], 0.24f);
-            BuildPointedEar(headPivot, new Vector3(0.14f, 0.24f, 0.01f), Quaternion.Euler(0f, 0f, -15f), crystalMesh, mats["CatFur"], mats["PinkNose"], 0.24f);
-
-            var hatPivot = new GameObject("StrawHatPivot").transform;
-            hatPivot.SetParent(headPivot, false);
-            hatPivot.localPosition = new Vector3(0f, 0.16f, 0f);
-            var hatObj = new GameObject("Mesh_StrawHat");
-            hatObj.transform.SetParent(hatPivot, false);
-            hatObj.transform.localPosition = Vector3.zero;
-            hatObj.transform.localScale = Vector3.one * 0.64f;
-            hatObj.AddComponent<MeshFilter>().sharedMesh = hatMesh;
-            hatObj.AddComponent<MeshRenderer>().sharedMaterial = mats["StrawHat"];
-
-            // Right Arm + Real 3D Quaternius Katana.fbx (1.25m length)
-            var rightArmPivot = new GameObject("RightArmPivot").transform;
-            rightArmPivot.SetParent(visRoot, false);
-            rightArmPivot.localPosition = new Vector3(0.25f, 0.96f, 0.02f);
-            var sleeveR = Prim(PrimitiveType.Cylinder, rightArmPivot, new Vector3(0.04f, -0.14f, 0.07f), new Vector3(0.18f, 0.16f, 0.18f), mats["CatKimono"], false);
-            sleeveR.transform.localRotation = Quaternion.Euler(26f, 0f, 0f);
-            Prim(PrimitiveType.Sphere, rightArmPivot, new Vector3(0.05f, -0.28f, 0.16f), new Vector3(0.13f, 0.13f, 0.15f), mats["CatFur"], false);
-
-            var katanaPivot = new GameObject("KatanaPivot").transform;
-            katanaPivot.SetParent(rightArmPivot, false);
-            katanaPivot.localPosition = new Vector3(0.05f, -0.29f, 0.20f);
-            var katana3D = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Knight/Katana.fbx", katanaPivot, Vector3.zero, Quaternion.Euler(58f, 0f, -6f), 1.25f);
-            ApplyStylizedWeaponMaterials(katana3D, mats);
-
-            // Left Arm + Bamboo Staff
-            var leftArmPivot = new GameObject("LeftArmPivot").transform;
-            leftArmPivot.SetParent(visRoot, false);
-            leftArmPivot.localPosition = new Vector3(-0.25f, 0.96f, 0.02f);
-            var sleeveL = Prim(PrimitiveType.Cylinder, leftArmPivot, new Vector3(-0.04f, -0.14f, 0.07f), new Vector3(0.18f, 0.16f, 0.18f), mats["CatKimono"], false);
-            sleeveL.transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
-            Prim(PrimitiveType.Sphere, leftArmPivot, new Vector3(-0.05f, -0.26f, 0.16f), new Vector3(0.13f, 0.13f, 0.15f), mats["CatFur"], false);
-            var staff = Prim(PrimitiveType.Cylinder, leftArmPivot, new Vector3(-0.06f, -0.06f, 0.20f), new Vector3(0.055f, 0.78f, 0.055f), mats["BambooStaff"], false);
-            staff.transform.localRotation = Quaternion.Euler(8f, 0f, 4f);
-
-            anim = owner.gameObject.AddComponent<SamuraiCatAnimator>();
-            anim.Configure(visRoot, hatPivot, cloakPivot, scarfPivot, tailPivot, katanaPivot, sackPivot);
-            anim.ConfigureLimbs(headPivot, rightArmPivot, leftArmPivot, rightLegPivot, leftLegPivot);
-        }
-
-        private static void BuildPointedEar(Transform parent, Vector3 localPos, Quaternion localRot, Mesh crystalMesh, Material outerMat, Material innerMat, float scale)
-        {
-            var ear = new GameObject("CatEar");
-            ear.transform.SetParent(parent, false);
-            ear.transform.localPosition = localPos;
-            ear.transform.localRotation = localRot;
-            ear.transform.localScale = new Vector3(scale, scale * 1.15f, scale * 0.75f);
-            ear.AddComponent<MeshFilter>().sharedMesh = crystalMesh;
-            ear.AddComponent<MeshRenderer>().sharedMaterial = outerMat;
-
-            var inner = new GameObject("InnerEar");
-            inner.transform.SetParent(ear.transform, false);
-            inner.transform.localPosition = new Vector3(0f, -0.04f, 0.14f);
-            inner.transform.localScale = new Vector3(0.55f, 0.65f, 0.45f);
-            inner.AddComponent<MeshFilter>().sharedMesh = crystalMesh;
-            inner.AddComponent<MeshRenderer>().sharedMaterial = innerMat;
         }
 
         private static void BuildBeastEnemy(Transform parent, Vector3 pos, EnemyArchetype type, Dictionary<string, Material> mats)
@@ -1570,104 +925,16 @@ namespace Arpeggio.Editor
             cc.radius = type == EnemyArchetype.BoarBrute ? 0.78f : (type == EnemyArchetype.FerretNinja ? 0.48f : 0.55f);
             cc.height = targetH + 0.10f;
 
-            Material armorMat = type == EnemyArchetype.LynxRonin ? mats["LynxArmor"]
-                              : type == EnemyArchetype.WolfArcher ? mats["WolfHood"]
-                              : type == EnemyArchetype.BoarBrute ? mats["BoarIron"]
-                              : mats["NinjaBlack"];
-            Material skinMat = type == EnemyArchetype.LynxRonin ? mats["CatFur"]
-                             : type == EnemyArchetype.WolfArcher ? mats["WolfHood"]
-                             : type == EnemyArchetype.BoarBrute ? mats["Bark"]
-                             : mats["NinjaBlack"];
-
-            BuildKnightBased3DCharacter(
-                go.transform, targetH, armorMat, skinMat, mats["CatKimono"],
-                out var vis, out var headRig, out var torsoBone, out var palmR, out var palmL);
-
-            var crystalMesh = ArpeggioMeshFactory.GetOrCreateCrystal();
-            float s = targetH / 2.05f;
-
-            if (type == EnemyArchetype.LynxRonin)
-            {
-                var helm = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Knight/Helmet1.fbx", headRig, new Vector3(0f, 0.04f * s, 0f), Quaternion.identity, 0.56f * s);
-                if (helm != null) ApplyMaterialAll(helm, mats["LynxArmor"]);
-                BuildPointedEar(headRig, new Vector3(-0.16f * s, 0.25f * s, 0.02f * s), Quaternion.Euler(0f, 0f, 16f), crystalMesh, mats["CatFur"], mats["PinkNose"], 0.24f * s);
-                BuildPointedEar(headRig, new Vector3(0.16f * s, 0.25f * s, 0.02f * s), Quaternion.Euler(0f, 0f, -16f), crystalMesh, mats["CatFur"], mats["PinkNose"], 0.24f * s);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(-0.08f * s, 0.02f * s, 0.22f * s), Vector3.one * (0.075f * s), mats["EyeAmber"], false);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(0.08f * s, 0.02f * s, 0.22f * s), Vector3.one * (0.075f * s), mats["EyeAmber"], false);
-
-                AttachShoulderPads(vis, torsoBone, targetH, 0.88f, mats["LynxArmor"]);
-                Prim(PrimitiveType.Cylinder, vis, new Vector3(0f, targetH * 0.73f, 0f), new Vector3(0.48f, 0.08f, 0.44f), mats["CatScarf"], false);
-
-                var katana = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Knight/Katana.fbx", palmR, Vector3.zero, Quaternion.Euler(52f, 0f, -10f), 1.18f);
-                ApplyStylizedWeaponMaterials(katana, mats);
-            }
-            else if (type == EnemyArchetype.WolfArcher)
-            {
-                var helm = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Knight/Helmet2.fbx", headRig, new Vector3(0f, 0.05f * s, 0f), Quaternion.identity, 0.60f * s);
-                if (helm != null) ApplyMaterialAll(helm, mats["WolfHood"]);
-                BuildPointedEar(headRig, new Vector3(-0.15f * s, 0.26f * s, 0.0f), Quaternion.Euler(-8f, 0f, 14f), crystalMesh, mats["WolfHood"], mats["CatFur"], 0.26f * s);
-                BuildPointedEar(headRig, new Vector3(0.15f * s, 0.26f * s, 0.0f), Quaternion.Euler(-8f, 0f, -14f), crystalMesh, mats["WolfHood"], mats["CatFur"], 0.26f * s);
-                Prim(PrimitiveType.Cube, headRig, new Vector3(0f, -0.04f * s, 0.24f * s), new Vector3(0.16f * s, 0.12f * s, 0.22f * s), mats["WolfHood"], false);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(-0.08f * s, 0.04f * s, 0.22f * s), Vector3.one * (0.075f * s), mats["EyeAmber"], false);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(0.08f * s, 0.04f * s, 0.22f * s), Vector3.one * (0.075f * s), mats["EyeAmber"], false);
-
-                var bow = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Weapons/Bow_Wooden.fbx", palmL, Vector3.zero, Quaternion.Euler(8f, -90f, 0f), 1.45f);
-                ApplyStylizedWeaponMaterials(bow, mats);
-            }
-            else if (type == EnemyArchetype.BoarBrute)
-            {
-                var helm = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Knight/Helmet3.fbx", headRig, new Vector3(0f, 0.06f * s, 0f), Quaternion.identity, 0.68f * s);
-                if (helm != null) ApplyMaterialAll(helm, mats["BoarIron"]);
-                Prim(PrimitiveType.Cylinder, headRig, new Vector3(0f, -0.05f * s, 0.24f * s), new Vector3(0.22f * s, 0.12f * s, 0.20f * s), mats["Bark"], false);
-                var tuskL = Prim(PrimitiveType.Cylinder, headRig, new Vector3(-0.12f * s, -0.02f * s, 0.30f * s), new Vector3(0.05f * s, 0.14f * s, 0.05f * s), mats["IvoryTusk"], false);
-                tuskL.transform.localRotation = Quaternion.Euler(28f, 0f, 22f);
-                var tuskR = Prim(PrimitiveType.Cylinder, headRig, new Vector3(0.12f * s, -0.02f * s, 0.30f * s), new Vector3(0.05f * s, 0.14f * s, 0.05f * s), mats["IvoryTusk"], false);
-                tuskR.transform.localRotation = Quaternion.Euler(28f, 0f, -22f);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(-0.09f * s, 0.05f * s, 0.22f * s), Vector3.one * (0.08f * s), mats["EyeAmber"], false);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(0.09f * s, 0.05f * s, 0.22f * s), Vector3.one * (0.08f * s), mats["EyeAmber"], false);
-
-                AttachShoulderPads(vis, torsoBone, targetH, 1.15f, mats["BoarIron"]);
-
-                var axe = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Weapons/Axe_Double.fbx", palmR, Vector3.zero, Quaternion.Euler(46f, 0f, -12f), 1.75f);
-                ApplyStylizedWeaponMaterials(axe, mats);
-                var roundShield = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Weapons/Shield_Round.fbx", palmL, new Vector3(0f, 0f, 0.12f), Quaternion.Euler(0f, 180f, 0f), 1.05f);
-                ApplyStylizedWeaponMaterials(roundShield, mats);
-            }
-            else // FerretNinja
-            {
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(0f, 0.02f * s, 0f), new Vector3(0.42f * s, 0.40f * s, 0.42f * s), mats["NinjaBlack"], false);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(-0.16f * s, 0.20f * s, 0.01f * s), new Vector3(0.12f * s, 0.14f * s, 0.08f * s), mats["NinjaBlack"], false);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(0.16f * s, 0.20f * s, 0.01f * s), new Vector3(0.12f * s, 0.14f * s, 0.08f * s), mats["NinjaBlack"], false);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(-0.08f * s, 0.03f * s, 0.20f * s), Vector3.one * (0.075f * s), mats["EyeAmber"], false);
-                Prim(PrimitiveType.Sphere, headRig, new Vector3(0.08f * s, 0.03f * s, 0.20f * s), Vector3.one * (0.075f * s), mats["EyeAmber"], false);
-
-                var scarf = Prim(PrimitiveType.Cube, vis, new Vector3(0f, targetH * 0.70f, -0.26f), new Vector3(0.16f, 0.06f, 0.56f), mats["CatScarf"], false);
-                scarf.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
-
-                var dagR = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Weapons/Dagger.fbx", palmR, Vector3.zero, Quaternion.Euler(65f, 0f, -10f), 0.72f);
-                ApplyStylizedWeaponMaterials(dagR, mats);
-                var dagL = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Weapons/Dagger.fbx", palmL, Vector3.zero, Quaternion.Euler(65f, 0f, 10f), 0.72f);
-                ApplyStylizedWeaponMaterials(dagL, mats);
-            }
+            var cast = type == EnemyArchetype.LynxRonin ? CharacterFactory.Cast.Lynx : type == EnemyArchetype.WolfArcher ? CharacterFactory.Cast.Wolf : type == EnemyArchetype.BoarBrute ? CharacterFactory.Cast.Boar : CharacterFactory.Cast.Ferret;
+            CharacterFactory.Build(cast, go.transform, out _, out _);
+            var rends = go.GetComponentsInChildren<Renderer>(true);
 
             Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.03f, 0f), new Vector3(1.3f, 0.02f, 0.8f), mats["ContactShadow"], false);
 
-            GameObject shieldVis = type == EnemyArchetype.BoarBrute
-                ? Prim(PrimitiveType.Sphere, go.transform, new Vector3(0f, 1.32f, 0.75f), new Vector3(1.55f, 2.2f, 0.42f), mats["VioletBarrier"], false)
-                : null;
-
-            var barRoot = new GameObject("HpBar");
-            barRoot.transform.SetParent(go.transform, false);
-            barRoot.transform.localPosition = new Vector3(0f, targetH + 0.55f, 0f);
-            Prim(PrimitiveType.Cube, barRoot.transform, Vector3.zero, new Vector3(1.2f, 0.11f, 0.05f), mats["HpBg"], false);
-            var fill = Prim(PrimitiveType.Cube, barRoot.transform, new Vector3(0f, 0f, -0.02f), new Vector3(1.14f, 0.07f, 0.05f), mats["HpRed"], false);
-            barRoot.SetActive(false);
-
-            var rends = vis.GetComponentsInChildren<Renderer>(true);
-            go.AddComponent<BeastEnemyController>().Configure(type, rends, shieldVis, barRoot, fill.transform, vis);
+            go.AddComponent<BeastEnemyController>().Configure(type, rends, targetH);
         }
 
-        private static WarlordBossController BuildWarlordBoss(Transform parent, Vector3 pos, float minX, float maxX, Dictionary<string, Material> mats)
+        private static WarlordBossController BuildWarlordBoss(Transform parent, Vector3 pos, float minX, float maxX, Dictionary<string, Material> mats, Mesh wave)
         {
             var go = new GameObject("Boss_ShogunKurokiba");
             go.transform.SetParent(parent);
@@ -1680,33 +947,8 @@ namespace Arpeggio.Editor
             cc.radius = 1.05f;
             cc.height = bossHeight;
 
-            BuildKnightBased3DCharacter(
-                go.transform, bossHeight, mats["BossArmor"], mats["StrawHat"], mats["CatKimono"],
-                out var vis, out var headRig, out var torsoBone, out var palmR, out _);
-
-            float s = bossHeight / 2.05f;
-            var helm = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Knight/Helmet3.fbx", headRig, new Vector3(0f, 0.06f * s, 0f), Quaternion.identity, 0.96f);
-            if (helm != null) ApplyMaterialAll(helm, mats["BossArmor"]);
-
-            // Golden samurai kabuto crescent horns
-            var hornL = Prim(PrimitiveType.Cube, headRig, new Vector3(-0.18f * s, 0.36f * s, 0.14f * s), new Vector3(0.06f * s, 0.36f * s, 0.05f * s), mats["GoldNote"], false);
-            hornL.transform.localRotation = Quaternion.Euler(14f, 0f, 34f);
-            var hornR = Prim(PrimitiveType.Cube, headRig, new Vector3(0.18f * s, 0.36f * s, 0.14f * s), new Vector3(0.06f * s, 0.36f * s, 0.05f * s), mats["GoldNote"], false);
-            hornR.transform.localRotation = Quaternion.Euler(14f, 0f, -34f);
-
-            // White tiger snout, fangs & glowing violet eyes
-            Prim(PrimitiveType.Sphere, headRig, new Vector3(0f, -0.05f * s, 0.22f * s), new Vector3(0.24f * s, 0.15f * s, 0.20f * s), mats["IvoryTusk"], false);
-            Prim(PrimitiveType.Sphere, headRig, new Vector3(-0.09f * s, 0.04f * s, 0.22f * s), Vector3.one * (0.085f * s), mats["EyeViolet"], false);
-            Prim(PrimitiveType.Sphere, headRig, new Vector3(0.09f * s, 0.04f * s, 0.22f * s), Vector3.one * (0.085f * s), mats["EyeViolet"], false);
-
-            AttachShoulderPads(vis, torsoBone, bossHeight, 1.48f, mats["BossArmor"]);
-
-            var warCape = Prim(PrimitiveType.Cube, vis, new Vector3(0f, bossHeight * 0.45f, -0.42f), new Vector3(1.15f, 1.75f, 0.10f), mats["CatScarf"], false);
-            warCape.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
-
-            // Towering 2.45m Odachi Katana
-            var odachi = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Knight/Katana.fbx", palmR, Vector3.zero, Quaternion.Euler(50f, 0f, -8f), 2.45f);
-            ApplyStylizedWeaponMaterials(odachi, mats);
+            CharacterFactory.Build(CharacterFactory.Cast.Guardian, go.transform, out _, out _);
+            var rends = go.GetComponentsInChildren<Renderer>(true);
 
             var shadow = Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2.4f, 0.02f, 1.2f), mats["ContactShadow"], false);
             shadow.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
@@ -1719,92 +961,9 @@ namespace Arpeggio.Editor
             bossLight.transform.localPosition = new Vector3(0.6f, 2.4f, 1.5f);
             bossLight.type = LightType.Point; bossLight.color = new Color(0.76f, 0.42f, 1.0f); bossLight.range = 12f; bossLight.intensity = 2.6f;
 
-            var rends = vis.GetComponentsInChildren<Renderer>(true);
             var comp = go.AddComponent<WarlordBossController>();
-            comp.Configure(rends, shield, minX, maxX, vis);
+            comp.Configure(rends, shield, minX, maxX, bossLight, NoteMesh(), wave);
             return comp;
-        }
-
-        private static void BuildKnightBased3DCharacter(
-            Transform owner, float targetHeightMeters, Material armorMat, Material skinMat, Material bootsMat,
-            out Transform visRoot, out Transform headRig, out Transform torsoBone, out Transform palmR, out Transform palmL)
-        {
-            visRoot = new GameObject("Visuals3D").transform;
-            visRoot.SetParent(owner, false);
-
-            var knightRoot = SpawnQuaterniusAtHeight(
-                "Assets/ThirdParty/Quaternius/Knight/KnightCharacter.fbx",
-                visRoot, visRoot.position, Quaternion.identity, targetHeightMeters, out var charBounds);
-
-            if (knightRoot != null)
-            {
-                foreach (var a in knightRoot.GetComponentsInChildren<Animator>(true))
-                    Object.DestroyImmediate(a);
-
-                ApplyKnightArchetypeMaterials(knightRoot, armorMat, skinMat, bootsMat);
-
-                // Relax T-pose arms into an active 3D battle stance
-                var upperArmR = FindChildRecursive(knightRoot.transform, "UpperArm.R");
-                var lowerArmR = FindChildRecursive(knightRoot.transform, "LowerArm.R");
-                var upperArmL = FindChildRecursive(knightRoot.transform, "UpperArm.L");
-                var lowerArmL = FindChildRecursive(knightRoot.transform, "LowerArm.L");
-
-                if (upperArmR != null) upperArmR.Rotate(visRoot.forward, -54f, Space.World);
-                if (lowerArmR != null) lowerArmR.Rotate(visRoot.right, -52f, Space.World);
-                if (upperArmL != null) upperArmL.Rotate(visRoot.forward, 54f, Space.World);
-                if (lowerArmL != null) lowerArmL.Rotate(visRoot.right, -48f, Space.World);
-
-                var headBone = FindChildRecursive(knightRoot.transform, "Head");
-                var headEnd = FindChildRecursive(knightRoot.transform, "Head_end");
-                torsoBone = FindChildRecursive(knightRoot.transform, "Torso");
-                palmR = FindChildRecursive(knightRoot.transform, "Palm.R") ?? visRoot;
-                palmL = FindChildRecursive(knightRoot.transform, "Palm.L") ?? visRoot;
-
-                Transform headParent = headBone != null ? headBone : visRoot;
-                Vector3 headTop = headEnd != null ? headEnd.position : visRoot.position + Vector3.up * charBounds.size.y;
-                Vector3 headCenter = headBone != null ? Vector3.Lerp(headBone.position, headTop, 0.50f) : visRoot.position + Vector3.up * (targetHeightMeters * 0.86f);
-
-                headRig = new GameObject("HeadRig").transform;
-                headRig.SetParent(headParent, false);
-                headRig.position = headCenter;
-                headRig.rotation = visRoot.rotation;
-                Vector3 hl = headParent.lossyScale;
-                if (Mathf.Abs(hl.x) > 0.0001f && Mathf.Abs(hl.y) > 0.0001f && Mathf.Abs(hl.z) > 0.0001f)
-                    headRig.localScale = new Vector3(1f / hl.x, 1f / hl.y, 1f / hl.z);
-            }
-            else
-            {
-                torsoBone = visRoot;
-                palmR = visRoot;
-                palmL = visRoot;
-                headRig = new GameObject("HeadRig").transform;
-                headRig.SetParent(visRoot, false);
-                headRig.localPosition = new Vector3(0f, targetHeightMeters * 0.85f, 0f);
-            }
-        }
-
-        private static void AttachShoulderPads(Transform visRoot, Transform torsoBone, float targetHeight, float padWidthMeters, Material mat)
-        {
-            Transform parent = torsoBone != null ? torsoBone : visRoot;
-            var pads = SpawnQuaterniusAttached("Assets/ThirdParty/Quaternius/Knight/ShoulderPads.fbx", parent, Vector3.zero, Quaternion.identity, padWidthMeters);
-            if (pads != null)
-            {
-                pads.transform.position = visRoot.position + Vector3.up * (targetHeight * 0.72f);
-                pads.transform.rotation = visRoot.rotation;
-                ApplyMaterialAll(pads, mat);
-            }
-        }
-
-        private static Transform FindChildRecursive(Transform root, string exactName)
-        {
-            if (root == null) return null;
-            if (root.name == exactName) return root;
-            for (int i = 0; i < root.childCount; i++)
-            {
-                var found = FindChildRecursive(root.GetChild(i), exactName);
-                if (found != null) return found;
-            }
-            return null;
         }
 
         // ==================== UI BUILDERS ====================
@@ -1847,203 +1006,16 @@ namespace Arpeggio.Editor
 
         private static OriHudUI BuildOriHud(Transform canvasT, Font font)
         {
-            var hudRoot = MakeRect("OriHudRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var hudGroup = hudRoot.gameObject.AddComponent<CanvasGroup>();
-            var hud = hudRoot.gameObject.AddComponent<OriHudUI>();
-
-            var sackNotes = new Image[4];
-            for (int i = 0; i < 4; i++)
-                sackNotes[i] = MakeImage($"PackNote_{i}", hudRoot, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f + i * 38f, -46f), new Vector2(30f, 34f), Color.white);
-            AddSoftShadow(MakeText("MapHintTag", hudRoot, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(124f, -84f), new Vector2(180f, 26f), "[M] Sanctuary Map", font, 16, TextAnchor.MiddleLeft, new Color(0.92f, 0.90f, 0.96f, 0.65f)).gameObject);
-
-            var lifeOrbs = new Image[5];
-            var energyOrbs = new Image[5];
-            for (int i = 0; i < 5; i++)
-            {
-                lifeOrbs[i] = MakeImage($"LifeOrb_{i}", hudRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-126f - i * 34f, 54f + i * 5f), new Vector2(28f, 28f), Color.white);
-                energyOrbs[i] = MakeImage($"EnergyOrb_{i}", hudRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(126f + i * 34f, 54f + i * 5f), new Vector2(28f, 28f), Color.white);
-            }
-            Vector2[] slotPos = { new Vector2(-46f, 58f), new Vector2(0f, 94f), new Vector2(46f, 58f), new Vector2(0f, 34f) };
-            var rings = new Image[4];
-            var glyphs = new Image[4];
-            for (int i = 0; i < 4; i++)
-            {
-                rings[i] = MakeImage($"SkillRing_{i}", hudRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), slotPos[i], new Vector2(52f, 52f), Color.white);
-                glyphs[i] = MakeImage($"SkillGlyph_{i}", rings[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 30f), Color.white);
-            }
-
-            var bossRoot = MakeRect("BossBarRoot", hudRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(520f, 54f)).gameObject;
-            var bossName = MakeText("BossName", bossRoot.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(540f, 28f), "Guardian of Silence", font, 20, TextAnchor.MiddleCenter, new Color(0.96f, 0.88f, 1f));
-            AddSoftShadow(bossName.gameObject);
-            var bossBg = MakeImage("BossHpBg", bossRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(480f, 10f), new Color(0.12f, 0.10f, 0.18f, 0.72f));
-            var bossFill = MakeImage("BossHpFill", bossBg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.84f, 0.28f, 0.56f, 0.95f));
-            bossFill.type = Image.Type.Filled; bossFill.fillMethod = Image.FillMethod.Horizontal;
-            var bossShield = MakeText("BossShield", bossRoot.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, -8f), new Vector2(480f, 22f), "", font, 14, TextAnchor.MiddleCenter, new Color(1f, 0.86f, 0.35f));
-
-            var promptTxt = MakeText("PromptText", hudRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 146f), new Vector2(760f, 34f), "", font, 19, TextAnchor.MiddleCenter, new Color(1f, 0.96f, 0.86f));
-            AddSoftShadow(promptTxt.gameObject);
-            var toastTxt = MakeText("ToastText", hudRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -116f), new Vector2(880f, 36f), "", font, 20, TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.72f));
-            AddSoftShadow(toastTxt.gameObject);
-
-            hud.Bind(hudGroup, lifeOrbs, energyOrbs, rings, glyphs, sackNotes, bossRoot, bossName, bossFill, bossShield, promptTxt, toastTxt);
+            RectTransform Layer(string n) { var r = MakeRect(n, canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); return r; }
+            Layer("RaiderBars").gameObject.AddComponent<EnemyBars>();
+            var hud = Layer("OriHudRoot").gameObject.AddComponent<OriHudUI>();
+            Layer("DialogueRoot").gameObject.AddComponent<DialogueUI>();
+            Layer("MenuRoot").gameObject.AddComponent<MenuUI>();
             return hud;
         }
 
-        private static OriWorldMapUI BuildOriWorldMap(Transform canvasT, Font font, bool isBossScene)
-        {
-            var mapObj = MakeImage("OriWorldMapRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.04f, 0.09f, 0.15f, 0.88f)).gameObject;
-            var mapUi = mapObj.AddComponent<OriWorldMapUI>();
-            AddSoftShadow(MakeText("MapTitle", mapObj.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -48f), new Vector2(700f, 44f), "CHERRY-BLOSSOM SANCTUARY", font, 28, TextAnchor.MiddleCenter, new Color(0.68f, 0.94f, 1f)).gameObject);
-
-            var content = MakeRect("MapContent", mapObj.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 440f));
-            MakeImage("PathLine", content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(920f, 6f), new Color(0.32f, 0.78f, 0.88f, 0.45f));
-
-            string[] zoneNames = { "Courtyard", "Spring Ridge", "Chime Gorge", "Lantern Terrace", "Silent Ascent", "Boss Summit" };
-            Vector2[] zonePos = { new Vector2(-430f, -18f), new Vector2(-265f, 24f), new Vector2(-85f, 52f), new Vector2(95f, -24f), new Vector2(260f, 34f), new Vector2(425f, 76f) };
-            Vector2[] zoneSizes = { new Vector2(130f, 64f), new Vector2(160f, 76f), new Vector2(168f, 94f), new Vector2(150f, 72f), new Vector2(135f, 66f), new Vector2(175f, 92f) };
-            var zoneImgs = new Image[6];
-            for (int i = 0; i < 6; i++)
-            {
-                zoneImgs[i] = MakeImage($"MapZone_{i}", content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), zonePos[i], zoneSizes[i], new Color(0.22f, 0.62f, 0.72f, 0.75f));
-                MakeText($"Label_{i}", zoneImgs[i].transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, -20f), new Vector2(160f, 24f), zoneNames[i], font, 14, TextAnchor.MiddleCenter, new Color(0.82f, 0.94f, 1f, 0.85f));
-            }
-
-            Vector2[] notePos = { new Vector2(-220f, 52f), new Vector2(-30f, 78f), new Vector2(135f, 8f), new Vector2(280f, 64f) };
-            var noteImgs = new Image[4];
-            for (int i = 0; i < 4; i++) noteImgs[i] = MakeImage($"MapNote_{i}", content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), notePos[i], new Vector2(28f, 30f), new Color(1f, 0.85f, 0.30f));
-
-            Vector2[] shrinePos = { new Vector2(-290f, 6f), new Vector2(-110f, 30f), new Vector2(70f, -38f) };
-            var shrineImgs = new Image[3];
-            for (int i = 0; i < 3; i++) shrineImgs[i] = MakeImage($"MapShrine_{i}", content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), shrinePos[i], new Vector2(22f, 22f), new Color(0.45f, 0.96f, 1f));
-
-            var catMarker = MakeImage("PlayerMapMarker", content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(26f, 26f), new Color(1f, 0.94f, 0.78f)).rectTransform;
-            var footer = MakeText("MapFooter", mapObj.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(1100f, 32f), "SANCTUARY MAP", font, 16, TextAnchor.MiddleCenter, new Color(0.75f, 0.90f, 0.98f, 0.82f));
-            mapUi.Bind(mapObj, content, catMarker, zoneImgs, noteImgs, shrineImgs, footer);
-            mapUi.ConfigureBounds(-10f, 134f, 940f, isBossScene, -4f, 34f);
-            return mapUi;
-        }
-
-        private static LayeredMangaCutsceneUI BuildLayeredMangaCutscene(Transform canvasT, Font font, bool includeIntro, bool includePreBoss, bool includeVictory)
-        {
-            var rootImg = MakeImage("MangaCutsceneRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.06f, 0.05f, 0.09f, 0.96f));
-            var fade = rootImg.gameObject.AddComponent<CanvasGroup>();
-            var cutscene = rootImg.gameObject.AddComponent<LayeredMangaCutsceneUI>();
-            var header = MakeText("ChapterHeader", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -46f), new Vector2(960f, 40f), "PROLOGUE", font, 22, TextAnchor.MiddleCenter, new Color(0.96f, 0.82f, 0.88f, 0.92f));
-
-            var frame3D = MakeImage("MangaFrame3D", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 34f), new Vector2(1380f, 750f), new Color(0.98f, 0.96f, 0.92f, 1f)).rectTransform;
-            var innerMask = MakeImage("PanelMask", frame3D, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-22f, -22f), Color.black);
-            innerMask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-
-            var artObj = new GameObject("PanelArtwork");
-            artObj.transform.SetParent(innerMask.transform, false);
-            var artImg = artObj.AddComponent<RawImage>();
-            artImg.rectTransform.anchorMin = Vector2.zero; artImg.rectTransform.anchorMax = Vector2.one;
-            artImg.rectTransform.offsetMin = Vector2.zero; artImg.rectTransform.offsetMax = Vector2.zero;
-
-            // Mid-Foreground Layer: independent sliding anime character cutouts inside PanelMask
-            var fgLeft = MakeImage("FgCutoutLeft", innerMask.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-420f, -60f), new Vector2(560f, 620f), Color.white);
-            fgLeft.preserveAspect = true;
-            fgLeft.raycastTarget = false;
-            fgLeft.gameObject.SetActive(false);
-
-            var fgRight = MakeImage("FgCutoutRight", innerMask.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(440f, -40f), new Vector2(580f, 640f), Color.white);
-            fgRight.preserveAspect = true;
-            fgRight.raycastTarget = false;
-            fgRight.gameObject.SetActive(false);
-
-            var petals = new RectTransform[14];
-            for (int i = 0; i < petals.Length; i++)
-                petals[i] = MakeImage($"StoryPetal_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(Random.Range(-920f, 920f), Random.Range(-500f, 500f)), new Vector2(Random.Range(14f, 26f), Random.Range(20f, 34f)), new Color(1f, 0.80f, 0.88f, Random.Range(0.45f, 0.82f))).rectTransform;
-
-            var capBg = MakeImage("MangaCaptionBox", rootImg.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 108f), new Vector2(1260f, 118f), new Color(0.08f, 0.07f, 0.12f, 0.90f));
-            var speaker = MakeText("SpeakerTag", capBg.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(180f, -20f), new Vector2(320f, 28f), "NARRATOR", font, 16, TextAnchor.MiddleLeft, new Color(1f, 0.84f, 0.42f));
-            var caption = MakeText("CaptionText", capBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(1180f, 74f), "", font, 22, TextAnchor.MiddleLeft, new Color(0.97f, 0.96f, 0.94f));
-            var hint = MakeText("ContinueHint", rootImg.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(820f, 28f), "[SPACE / CLICK] CONTINUE", font, 15, TextAnchor.MiddleCenter, new Color(0.84f, 0.82f, 0.90f, 0.72f));
-
-            var t1 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Story/Story_01_Sanctuary.jpg");
-            var t2 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Story/Story_02_SilenceRaid.jpg");
-            var t3 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Story/Story_03_CatVow.jpg");
-            var t4 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Story/Story_04_BossStandoff.jpg");
-            var t5 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Story/Story_05_HarmonyRestored.jpg");
-
-            var sprCat = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/Characters/Char_SamuraiCat.png");
-            var sprBoss = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/Characters/Char_ShogunKurokiba.png");
-            var sprLynx = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/Characters/Char_LynxRonin.png");
-            var sprBoar = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/Characters/Char_BoarBrute.png");
-
-            var intro = includeIntro ? new[]
-            {
-                new LayeredMangaCutsceneUI.MangaPanelData
-                {
-                    artwork = t1, speakerTag = "PROLOGUE I — THE SILENCED VALLEY",
-                    caption = "Once, this valley breathed as one song. When the Guardian of Silence shattered the melody and sealed its four notes, the world faded and temple guardians fell into blind rage.",
-                    panStart = new Vector2(-24f, -6f), panEnd = new Vector2(24f, 8f), zoomStart = 1.06f, zoomEnd = 1.15f, tiltDegrees = 2.6f
-                },
-                new LayeredMangaCutsceneUI.MangaPanelData
-                {
-                    artwork = t2, speakerTag = "PROLOGUE II — WHISKERS THROUGH SILENCE",
-                    caption = "When every creature went deaf, only the elder flutist's small cat remained standing—for cats feel the earth's faint vibrations through their whiskers and paws even in absolute silence.",
-                    panStart = new Vector2(26f, 6f), panEnd = new Vector2(-22f, -6f), zoomStart = 1.12f, zoomEnd = 1.05f, tiltDegrees = 3.0f,
-                    fgLeftSprite = sprLynx != null ? sprLynx : sprBoar, fgLeftStart = new Vector2(-500f, -85f), fgLeftEnd = new Vector2(-280f, -45f), fgLeftScale = 0.90f,
-                    fgRightSprite = sprBoss, fgRightStart = new Vector2(520f, -65f), fgRightEnd = new Vector2(280f, -25f), fgRightScale = 1.08f
-                },
-                new LayeredMangaCutsceneUI.MangaPanelData
-                {
-                    artwork = t3, speakerTag = "PROLOGUE III — KURO-NEKO'S VOW",
-                    caption = "With his master's sacred bamboo flute on his back and katana at his waist, Kuro-Neko set forth: recover the four lost notes, play the melody to shatter the Silence Armor, and return voice to his world.",
-                    panStart = new Vector2(-18f, -4f), panEnd = new Vector2(20f, 6f), zoomStart = 1.05f, zoomEnd = 1.14f, tiltDegrees = 2.4f,
-                    fgLeftSprite = sprCat, fgLeftStart = new Vector2(-460f, -90f), fgLeftEnd = new Vector2(-115f, -38f), fgLeftScale = 1.05f
-                }
-            } : null;
-
-            var preBoss = includePreBoss ? new[]
-            {
-                new LayeredMangaCutsceneUI.MangaPanelData
-                {
-                    artwork = t4, speakerTag = "SANCTUM GATE — THE GUARDIAN OF SILENCE",
-                    caption = "The Guardian's armor is woven from pure silence—steel alone cannot pierce it. Raise your master's bamboo flute and fill the Harmony Bar to shatter the Silence Armor!",
-                    panStart = new Vector2(-22f, 0f), panEnd = new Vector2(22f, 4f), zoomStart = 1.06f, zoomEnd = 1.15f, tiltDegrees = 2.8f,
-                    fgLeftSprite = sprCat, fgLeftStart = new Vector2(-490f, -85f), fgLeftEnd = new Vector2(-260f, -35f), fgLeftScale = 1.00f,
-                    fgRightSprite = sprBoss, fgRightStart = new Vector2(500f, -65f), fgRightEnd = new Vector2(265f, -20f), fgRightScale = 1.12f
-                }
-            } : null;
-
-            var victory = includeVictory ? new[]
-            {
-                new LayeredMangaCutsceneUI.MangaPanelData
-                {
-                    artwork = t5, speakerTag = "HARMONY RESTORED",
-                    caption = "As the Guardian of Silence falls, Bamboo Flute, Taiko, Koto, and Temple Chimes unite across the sky. Color and music return to the Cherry-Blossom Sanctuary!",
-                    panStart = new Vector2(0f, -14f), panEnd = new Vector2(0f, 14f), zoomStart = 1.05f, zoomEnd = 1.14f, tiltDegrees = 2.0f,
-                    fgLeftSprite = sprCat, fgLeftStart = new Vector2(-410f, -90f), fgLeftEnd = new Vector2(-250f, -45f), fgLeftScale = 0.98f
-                }
-            } : null;
-
-            cutscene.ConfigurePanels(intro, preBoss, victory);
-            cutscene.BindUI(rootImg.gameObject, fade, frame3D, artImg, fgLeft, fgRight, petals, header, speaker, caption, hint);
-            return cutscene;
-        }
-
-        private static TitleScreenUI BuildTitleOverlay(Transform canvasT, Font font)
-        {
-            var titleBg = MakeImage("TitleOverlay", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.05f, 0.04f, 0.10f, 0.24f)).gameObject;
-            var ui = canvasT.gameObject.AddComponent<TitleScreenUI>();
-            AddSoftShadow(MakeText("TitleLogo", titleBg.transform, new Vector2(0.5f, 0.68f), new Vector2(0.5f, 0.68f), Vector2.zero, new Vector2(820f, 110f), "A R P E G G I O", font, 72, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.88f)).gameObject);
-            AddSoftShadow(MakeText("TitleSub", titleBg.transform, new Vector2(0.5f, 0.58f), new Vector2(0.5f, 0.58f), Vector2.zero, new Vector2(720f, 36f), "A 2.5D Samurai Cat Musical Adventure", font, 22, TextAnchor.MiddleCenter, new Color(0.95f, 0.78f, 0.86f)).gameObject);
-
-            var continueBtn = MakeButton("BtnContinue", titleBg.transform, new Vector2(0.5f, 0.50f), new Vector2(260f, 52f), "Continue Saved", font, new Color(0.24f, 0.56f, 0.44f, 0.94f));
-            var playBtn = MakeButton("BtnPlay", titleBg.transform, new Vector2(0.5f, 0.42f), new Vector2(260f, 52f), "Play Story", font, new Color(0.76f, 0.30f, 0.42f, 0.92f));
-            var ctrlBtn = MakeButton("BtnControls", titleBg.transform, new Vector2(0.5f, 0.34f), new Vector2(260f, 44f), "Controls", font, new Color(0.18f, 0.22f, 0.32f, 0.85f));
-            var muteBtn = MakeButton("BtnMute", titleBg.transform, new Vector2(0.5f, 0.27f), new Vector2(260f, 42f), "Audio: On", font, new Color(0.18f, 0.22f, 0.32f, 0.85f));
-
-            var ctrlPanel = MakeImage("ControlsModal", titleBg.transform, new Vector2(0.5f, 0.13f), new Vector2(0.5f, 0.13f), Vector2.zero, new Vector2(920f, 122f), new Color(0.08f, 0.09f, 0.15f, 0.90f)).gameObject;
-            MakeText("CtrlTxt", ctrlPanel.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-24f, -12f),
-                "A / D: Move   •   SPACE / W: Jump & Bell Bounce   •   M / TAB: Sanctuary Map   •   E: Spirit Wells (Save) & Shrines\nLMB / J: Spirit Slash (+1E & 1d4 Crit)   •   RMB / K: Spirit Arc (1E)   •   SHIFT / L: Wind Dash (1E)   •   Q: Chord Smash (2E)\nPre-Boss Bamboo Flute Rhythm:  D (Do)  •  F (Mi)  •  J (Sol)  •  K (Si)",
-                font, 16, TextAnchor.MiddleCenter, new Color(0.92f, 0.94f, 0.98f));
-
-            ui.Bind(titleBg, ctrlPanel, playBtn, ctrlBtn, muteBtn, muteBtn.GetComponentInChildren<Text>(), null, null, continueBtn);
-            return ui;
-        }
+        private static void BuildTitleOverlay(Transform canvasT) =>
+            MakeRect("TitleRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<TitleScreenUI>();
 
         private static BambooFluteRhythmUI BuildBambooFluteRhythmUI(Transform canvasT, Font font)
         {
@@ -2063,7 +1035,7 @@ namespace Arpeggio.Editor
                 branchImg.raycastTarget = false;
             }
 
-            // 2. Hand-Painted Kuro-Neko Playing Realistic Segmented Bamboo Flute (aligned to exact 4 circular holes!)
+            // 2. Hand-Painted Kuro-Neko Playing Realistic Segmented Bamboo Flute (aligned to its finger holes!)
             if (fluteSprite != null)
             {
                 var fluteImg = MakeImage("KuroNekoBambooFluteArt", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-40f, -210f), new Vector2(1960f, 1102f), Color.white);
@@ -2072,13 +1044,18 @@ namespace Arpeggio.Editor
                 fluteImg.raycastTarget = false;
             }
 
-            // 3. Delicate silvery-pink vertical wind threads + glowing hole target rings + crisp bottom labels (Do [D], Mi [F], Sol [J], Si [K])
+            // 3. Delicate silvery-pink vertical wind threads + glowing hole target rings + crisp bottom labels
             float[] holeXs = BambooFluteRhythmUI.FluteHoleXs;
-            string[] noteNames = { "Do", "Mi", "Sol", "Si" };
-            string[] keyTags = { "[D]", "[F]", "[J]", "[K]" };
-            var holeRings = new Image[4];
+            // The painting has four holes in this stretch, so the fifth (Do) is drawn on top of it.
+            var knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            var holeRim = MakeImage("DoHoleRim", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[0], BambooFluteRhythmUI.FluteHitY), new Vector2(31f, 27f), new Color(0.55f, 0.36f, 0.14f));
+            holeRim.sprite = knob; holeRim.raycastTarget = false;
+            var holeDark = MakeImage("DoHole", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[0], BambooFluteRhythmUI.FluteHitY + 1f), new Vector2(26f, 23f), new Color(0.16f, 0.10f, 0.06f));
+            holeDark.sprite = knob; holeDark.raycastTarget = false;
+            string[] noteNames = { "Do", "Re", "Mi", "Sol", "La" };
+            var holeRings = new Image[5];
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 // Subtle translucent vertical drop line from Sakura Branch (Y=+225) down to Bamboo Flute hole (Y=-190)
                 var thread = MakeImage($"WindThread_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], 18f), new Vector2(2.5f, 415f), new Color(1f, 0.88f, 0.94f, 0.28f));
@@ -2093,8 +1070,8 @@ namespace Arpeggio.Editor
                 tick.raycastTarget = false;
 
                 // Crisp note + key label directly underneath each flute hole (just like Group 6's sketch!)
-                var lbl = MakeText($"HoleLabel_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], -282f), new Vector2(96f, 64f),
-                    $"{noteNames[i]}\n{keyTags[i]}", font, 23, TextAnchor.MiddleCenter, new Color(1f, 0.96f, 0.88f));
+                var lbl = MakeText($"HoleLabel_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], -270f), new Vector2(96f, 32f),
+                    noteNames[i], font, 23, TextAnchor.MiddleCenter, new Color(1f, 0.96f, 0.88f));
                 lbl.fontStyle = FontStyle.Bold;
                 AddSoftShadow(lbl.gameObject);
             }
@@ -2122,7 +1099,7 @@ namespace Arpeggio.Editor
             AddSoftShadow(headerTxt.gameObject);
 
             var fbTxt = MakeText("FeedbackText", rootImg.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(1020f, 36f),
-                "Catch each falling sakura petal on the bamboo flute: D (Do) • F (Mi) • J (Sol) • K (Si)", font, 21, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.84f));
+                "Play each petal when it touches its hole", font, 21, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.84f));
             AddSoftShadow(fbTxt.gameObject);
 
             // 6. Clean End-of-Song Result Overlay
@@ -2175,17 +1152,8 @@ namespace Arpeggio.Editor
             return well;
         }
 
-        private static TitleScreenUI BuildVictoryOverlay(Transform canvasT, Font font)
-        {
-            var ui = canvasT.gameObject.AddComponent<TitleScreenUI>();
-            var vicObj = MakeImage("VictoryOverlay", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.06f, 0.05f, 0.10f, 0.78f)).gameObject;
-            MakeText("VicTitle", vicObj.transform, new Vector2(0.5f, 0.60f), new Vector2(0.5f, 0.60f), Vector2.zero, new Vector2(800f, 80f), "HARMONY RESTORED", font, 56, TextAnchor.MiddleCenter, new Color(1f, 0.88f, 0.42f));
-            MakeText("VicSub", vicObj.transform, new Vector2(0.5f, 0.50f), new Vector2(0.5f, 0.50f), Vector2.zero, new Vector2(720f, 40f), "Thank you for playing Arpeggio — Milestone 2 Prototype", font, 22, TextAnchor.MiddleCenter, Color.white);
-            var replayBtn = MakeButton("BtnReplay", vicObj.transform, new Vector2(0.5f, 0.38f), new Vector2(240f, 52f), "Play Again", font, new Color(0.76f, 0.30f, 0.42f, 0.92f));
-
-            ui.Bind(null, null, null, null, null, null, vicObj, replayBtn);
-            return ui;
-        }
+        private static void BuildVictoryOverlay(Transform canvasT) =>
+            MakeRect("VictoryRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<VictoryUI>();
 
         private static GameObject Prim(PrimitiveType type, Transform parent, Vector3 localPos, Vector3 localScale, Material mat, bool keepCollider)
         {

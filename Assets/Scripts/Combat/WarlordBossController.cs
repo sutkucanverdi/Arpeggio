@@ -1,37 +1,40 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using Random = UnityEngine.Random;
 
 namespace Arpeggio
 {
     public enum BossAttackCardType
     {
-        QuickSlashLunge, // 3/6 = 50.0% (1 dmg, easy dash/evade)
-        SilenceWave,     // 2/6 = 33.3% (1 dmg, jump over!)
-        HeavyArmorSlam   // 1/6 = 16.7% (2 dmg; if evaded, Boss is open/staggered!)
+        QuickSlashLunge, SilenceWave, HeavyArmorSlam,          // first movement
+        TwinSlash, FallingNotes, WavePair, LeapSlam            // second movement
     }
 
     /// <summary>
-    /// Guardian of Silence (Final Boss — 12 HP).
-    /// Implements Group 6's Chapter 11 Weighted 6-Card Boss Attack Deck (Schell Rule #9):
-    /// - 3x Quick Slash Lunge (50.0%, 1 dmg)
-    /// - 2x Silence Wave (33.3%, 1 dmg, jump over)
-    /// - 1x Heavy Armor Slam (16.7%, 2 dmg; dodging staggers the Boss for a free counter!)
-    /// The 6-card deck is NEVER reshuffled until all 6 cards have been drawn.
-    /// High Harmony (>=75% in Bamboo Flute Rhythm) shatters the Boss's Silence Armor before the duel starts!
+    /// Guardian of Silence, a duel in two movements.
+    /// Both draw from a weighted deck of six cards that is never reshuffled before it is empty (Schell, Rule #9):
+    ///   first  : 3 Quick Slash, 2 Silence Wave, 1 Heavy Slam
+    ///   second : 2 Twin Slash, 2 Falling Notes, 1 Wave Pair, 1 Leap Slam
+    /// Every blow shows its hit area on the ground first (DangerMark) and lands on the beat of the duel music.
+    /// At half life he swallows the music. The five voices the cat carried home answer, and the song returns a semitone higher.
     /// </summary>
     public class WarlordBossController : MonoBehaviour
     {
         [Header("Boss Tuning")]
         [SerializeField] private string bossTitle = "Guardian of Silence";
-        [SerializeField] private int maxHp = 12;
+        [SerializeField] private int maxHp = 120;
         [SerializeField] private float moveSpeed = 3.3f;
-        [SerializeField] private float arenaMinX = 2.0f;
-        [SerializeField] private float arenaMaxX = 27.0f;
+        [SerializeField] private float arenaMinX = -1.0f;
+        [SerializeField] private float arenaMaxX = 29.5f;
 
         [Header("Visual Links")]
-        [SerializeField] private Transform spriteVisualRoot;
         [SerializeField] private Renderer[] bodyRenderers;
         [SerializeField] private GameObject silenceShieldVisual;
+        [SerializeField] private Light aura;
+        [SerializeField] private Mesh noteMesh, waveMesh;
 
         public string BossTitle => bossTitle;
         public int CurrentHp => _hp;
@@ -40,363 +43,339 @@ namespace Arpeggio
         public bool IsDead { get; private set; }
         public bool HasShield => _shieldHp > 0;
         public int ShieldHp => _shieldHp;
-        public bool IsStaggered => _staggerTimer > 0f;
+        /// <summary>Down on one knee: every blow counts double.</summary>
+        public bool IsStaggered { get; private set; }
+        public bool SecondMovement { get; private set; }
+        public bool IsChanging { get; private set; }
         public string CurrentDeckStatus { get; private set; } = string.Empty;
+        public static float FloorY { get; private set; }
 
+        private static readonly Color Violet = new Color(0.60f, 0.12f, 0.98f), Red = new Color(0.98f, 0.10f, 0.16f), Ice = new Color(0.10f, 0.56f, 1f), Gold = new Color(1f, 0.84f, 0.36f);
         private readonly List<BossAttackCardType> _deck = new List<BossAttackCardType>(6);
-        private BossAttackCardType _pendingCard = BossAttackCardType.QuickSlashLunge;
+        private readonly Stack<IEnumerator> _run = new Stack<IEnumerator>();
+        private readonly List<IEnumerator> _side = new List<IEnumerator>();
+        private readonly List<DangerMark> _marks = new List<DangerMark>();
+        private readonly List<GameObject> _notes = new List<GameObject>();
 
-        private int _hp;
-        private int _shieldHp;
-        private float _stateTimer;
-        private float _staggerTimer;
-        private bool _telegraphing;
-        private float _flashTimer;
-        private float _strikeLeanTimer;
+        private int _hp, _shieldHp;
+        private float _flashTimer, _windup, _kneel, _playerX, _playerVx, _embers;
+        private float _auraBase;
         private SamuraiCatController _player;
-        private Material[][] _matInstances;
+        private CharacterMotion _motion;
+        private Material[][] _mats;
         private Color[][] _origColors;
+        private Color _tint; private float _tintAmount;
+        private float _quiet; // 1 = the world has lost its color
 
-        public void Configure(Renderer[] rends, GameObject shieldVis, float minX, float maxX, Transform visRoot = null)
+        public void Configure(Renderer[] rends, GameObject shieldVis, float minX, float maxX, Light auraLight, Mesh note, Mesh wave)
         {
-            bodyRenderers = rends;
-            silenceShieldVisual = shieldVis;
-            arenaMinX = minX;
-            arenaMaxX = maxX;
-            spriteVisualRoot = visRoot;
+            bodyRenderers = rends; silenceShieldVisual = shieldVis; arenaMinX = minX; arenaMaxX = maxX; aura = auraLight; noteMesh = note; waveMesh = wave;
         }
 
         private void Start()
         {
-            _hp = maxHp;
-            _shieldHp = 0;
+            _motion = GetComponent<CharacterMotion>();
+            _hp = maxHp; _shieldHp = 0;
             transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+            // The cat may slip past him; only his blows hurt.
+            if (TryGetComponent<Collider>(out var body)) body.isTrigger = true;
             if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
+            if (aura != null) _auraBase = aura.intensity;
+            FloorY = transform.position.y;
 
-            if (bodyRenderers == null || bodyRenderers.Length == 0)
-                bodyRenderers = spriteVisualRoot != null
-                    ? spriteVisualRoot.GetComponentsInChildren<Renderer>()
-                    : GetComponentsInChildren<Renderer>();
-
-            _matInstances = new Material[bodyRenderers.Length][];
-            _origColors = new Color[bodyRenderers.Length][];
+            _mats = new Material[bodyRenderers.Length][]; _origColors = new Color[bodyRenderers.Length][];
             for (int i = 0; i < bodyRenderers.Length; i++)
             {
-                var r = bodyRenderers[i];
-                if (r == null || r is SpriteRenderer) continue;
-                var mats = r.materials;
-                _matInstances[i] = mats;
-                _origColors[i] = new Color[mats.Length];
-                for (int s = 0; s < mats.Length; s++)
-                {
-                    if (mats[s] == null) continue;
-                    _origColors[i][s] = mats[s].HasProperty("_BaseColor")
-                        ? mats[s].GetColor("_BaseColor")
-                        : mats[s].color;
-                }
+                if (bodyRenderers[i] == null || silenceShieldVisual != null && bodyRenderers[i].transform == silenceShieldVisual.transform) continue;
+                _mats[i] = bodyRenderers[i].materials; _origColors[i] = new Color[_mats[i].Length];
+                for (int s = 0; s < _mats[i].Length; s++) _origColors[i][s] = _mats[i][s].HasProperty("_BaseColor") ? _mats[i][s].GetColor("_BaseColor") : Color.white;
             }
             _player = FindAnyObjectByType<SamuraiCatController>();
-            RefillAndShuffleDeck();
         }
 
-        private void RefillAndShuffleDeck()
-        {
-            _deck.Clear();
-            // Exact Chapter 11 Weighted 6-Card Deck: 3 Slash (50%), 2 Wave (33.3%), 1 Heavy Slam (16.7%)
-            _deck.Add(BossAttackCardType.QuickSlashLunge);
-            _deck.Add(BossAttackCardType.QuickSlashLunge);
-            _deck.Add(BossAttackCardType.QuickSlashLunge);
-            _deck.Add(BossAttackCardType.SilenceWave);
-            _deck.Add(BossAttackCardType.SilenceWave);
-            _deck.Add(BossAttackCardType.HeavyArmorSlam);
+        private void OnDestroy() { if (_quiet > 0f) Hush.Clear(); }
 
-            // Fisher-Yates shuffle
-            for (int i = _deck.Count - 1; i > 0; i--)
-            {
-                int j = Random.Range(0, i + 1);
-                var tmp = _deck[i];
-                _deck[i] = _deck[j];
-                _deck[j] = tmp;
-            }
-        }
+        /// <summary>The same wave as in the films: gray spreads from him, color comes back from the cat.</summary>
+        private void Wave(bool gray, Vector3 from, float radius) { Hush.Center = from; Hush.Inside = gray; Hush.Gray = 1f; Hush.Edge = 1f; Hush.Softness = 1.6f; Hush.Radius = radius; Hush.Apply(); }
 
-        private BossAttackCardType DrawNextCardFromDeck()
+        // ==================== DECK ====================
+        private BossAttackCardType Draw()
         {
-            // Schell Rule #9: Never reshuffle until all 6 cards have been drawn!
             if (_deck.Count == 0)
-                RefillAndShuffleDeck();
-
-            int last = _deck.Count - 1;
-            var card = _deck[last];
-            _deck.RemoveAt(last);
-            return card;
+            {
+                _deck.AddRange(SecondMovement
+                    ? new[] { BossAttackCardType.TwinSlash, BossAttackCardType.TwinSlash, BossAttackCardType.FallingNotes, BossAttackCardType.FallingNotes, BossAttackCardType.WavePair, BossAttackCardType.LeapSlam }
+                    : new[] { BossAttackCardType.QuickSlashLunge, BossAttackCardType.QuickSlashLunge, BossAttackCardType.QuickSlashLunge, BossAttackCardType.SilenceWave, BossAttackCardType.SilenceWave, BossAttackCardType.HeavyArmorSlam });
+                for (int i = _deck.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); (_deck[i], _deck[j]) = (_deck[j], _deck[i]); }
+            }
+            var card = _deck[_deck.Count - 1]; _deck.RemoveAt(_deck.Count - 1); return card;
         }
 
-        public void ActivateBoss(bool goldHarmonyShatteredArmor = false)
-        {
-            if (IsDead) return;
-            IsActive = true;
-            _staggerTimer = 0f;
-            _telegraphing = false;
-            _stateTimer = 1.25f;
-            RefillAndShuffleDeck();
-
-            if (goldHarmonyShatteredArmor)
-            {
-                _shieldHp = 0;
-                if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
-                GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.6f, new Color(1f, 0.86f, 0.30f), 5.0f, 0.55f);
-                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.6f, new Color(1f, 0.88f, 0.38f), 24, 6.2f);
-                CurrentDeckStatus = "GOLD HARMONY: Silence Armor Shattered! • 50% Crit Active";
-            }
-            else
-            {
-                _shieldHp = 4;
-                if (silenceShieldVisual != null) silenceShieldVisual.SetActive(true);
-                CurrentDeckStatus = "SILENCE ARMOR (4 HP) — Break with Chord Smash [Q]!";
-            }
-
-            GameManager.Instance?.NotifyStateChanged();
-        }
-
-        private void Update()
-        {
-            if (!IsActive || IsDead) return;
-            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive) return;
-
-            float dt = Time.deltaTime;
-            if (_flashTimer > 0f)
-            {
-                _flashTimer -= dt;
-                if (_flashTimer <= 0f) RestoreColors();
-            }
-            if (_strikeLeanTimer > 0f) _strikeLeanTimer -= dt;
-
-            if (_player == null) _player = FindAnyObjectByType<SamuraiCatController>();
-            if (_player == null) return;
-
-            // Boss staggered/open window after player evades Heavy Armor Slam!
-            if (_staggerTimer > 0f)
-            {
-                _staggerTimer -= dt;
-                if (spriteVisualRoot != null)
-                {
-                    spriteVisualRoot.localRotation = Quaternion.Slerp(spriteVisualRoot.localRotation, Quaternion.Euler(22f, 0f, 0f), dt * 10f);
-                }
-                if (_staggerTimer <= 0f)
-                {
-                    RestoreColors();
-                    _stateTimer = 0.85f;
-                    GameManager.Instance?.NotifyStateChanged();
-                }
-                return;
-            }
-
-            float dx = _player.transform.position.x - transform.position.x;
-            float sign = dx >= 0f ? 1f : -1f;
-
-            Quaternion targetRot = Quaternion.Euler(0f, sign >= 0f ? 90f : -90f, 0f);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 10f);
-
-            bool stalking = !_telegraphing && Mathf.Abs(dx) > 4.0f;
-            if (spriteVisualRoot != null)
-            {
-                float bob = stalking
-                    ? Mathf.Abs(Mathf.Sin(Time.time * 7.5f)) * 0.08f
-                    : Mathf.Sin(Time.time * 2.2f) * 0.03f;
-                float lean = _telegraphing ? -11f : (_strikeLeanTimer > 0f ? 18f : (stalking ? 6f : 0f));
-                spriteVisualRoot.localPosition = new Vector3(0f, bob, 0f);
-                spriteVisualRoot.localRotation = Quaternion.Slerp(spriteVisualRoot.localRotation, Quaternion.Euler(lean, 0f, 0f), dt * 12f);
-            }
-
-            _stateTimer -= dt;
-
-            if (_telegraphing)
-            {
-                Color teleCol = _pendingCard == BossAttackCardType.HeavyArmorSlam
-                    ? new Color(1f, 0.25f, 0.30f)
-                    : new Color(0.65f, 0.30f, 0.95f);
-                float p = 0.5f + 0.5f * Mathf.Sin(Time.time * 26f);
-                TintBody(Color.Lerp(teleCol, Color.white, p));
-                if (_stateTimer <= 0f)
-                {
-                    _telegraphing = false;
-                    RestoreColors();
-                    ExecuteDrawnCard(_pendingCard, sign);
-                }
-                return;
-            }
-
-            if (stalking)
-            {
-                float nx = Mathf.Clamp(transform.position.x + sign * moveSpeed * dt, arenaMinX, arenaMaxX);
-                transform.position = new Vector3(nx, transform.position.y, 0f);
-            }
-
-            if (_stateTimer <= 0f)
-            {
-                _pendingCard = DrawNextCardFromDeck();
-                _telegraphing = true;
-                _stateTimer = _pendingCard == BossAttackCardType.HeavyArmorSlam ? 0.92f : 0.65f;
-                CurrentDeckStatus = $"Deck ({_deck.Count}/6 left): {FormatCardName(_pendingCard)}";
-                GameManager.Instance?.NotifyStateChanged();
-            }
-        }
-
-        private void ExecuteDrawnCard(BossAttackCardType card, float sign)
-        {
-            _strikeLeanTimer = 0.30f;
-
-            if (card == BossAttackCardType.QuickSlashLunge)
-            {
-                // 3/6 (50%): Fast horizontal katana lunge (1 dmg, easy to dash/evade)
-                float lungeX = Mathf.Clamp(transform.position.x + sign * 3.4f, arenaMinX, arenaMaxX);
-                transform.position = new Vector3(lungeX, transform.position.y, 0f);
-                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.2f + new Vector3(sign * 1.0f, 0f, 0f), new Color(0.85f, 0.45f, 1f), 10, 4.5f, 0.12f);
-                if (_player != null && Mathf.Abs(_player.transform.position.x - transform.position.x) < 2.8f && Mathf.Abs(_player.transform.position.y - transform.position.y) < 2.2f)
-                {
-                    _player.TakeDamage(1);
-                }
-                _stateTimer = 1.45f;
-            }
-            else if (card == BossAttackCardType.SilenceWave)
-            {
-                // 2/6 (33.3%): Low purple Silence Wave (1 dmg, jump cleanly over!)
-                Vector3 spawn = transform.position + Vector3.up * 0.65f + new Vector3(sign * 1.2f, 0f, 0f);
-                Projectile.Spawn(spawn, new Vector3(sign, 0f, 0f), 14.5f, 1, false, new Color(0.75f, 0.30f, 1f));
-                GameFeelManager.Instance?.SpawnSoundRing(spawn, new Color(0.70f, 0.32f, 1f), 2.8f, 0.38f);
-                OriFollowCamera.Instance?.Shake(0.15f, 0.12f);
-                _stateTimer = 1.60f;
-            }
-            else
-            {
-                // 1/6 (16.7%): Heavy Armor Slam (2 dmg; if evaded, Boss is open/staggered!)
-                Vector3 slamPos = transform.position + new Vector3(sign * 2.2f, 0.25f, 0f);
-                GameFeelManager.Instance?.SpawnSoundRing(slamPos, new Color(1f, 0.30f, 0.35f), 4.6f, 0.45f);
-                GameFeelManager.Instance?.SpawnSparkBurst(slamPos, new Color(1f, 0.40f, 0.32f), 20, 6.4f, 0.15f);
-                OriFollowCamera.Instance?.Shake(0.28f, 0.24f);
-
-                bool hitPlayer = false;
-                if (_player != null && Mathf.Abs(_player.transform.position.x - slamPos.x) < 3.1f && Mathf.Abs(_player.transform.position.y - transform.position.y) < 2.0f)
-                {
-                    _player.TakeDamage(2);
-                    hitPlayer = true;
-                }
-
-                if (!hitPlayer)
-                {
-                    // Player evaded Heavy Armor Slam -> Boss left wide open for 2.2s!
-                    _staggerTimer = 2.2f;
-                    TintBody(new Color(1f, 0.85f, 0.45f));
-                    CurrentDeckStatus = "HEAVY SLAM EVADED — BOSS OPEN! COUNTER NOW!";
-                    GameManager.Instance?.ShowSubtleToast("Heavy Armor Slam evaded — Guardian of Silence is wide open!", 2.0f);
-                    GameManager.Instance?.NotifyStateChanged();
-                }
-                else
-                {
-                    _stateTimer = 1.85f;
-                }
-            }
-        }
-
-        public bool TakeDamage(int dmg, bool breaksShield)
-        {
-            if (!IsActive || IsDead) return false;
-
-            if (_shieldHp > 0)
-            {
-                if (breaksShield)
-                {
-                    _shieldHp = Mathf.Max(0, _shieldHp - 2);
-                    ArpeggioMusicManager.Instance?.PlayShieldClang();
-                    GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.5f, new Color(1f, 0.86f, 0.35f), 20, 6.2f);
-                    if (_shieldHp <= 0)
-                    {
-                        if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
-                        GameManager.Instance?.ShowSubtleToast("Silence Armor shattered!", 2.2f);
-                        CurrentDeckStatus = "Silence Armor Broken!";
-                    }
-                    else
-                    {
-                        GameManager.Instance?.ShowSubtleToast($"Silence Armor cracked ({_shieldHp} Shield left) — Hit with Chord Smash [Q]!", 2.0f);
-                        CurrentDeckStatus = $"SILENCE ARMOR ({_shieldHp} HP) — Chord Smash [Q]!";
-                    }
-                    GameManager.Instance?.NotifyStateChanged();
-                    return true;
-                }
-                else
-                {
-                    ArpeggioMusicManager.Instance?.PlayShieldClang();
-                    GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.5f, Color.white, 8, 3.6f, 0.11f);
-                    GameManager.Instance?.ShowSubtleToast("Silence Armor blocks blades! Break it with Chord Smash [Q]!", 1.8f);
-                    return false;
-                }
-            }
-
-            _hp = Mathf.Max(0, _hp - dmg);
-            _flashTimer = 0.14f;
-            TintBody(Color.white * 1.5f);
-            ArpeggioMusicManager.Instance?.PlayEnemyHit();
-            GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.5f, new Color(1f, 0.65f, 0.85f), 12, 4.8f);
-            GameManager.Instance?.NotifyStateChanged();
-
-            if (_hp <= 0)
-            {
-                IsDead = true;
-                IsActive = false;
-                if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
-                GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.4f, new Color(1f, 0.85f, 0.35f), 6.0f, 0.7f);
-                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.5f, new Color(1f, 0.82f, 0.35f), 32, 7.5f, 0.18f);
-                OriFollowCamera.Instance?.Shake(0.32f, 0.35f);
-                GameManager.Instance?.HandleBossDefeated();
-                gameObject.SetActive(false);
-            }
-            return true;
-        }
-
-        private static string FormatCardName(BossAttackCardType c)
+        private static string Advice(BossAttackCardType c)
         {
             switch (c)
             {
-                case BossAttackCardType.QuickSlashLunge: return "Quick Slash Lunge (50%)";
-                case BossAttackCardType.SilenceWave: return "Silence Wave (33.3% — Jump!)";
-                case BossAttackCardType.HeavyArmorSlam: return "HEAVY ARMOR SLAM (16.7% — 2 DMG!)";
-                default: return c.ToString();
+                case BossAttackCardType.QuickSlashLunge: return "*Quick Slash*   Leave the light, then strike back";
+                case BossAttackCardType.SilenceWave: return "*Silence Wave*   Jump over it, or slash it back with [J]";
+                case BossAttackCardType.HeavyArmorSlam: return "*Heavy Slam*   If it misses, he is wide open";
+                case BossAttackCardType.TwinSlash: return "*Twin Slash*   He comes back on the next beat";
+                case BossAttackCardType.FallingNotes: return "*Falling Notes*   Keep moving. He cannot guard now";
+                case BossAttackCardType.WavePair: return "*Two Waves*   Slash them back with [J]";
+                default: return "*Leap*   Get clear. If he misses, he is wide open";
             }
         }
 
-        private void TintBody(Color c)
+        private string _advice = ""; private float _sayFor;
+        private void Say(string s, float seconds = 0f) { CurrentDeckStatus = s; _sayFor = seconds; GameManager.Instance?.NotifyStateChanged(); }
+
+        // ==================== RUNNING ====================
+        public void ActivateBoss(bool goldHarmonyShatteredArmor = false)
         {
-            if (bodyRenderers == null) return;
-            for (int i = 0; i < bodyRenderers.Length; i++)
+            if (IsDead) return;
+            IsActive = true; _deck.Clear(); SetArmor(goldHarmonyShatteredArmor ? 0 : 4);
+            if (goldHarmonyShatteredArmor)
             {
-                if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = c; continue; }
-                if (_matInstances == null || i >= _matInstances.Length || _matInstances[i] == null) continue;
-                var mats = _matInstances[i];
-                for (int s = 0; s < mats.Length; s++)
-                {
-                    if (mats[s] == null) continue;
-                    if (mats[s].HasProperty("_BaseColor")) mats[s].SetColor("_BaseColor", c);
-                    else mats[s].color = c;
-                }
+                GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.6f, Gold, 5.0f, 0.55f);
+                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.6f, Gold, 24, 6.2f);
+            }
+            if (ArpeggioSession.ReachedSecondMovement) { SecondMovement = true; _hp = maxHp / 2; SetArmor(4); ArpeggioMusicManager.Instance?.RaiseDuel(); }
+            Say(HasShield ? ArmorLine : "Your song broke his *Silence Armor*");
+            Begin(Fight(1.6f));
+        }
+
+        private const string ArmorLine = "*Silence Armor*   Only a Chord Smash [Q] or a returned wave breaks it";
+
+        private void SetArmor(int hp)
+        {
+            var gm = GameManager.Instance; if (gm != null && !gm.IsAbilityUnlocked(AbilityType.ChordSmash)) hp = 0; // never armor that nobody can break
+            _shieldHp = hp; if (silenceShieldVisual != null) silenceShieldVisual.SetActive(hp > 0);
+        }
+
+        private void Begin(IEnumerator what) { _run.Clear(); _run.Push(what); }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            Paint(dt);
+            if (!IsActive || IsDead || GameManager.Instance != null && !GameManager.Instance.IsGameplayActive || dt <= 0f) return;
+            if (_player == null) { _player = FindAnyObjectByType<SamuraiCatController>(); if (_player == null) return; }
+
+            if (_sayFor > 0f && (_sayFor -= dt) <= 0f) Say(HasShield ? ArmorLine : _advice);
+            float px = _player.transform.position.x; _playerVx = Mathf.Lerp(_playerVx, (px - _playerX) / dt, 1f - Mathf.Exp(-8f * dt)); _playerX = px;
+            for (int i = _side.Count - 1; i >= 0; i--) if (!_side[i].MoveNext()) _side.RemoveAt(i);
+            while (_run.Count > 0)
+            {
+                var top = _run.Peek(); if (!top.MoveNext()) { if (_run.Count > 0 && _run.Peek() == top) _run.Pop(); continue; }
+                if (top.Current is IEnumerator inner) { _run.Push(inner); continue; }
+                break;
+            }
+
+            if (_motion != null) { _motion.Windup = _windup; _motion.kneel = Mathf.MoveTowards(_motion.kneel, _kneel, dt * 5f); }
+            if (SecondMovement && !IsChanging && (_embers -= dt) <= 0f)
+            {
+                _embers = 0.22f; GameFeelManager.Instance?.SpawnSparkBurst(transform.position + new Vector3(Random.Range(-0.9f, 0.9f), Random.Range(0.4f, 2.8f), -0.5f), new Color(1f, 0.32f, 0.72f), 1, 2.2f, 0.12f);
             }
         }
 
-        private void RestoreColors()
+        private static IEnumerator For(float seconds, Action<float> tick = null)
         {
-            if (bodyRenderers == null || _origColors == null) return;
-            for (int i = 0; i < bodyRenderers.Length && i < _origColors.Length; i++)
+            for (float t = 0f; t < seconds;) { t += Time.deltaTime; tick?.Invoke(Mathf.Clamp01(t / seconds)); yield return null; }
+        }
+
+        /// <summary>At least this long, and then until the music's next beat.</summary>
+        private static float Beat(float atLeast, bool half = true) => ArpeggioMusicManager.Instance != null ? ArpeggioMusicManager.Instance.UntilBeat(atLeast, half) : atLeast;
+
+        private float X => transform.position.x;
+        private void Place(float x, float lift = 0f) { x = Mathf.Clamp(x, arenaMinX, arenaMaxX); transform.position = new Vector3(x, DangerMark.Ground(x, FloorY) + lift, 0f); }
+        private float Side => _player.transform.position.x >= X ? 1f : -1f;
+        private void Face(float side, float speed = 12f) => transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, side > 0f ? 90f : -90f, 0f), Time.deltaTime * speed);
+
+        private DangerMark Mark(float a, float b, int dir, Color c, float height = 0.60f) { _marks.RemoveAll(m => m == null); var mark = DangerMark.Show(a, b, dir, c, height); _marks.Add(mark); return mark; }
+
+        private bool Hit(DangerMark m, int damage, float height)
+        {
+            if (_player == null || !m.Covers(_player.transform.position.x) || _player.transform.position.y - DangerMark.Ground(_player.transform.position.x, FloorY) > height) return false;
+            _player.TakeDamage(damage); return true;
+        }
+
+        // ==================== THE DUEL ====================
+        private IEnumerator Fight(float first)
+        {
+            yield return Rest(first);
+            while (true)
             {
-                if (bodyRenderers[i] is SpriteRenderer sr) { sr.color = Color.white; continue; }
-                if (_matInstances == null || i >= _matInstances.Length || _matInstances[i] == null || _origColors[i] == null) continue;
-                var mats = _matInstances[i];
-                for (int s = 0; s < mats.Length && s < _origColors[i].Length; s++)
+                var card = Draw(); _advice = Advice(card); if (!HasShield) Say(_advice);
+                switch (card)
                 {
-                    if (mats[s] == null) continue;
-                    if (mats[s].HasProperty("_BaseColor")) mats[s].SetColor("_BaseColor", _origColors[i][s]);
-                    else mats[s].color = _origColors[i][s];
+                    case BossAttackCardType.QuickSlashLunge: yield return Slash(0.70f); break;
+                    case BossAttackCardType.SilenceWave: yield return Waves(1); break;
+                    case BossAttackCardType.HeavyArmorSlam: yield return Slam(); break;
+                    case BossAttackCardType.TwinSlash: yield return Slash(0.62f); yield return Slash(0.52f); break;
+                    case BossAttackCardType.FallingNotes: yield return Notes(); break;
+                    case BossAttackCardType.WavePair: yield return Waves(2); break;
+                    default: yield return Leap(); break;
                 }
+                yield return Rest(SecondMovement ? 0.75f : 1.15f);
             }
+        }
+
+        private IEnumerator Rest(float seconds)
+        {
+            float speed = moveSpeed * (SecondMovement ? 1.35f : 1f);
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                Face(Side); if (Mathf.Abs(_player.transform.position.x - X) > 3.6f) Place(X + Side * speed * Time.deltaTime); yield return null;
+            }
+        }
+
+        private IEnumerator Draw(float seconds, float side, DangerMark mark, Color tint)
+        {
+            yield return For(seconds, u => { Face(side, 20f); mark.Fill(u); _windup = Mathf.Clamp01(u * 1.5f); _tint = tint; _tintAmount = u * 0.55f; });
+            _windup = 0f; _tintAmount = 0f; mark.Strike();
+        }
+
+        private IEnumerator Slash(float atLeast)
+        {
+            float side = Side, from = X, to = Mathf.Clamp(from + side * 3.6f, arenaMinX, arenaMaxX);
+            var mark = Mark(from - side * 0.5f, to + side * 2.5f, (int)side, Violet); yield return Draw(Beat(atLeast), side, mark, Violet);
+            _motion?.Strike(1, 0.36f); ArpeggioMusicManager.Instance?.PlayRaiderSwing(0); SlashArc.Show(transform.position + new Vector3(side * 2.2f, 1.5f, 0f), side, 2.9f, Violet, 0.28f, true, -8f, 0.72f, 0.46f); GameFeelManager.Instance?.Dust(transform.position, -side, 8, 0.8f, 3.4f); OriFollowCamera.Instance?.Shake(0.10f, 0.10f);
+            Hit(mark, 1, 1.7f); // only on the beat, when the light is full
+            yield return For(0.12f, u => Place(Mathf.Lerp(from, to, u)));
+        }
+
+        private IEnumerator Waves(int count)
+        {
+            float side = Side;
+            for (int i = 0; i < count; i++)
+            {
+                if (i > 0) side = Side;
+                var mark = Mark(X + side * 1.0f, side > 0f ? arenaMaxX + 2f : arenaMinX - 2f, (int)side, Ice, 0.30f); yield return Draw(Beat(i == 0 ? 0.72f : 0.50f), side, mark, Ice);
+                _motion?.Strike(0, 0.34f); Vector3 at = transform.position + new Vector3(side * 0.6f, 0.85f, 0f);
+                Projectile.SpawnWave(at, side, 14f, Ice, waveMesh); GameFeelManager.Instance?.SpawnSoundRing(at, Ice, 2.8f, 0.38f); ArpeggioMusicManager.Instance?.PlayHush(0.35f); OriFollowCamera.Instance?.Shake(0.12f, 0.12f);
+                yield return For(0.16f);
+            }
+            yield return For(0.45f);
+        }
+
+        private IEnumerator Slam()
+        {
+            float side = Side, c = X + side * 2.3f; var mark = Mark(c - 3.1f, c + 3.1f, 0, Red, 0.85f); yield return Draw(Beat(1.0f), side, mark, Red);
+            _motion?.Strike(2, 0.48f); yield return Land(mark, c);
+        }
+
+        private IEnumerator Leap()
+        {
+            float side = Side, from = X, to = Mathf.Clamp(_player.transform.position.x + Mathf.Clamp(_playerVx * 0.25f, -2f, 2f), arenaMinX, arenaMaxX), wait = Beat(1.25f), air = 0.52f;
+            var mark = Mark(to - 3.3f, to + 3.3f, 0, Red, 0.85f);
+            yield return For(wait, u =>
+            {
+                float t = u * wait; Face(side, 20f); mark.Fill(u); _tint = Red; _tintAmount = u * 0.55f; float k = Mathf.Clamp01((t - (wait - air)) / air); _windup = k > 0f ? 1f : Mathf.Clamp01(u * 2f); _kneel = k > 0f ? 0f : 0.45f;
+                if (k > 0f) Place(Mathf.Lerp(from, to, k), Mathf.Sin(k * Mathf.PI) * 5.2f);
+            });
+            _windup = 0f; _tintAmount = 0f; Place(to); mark.Strike(); _motion?.Strike(2, 0.42f); yield return Land(mark, to);
+        }
+
+        private IEnumerator Land(DangerMark mark, float x)
+        {
+            Vector3 at = new Vector3(x, DangerMark.Ground(x, FloorY) + 0.3f, 0f);
+            GameFeelManager.Instance?.SpawnSoundRing(at, Red, 4.6f, 0.45f); GameFeelManager.Instance?.SpawnSparkBurst(at, new Color(1f, 0.44f, 0.32f), 22, 6.8f, 0.15f); GameFeelManager.Instance?.Dust(at, 0f, 20, 1.2f, 6f); ArpeggioMusicManager.Instance?.PlaySlam(); OriFollowCamera.Instance?.Shake(0.30f, 0.26f);
+            if (Hit(mark, 2, 1.9f)) { yield return For(0.9f); yield break; }
+            // Missed: the blade is stuck and he is on one knee.
+            IsStaggered = true; _kneel = 1f; if (!HasShield) Say("*He is wide open!*   Every blow counts double");
+            yield return For(SecondMovement ? 2.0f : 2.3f, u => { _tint = Gold; _tintAmount = 0.30f + 0.12f * Mathf.Sin(u * 26f); });
+            IsStaggered = false; _kneel = 0f; _tintAmount = 0f; yield return For(0.35f);
+        }
+
+        /// <summary>Dark notes fall where the cat is heading, one every half beat.</summary>
+        private IEnumerator Notes()
+        {
+            if (_motion != null) _motion.act = CharacterMotion.Act.Reach; yield return For(0.35f, u => Face(Side));
+            float fall = Beat(1.10f), step = ArpeggioMusicManager.Instance != null ? ArpeggioMusicManager.Instance.Beat : 0.7f;
+            for (int i = 0; i < 5; i++)
+            {
+                float x = _player.transform.position.x + (i == 0 ? 0f : Mathf.Clamp(_playerVx * 0.45f, -3.4f, 3.4f)); _side.Add(FallingNote(Mathf.Clamp(x, arenaMinX - 1.5f, arenaMaxX + 1.5f), fall, i));
+                if (i < 4) yield return For(step, u => { _tint = Violet; _tintAmount = 0.25f; });
+            }
+            yield return For(fall + 0.15f); Drop();
+        }
+
+        private void Drop() { if (_motion != null) _motion.act = CharacterMotion.Act.None; _tintAmount = 0f; _windup = 0f; }
+
+        private IEnumerator FallingNote(float x, float fall, int index)
+        {
+            float y = DangerMark.Ground(x, FloorY); var mark = Mark(x - 1.55f, x + 1.55f, 0, Violet);
+            var go = new GameObject("DarkNote"); _notes.Add(go); go.transform.localScale = Vector3.one * 1.5f; go.AddComponent<MeshFilter>().sharedMesh = noteMesh; var mr = go.AddComponent<MeshRenderer>(); mr.shadowCastingMode = ShadowCastingMode.Off;
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default")); mat.SetColor("_BaseColor", new Color(0.40f, 0.10f, 0.86f) * 1.25f); mr.sharedMaterial = mat;
+            for (float t = 0f; t < fall; t += Time.deltaTime)
+            {
+                float u = t / fall; mark.Fill(u); go.transform.position = new Vector3(x, y + 0.4f + 8.2f * (1f - u * u), 0f); go.transform.rotation = Quaternion.Euler(0f, t * 260f, 0f); yield return null;
+            }
+            mark.Strike(); Vector3 at = new Vector3(x, y + 0.5f, 0f); GameFeelManager.Instance?.SpawnSparkBurst(at, Violet, 12, 5f, 0.13f); GameFeelManager.Instance?.SpawnSoundRing(at, Violet, 1.7f, 0.3f); OriFollowCamera.Instance?.Shake(0.09f, 0.08f);
+            ArpeggioMusicManager.Instance?.PlayTick(index); Hit(mark, 1, 1.8f); Destroy(mat); Destroy(go);
+        }
+
+        // ==================== SECOND MOVEMENT ====================
+        private void ClearAttacks()
+        {
+            foreach (var m in _marks) if (m != null) m.Dismiss(); _marks.Clear(); foreach (var n in _notes) if (n != null) Destroy(n); _notes.Clear(); _side.Clear(); Projectile.ClearHostile();
+            IsStaggered = false; _kneel = 0f; Drop();
+        }
+
+        private IEnumerator TakeTheMusic()
+        {
+            var music = ArpeggioMusicManager.Instance; var feel = GameFeelManager.Instance; _deck.Clear(); Place(X);
+            Say(""); _kneel = 1f; music?.HushDuel(); music?.PlayHush(1.2f); feel?.HitStop(0.12f); OriFollowCamera.Instance?.Shake(0.3f, 0.4f);
+            for (int i = 0; i < 3; i++) { feel?.SpawnSoundRing(transform.position + Vector3.up * 1.6f, new Color(0.35f, 0.32f, 0.5f), 14f - i * 3f, 0.9f); yield return For(0.18f); }
+            GameManager.Instance?.ShowTitle("SILENCE", "The Guardian swallows the last sound."); Vector3 heart = transform.position + Vector3.up * 1.5f; _quiet = 1f; yield return For(2.3f, u => { Face(Side); Wave(true, heart, 48f * u * u); });
+
+            // Five voices came all this way with the cat. Now they answer.
+            NoteId[] voices = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La }; float half = 0.375f;
+            for (int i = 0; i < 5; i++)
+            {
+                music?.PlayNoteTone(voices[i], 1.15f); Vector3 at = _player.transform.position + Vector3.up * 1.1f; feel?.SpawnSoundRing(at, Gold, 1.6f + i * 0.9f, 0.6f); feel?.SpawnSparkBurst(at, Gold, 6 + i * 2, 4f + i * 0.6f, 0.12f);
+                _player.GainEnergy(1); if (i % 2 == 0) _player.Heal(1); float r0 = i * 1.8f, r1 = (i + 1) * 1.8f; yield return For(half, u => { Face(Side); Wave(false, _player.transform.position + Vector3.up, Mathf.Lerp(r0, r1, 1f - (1f - u) * (1f - u))); });
+            }
+            Vector3 song = _player.transform.position + Vector3.up; _side.Add(For(0.9f, u => { Wave(false, song, 9f + 45f * u * u); if (u >= 1f) { _quiet = 0f; Hush.Clear(); } }));
+            _kneel = 0f; SecondMovement = true; ArpeggioSession.ReachedSecondMovement = true; SetArmor(4); music?.RaiseDuel(); music?.PlayChordSmash(); feel?.SpawnSoundRing(transform.position + Vector3.up * 1.6f, new Color(1f, 0.30f, 0.66f), 9f, 0.7f); feel?.SpawnSparkBurst(transform.position + Vector3.up * 1.6f, new Color(1f, 0.32f, 0.70f), 34, 8f, 0.17f); OriFollowCamera.Instance?.Shake(0.34f, 0.4f);
+            if (_motion != null) _motion.act = CharacterMotion.Act.Reach; Say(HasShield ? ArmorLine : "The voices are with you"); yield return For(0.8f, u => Face(Side)); Drop(); IsChanging = false;
+            yield return Fight(0.7f);
+        }
+
+        // ==================== TAKING DAMAGE ====================
+        /// <summary>breaksShield: Chord Smash and returned waves, two points of armor each.</summary>
+        public bool TakeDamage(int dmg, bool breaksShield)
+        {
+            if (!IsActive || IsDead) return false; var music = ArpeggioMusicManager.Instance; var feel = GameFeelManager.Instance; Vector3 chest = transform.position + Vector3.up * 1.5f;
+            if (IsChanging) { music?.PlayShieldClang(); feel?.SpawnSparkBurst(chest, Color.white, 6, 3.4f, 0.10f); return false; }
+            if (_shieldHp > 0)
+            {
+                music?.PlayShieldClang(); if (!breaksShield) { feel?.SpawnSparkBurst(chest, Color.white, 8, 3.6f, 0.11f); Say(ArmorLine); return false; }
+                SetArmor(Mathf.Max(0, _shieldHp - 2)); music?.PlayGuardBreak(); feel?.SpawnSparkBurst(chest, Gold, 20, 6.2f); if (HasShield) Say("*Silence Armor* is cracked   Once more!", 1.8f); else { feel?.SpawnSoundRing(chest, Gold, 5f, 0.5f); Say("*Silence Armor* is broken!", 1.4f); }
+                return true;
+            }
+
+            int half = maxHp / 2, before = _hp; _hp = Mathf.Max(SecondMovement ? 0 : half, _hp - dmg * (IsStaggered ? 2 : 1));
+            _motion?.Hurt(); _flashTimer = 0.10f; { float from = _player != null && _player.transform.position.x > X ? -1f : 1f; music?.PlayEnemyHit(IsStaggered || dmg >= 3); feel?.Hit(chest - Vector3.right * from * 0.8f, from, IsStaggered ? Gold : new Color(1f, 0.65f, 0.85f), IsStaggered || dmg >= 3); feel?.Petals(chest, 4, 3.4f, from); } GameManager.Instance?.NotifyStateChanged();
+            if (!SecondMovement && _hp <= half && before > half) { IsChanging = true; ClearAttacks(); Begin(TakeTheMusic()); }
+            else if (_hp <= 0) StartCoroutine(Fall());
+            return true;
+        }
+
+        private IEnumerator Fall()
+        {
+            IsDead = true; ClearAttacks(); _run.Clear(); var feel = GameFeelManager.Instance; Vector3 chest = transform.position + Vector3.up * 1.4f; if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
+            GameManager.Instance?.NotifyStateChanged(); feel?.SlowMotion(0.22f, 1.5f); feel?.SpawnSoundRing(chest, Gold, 8.0f, 0.7f); feel?.SpawnSparkBurst(chest, Gold, 36, 8f, 0.18f); OriFollowCamera.Instance?.Shake(0.34f, 0.3f); ArpeggioMusicManager.Instance?.PlayGateUnseal();
+            for (float t = 0f; t < 1.7f; t += Time.unscaledDeltaTime) { if (_motion != null) _motion.kneel = Mathf.MoveTowards(_motion.kneel, 1f, Time.unscaledDeltaTime * 1.6f); yield return null; }
+            IsActive = false; GameManager.Instance?.HandleBossDefeated(); gameObject.SetActive(false);
+        }
+
+        // ==================== LOOKS ====================
+        private void Paint(float dt)
+        {
+            _flashTimer -= dt; Color add = _flashTimer > 0f ? Color.white * 1.6f : _tint; float k = _flashTimer > 0f ? 0.85f : _tintAmount;
+            if (_flashTimer <= 0f && _tintAmount <= 0f && SecondMovement && !IsDead) { add = new Color(1f, 0.30f, 0.62f); k = 0.16f + 0.05f * Mathf.Sin(Time.time * 3f); }
+            for (int i = 0; i < _mats.Length; i++) if (_mats[i] != null) for (int s = 0; s < _mats[i].Length; s++) if (_mats[i][s] != null && _mats[i][s].HasProperty("_BaseColor")) _mats[i][s].SetColor("_BaseColor", Color.Lerp(_origColors[i][s], add, k));
+            if (aura != null) { aura.color = Color.Lerp(aura.color, SecondMovement ? new Color(1f, 0.26f, 0.58f) : new Color(0.76f, 0.42f, 1f), dt * 3f); aura.intensity = _auraBase * (SecondMovement ? 2.1f : 1f) * (1f - _quiet * 0.7f); }
         }
     }
 }

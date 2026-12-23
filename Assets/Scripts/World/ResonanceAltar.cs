@@ -5,7 +5,7 @@ namespace Arpeggio
 {
     /// <summary>
     /// Final 4-Pedestal Resonance Altar behind Shogun Kurokiba.
-    /// Once the Warlord falls, plays an ascending Do -> Mi -> Sol -> Si audio/visual preview.
+    /// Once the Warlord falls, plays an ascending Re -> Mi -> Sol -> La audio/visual preview.
     /// Each correct key [1-4] draws that note visually out of the Samurai Cat's backpack sack
     /// onto its pedestal until the full Arpeggio awakens the Great Sakura Tree!
     /// </summary>
@@ -55,7 +55,7 @@ namespace Arpeggio
         {
             if (!_active || _done) return;
             if (other.TryGetComponent<SamuraiCatController>(out var cat))
-                cat.SetNearbyInteractable(this, "[1] Do   [2] Mi   [3] Sol   [4] Si   •   [E] Replay Melody");
+                cat.SetNearbyInteractable(this, "[1] Re   [2] Mi   [3] Sol   [4] La   •   [E] Replay Melody");
         }
 
         private void OnTriggerExit(Collider other)
@@ -99,11 +99,11 @@ namespace Arpeggio
             }
             else
             {
-                ArpeggioMusicManager.Instance?.PlayDissonance();
+                ArpeggioMusicManager.Instance?.PlayMiss();
                 _nextStep = 0;
                 ResetVisuals();
                 player.TakeDamage(1, true);
-                GameManager.Instance?.ShowSubtleToast("Dissonant order — play [1] Do -> [2] Mi -> [3] Sol -> [4] Si", 2.8f);
+                GameManager.Instance?.ShowSubtleToast("Dissonant order — play [1] Re -> [2] Mi -> [3] Sol -> [4] La", 2.8f);
             }
         }
 

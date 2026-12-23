@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace Arpeggio
 {
@@ -29,7 +28,7 @@ namespace Arpeggio
         [SerializeField] private float fallGravityMultiplier = 1.28f;
         [SerializeField] private float coyoteTime = 0.13f;
         [SerializeField] private float jumpBufferTime = 0.13f;
-        [SerializeField] private float fallRespawnY = -6.5f;
+        [SerializeField] private float maxFallBelowSafe = 22f;
 
         [Header("Combat Abilities")]
         [SerializeField] private float slashRange = 2.5f;
@@ -46,26 +45,40 @@ namespace Arpeggio
         [Header("Rig & Backpack Sack Links")]
         [SerializeField] private Transform backpackSackTransform;
         [SerializeField] private Renderer backpackSackRenderer;
-        [SerializeField] private SamuraiCatAnimator catAnimator;
-        [SerializeField] private Mesh slashArcMesh;
-        [SerializeField] private Material glowVfxMat;
+        [SerializeField] private CharacterMotion catAnimator;
 
         public int LifeCells { get; private set; }
-        public int MaxLifeCells => maxLifeCells;
+        public int MaxLifeCells => Mathf.Min(10, maxLifeCells + ArpeggioSession.Count("up_life"));
         public int EnergyCells { get; private set; }
-        public int MaxEnergyCells => maxEnergyCells;
+        public int MaxEnergyCells => Mathf.Min(10, maxEnergyCells + ArpeggioSession.Count("up_energy"));
+
+        /// <summary>After a reward or lesson changed how much the cat can hold.</summary>
+        public void RefreshLimits(bool refill)
+        {
+            if (refill) { LifeCells = MaxLifeCells; EnergyCells = MaxEnergyCells; }
+            GameManager.Instance?.NotifyStateChanged();
+        }
         public float FacingSign => _facingSign;
         public bool IsDashing => _isDashing;
         public float CurrentSpeedX => _currentHorizVel;
+        public float VerticalVelocity => _verticalVel;
+        public bool IsCarried => _carrier != null;
+        public bool IsGrounded => _cc != null && _cc.isGrounded;
+        /// <summary>Raised after water, a pit or the spirit put the cat back on solid ground.</summary>
+        public event System.Action HazardRespawned;
 
         private CharacterController _cc;
         private Vector3 _lastSafePos;
+        private RideablePlatform _platform;
+        private bool _launched; // thrown by a bell, drum or pillow: full height without holding jump
+        private Transform _carrier;
         private float _facingSign = 1f;
         private float _currentHorizVel;
         private float _verticalVel;
         private float _coyoteTimer;
         private float _jumpBufferTimer;
         private bool _canDoubleJump;
+        private bool _thirdStep; // extra air jump taught by the master
         private bool _wasGrounded = true;
 
         private float _invulnTimer;
@@ -83,30 +96,34 @@ namespace Arpeggio
         private ChimeBounceBell _nearbyBounceBell;
         private Renderer[] _allRenderers;
 
-        public void ConfigureLinks(Transform sackT, Renderer sackR, SamuraiCatAnimator anim, Mesh slashMesh, Material glowMat)
+        public void ConfigureLinks(Transform sackT, Renderer sackR, CharacterMotion anim)
         {
             backpackSackTransform = sackT;
             backpackSackRenderer = sackR;
             catAnimator = anim;
-            slashArcMesh = slashMesh;
-            glowVfxMat = glowMat;
         }
 
         private void Awake()
         {
             _cc = GetComponent<CharacterController>();
-            LifeCells = maxLifeCells;
-            EnergyCells = Mathf.Clamp(startingEnergy, 0, maxEnergyCells);
+            LifeCells = MaxLifeCells;
+            EnergyCells = Mathf.Clamp(startingEnergy, 0, MaxEnergyCells);
             if (ArpeggioSession.HasSavedVitals)
             {
-                LifeCells = Mathf.Clamp(ArpeggioSession.SavedLifeCells, 1, maxLifeCells);
-                EnergyCells = Mathf.Clamp(ArpeggioSession.SavedEnergyCells, 0, maxEnergyCells);
+                LifeCells = Mathf.Clamp(ArpeggioSession.SavedLifeCells, 1, MaxLifeCells);
+                EnergyCells = Mathf.Clamp(ArpeggioSession.SavedEnergyCells, 0, MaxEnergyCells);
             }
             _lastSafePos = transform.position;
         }
 
         private void Start()
         {
+            var ribbon = GetComponentInChildren<TrailRenderer>(); // a breath of light behind the cat, not a solid band
+            if (ribbon != null)
+            {
+                ribbon.sharedMaterial = GameFeelManager.FxMaterial(ProceduralUiIcons.Streak.texture, 1.4f, 0.7f); ribbon.textureMode = LineTextureMode.Stretch; ribbon.startWidth = 0.55f; ribbon.endWidth = 0.15f; ribbon.time = 0.20f;
+                ribbon.startColor = new Color(0.55f, 0.90f, 1f, 0.26f); ribbon.endColor = new Color(0.55f, 0.90f, 1f, 0f);
+            }
             _allRenderers = GetComponentsInChildren<Renderer>();
             transform.rotation = Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f);
             GameManager.Instance?.NotifyStateChanged();
@@ -119,6 +136,11 @@ namespace Arpeggio
                 return;
 
             TickTimers();
+            if (_carrier != null)
+            {
+                transform.position = _carrier.position;
+                return;
+            }
             HandleMovementAndJump();
             HandleCombat();
             HandleInteractions();
@@ -170,11 +192,9 @@ namespace Arpeggio
 
         private void HandleMovementAndJump()
         {
-            var kb = Keyboard.current;
             float dt = Time.deltaTime;
 
-            bool jumpDown = kb != null && (kb.spaceKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame);
-            bool jumpHeld = kb != null && (kb.spaceKey.isPressed || kb.wKey.isPressed || kb.upArrowKey.isPressed);
+            bool jumpDown = GameInput.JumpDown, jumpHeld = GameInput.JumpHeld;
             if (jumpDown) _jumpBufferTimer = jumpBufferTime;
 
             // Arpeggio Bounce off nearby Chime Bell!
@@ -187,19 +207,14 @@ namespace Arpeggio
             if (_isDashing)
             {
                 _dashTimer -= dt;
-                _currentHorizVel = _facingSign * dashSpeed;
+                _currentHorizVel = _facingSign * dashSpeed; if (dt > 0f) GameFeelManager.Instance?.Streak(transform.position + Vector3.up * 0.9f, _facingSign, new Color(0.50f, 0.92f, 1f));
                 _cc.Move(new Vector3(_currentHorizVel, 0f, 0f) * dt);
                 LockZ();
                 if (_dashTimer <= 0f) _isDashing = false;
                 return;
             }
 
-            float inputX = 0f;
-            if (kb != null)
-            {
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) inputX += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) inputX -= 1f;
-            }
+            float inputX = GameInput.Move;
 
             if (Mathf.Abs(inputX) > 0.01f)
                 _facingSign = Mathf.Sign(inputX);
@@ -215,20 +230,33 @@ namespace Arpeggio
             {
                 if (!_wasGrounded)
                 {
-                    GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.08f, new Color(0.95f, 0.85f, 0.88f), 6, 2.4f, 0.10f);
+                    float force = Mathf.InverseLerp(-4f, -22f, _verticalVel); // soft steps down stay quiet
+                    if (_verticalVel < -4f) { ArpeggioMusicManager.Instance?.PlayLand(force); GameFeelManager.Instance?.Dust(transform.position, 0f, 4 + Mathf.RoundToInt(force * 6f), 0.45f + force * 0.3f, 1.6f + force * 2f); }
+                    _stride = 0f;
                 }
                 if (_verticalVel < 0f) _verticalVel = -5.5f; // Hug smooth mountain slopes cleanly!
                 _coyoteTimer = coyoteTime;
                 _canDoubleJump = true;
-                if (transform.position.y > -2.5f)
-                    _lastSafePos = new Vector3(transform.position.x, transform.position.y, 0f);
+                _thirdStep = ArpeggioSession.Count("up_step") > 0;
+                ReadGround();
+                float pace = Mathf.Abs(_currentHorizVel);
+                if (pace > 1f && !_isDashing && (_stride += pace * dt) > (pace > 7f ? 2.3f : 1.5f)) { _stride = 0f; ArpeggioMusicManager.Instance?.PlayStep(); if (pace > 7f) GameFeelManager.Instance?.Dust(transform.position, -Mathf.Sign(_currentHorizVel), 1, 0.34f, 1.2f); }
             }
             else
             {
-                float gMult = _verticalVel < 0f ? fallGravityMultiplier : (!jumpHeld ? 1.85f : 1f);
+                _platform = null;
+                if (_verticalVel <= 0f) _launched = false;
+                float gMult = _verticalVel < 0f ? fallGravityMultiplier : (!jumpHeld && !_launched ? 1.85f : 1f);
                 _verticalVel += gravity * gMult * dt;
             }
             _wasGrounded = grounded;
+
+            // Ride along with boats before our own step.
+            if (_platform != null && _platform.FrameDelta != Vector3.zero)
+            {
+                Physics.SyncTransforms();
+                _cc.Move(_platform.FrameDelta);
+            }
 
             // Ground jump / Coyote jump
             if (_jumpBufferTimer > 0f && _coyoteTimer > 0f)
@@ -237,21 +265,93 @@ namespace Arpeggio
                 _jumpBufferTimer = 0f;
                 _coyoteTimer = 0f;
                 ArpeggioMusicManager.Instance?.PlayHarmonicJump(false);
-                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.1f, new Color(0.85f, 0.94f, 1f), 6, 2.8f, 0.11f);
+                GameFeelManager.Instance?.Dust(transform.position, 0f, 5, 0.42f, 1.9f);
             }
             // Ori-style Double Jump!
-            else if (jumpDown && !grounded && _canDoubleJump)
+            else if (jumpDown && !grounded && (_canDoubleJump || _thirdStep))
             {
-                _canDoubleJump = false;
+                if (_canDoubleJump) _canDoubleJump = false; else _thirdStep = false;
                 _jumpBufferTimer = 0f;
                 _verticalVel = doubleJumpVelocity;
+                _launched = false;
+                catAnimator?.Flip();
                 ArpeggioMusicManager.Instance?.PlayHarmonicJump(true);
                 GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 0.2f, new Color(0.55f, 0.95f, 1f), 1.45f, 0.30f);
-                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.2f, new Color(1f, 0.86f, 0.92f), 8, 3.2f, 0.11f);
+                GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.2f, new Color(1f, 0.86f, 0.92f), 8, 3.2f, 0.11f); GameFeelManager.Instance?.Petals(transform.position, 4, 2.2f);
             }
 
             _cc.Move(new Vector3(_currentHorizVel, _verticalVel, 0f) * dt);
             LockZ();
+        }
+
+        /// <summary>Finds what the cat stands on. Only solid, still ground well inside its edges becomes a respawn point.</summary>
+        private void ReadGround()
+        {
+            _platform = null;
+            if (!GroundBelow(0f, out var hit)) return;
+            _platform = hit.collider.GetComponentInParent<RideablePlatform>();
+            if (_platform != null)
+            {
+                _platform.OnStoodOn(this);
+                return;
+            }
+            if (GroundBelow(-1.1f, out var left) && GroundBelow(1.1f, out var right)
+                && left.collider.GetComponentInParent<RideablePlatform>() == null && right.collider.GetComponentInParent<RideablePlatform>() == null)
+                _lastSafePos = new Vector3(transform.position.x, transform.position.y, 0f);
+        }
+
+        private bool GroundBelow(float offsetX, out RaycastHit best)
+        {
+            best = default;
+            float nearest = float.PositiveInfinity;
+            var origin = transform.position + new Vector3(offsetX, 1.2f, 0f);
+            foreach (var hit in Physics.RaycastAll(origin, Vector3.down, 2.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider is CharacterController || hit.transform.IsChildOf(transform) || hit.distance >= nearest) continue;
+                if (hit.collider.TryGetComponent<BeastEnemyController>(out _)) continue;
+                nearest = hit.distance;
+                best = hit;
+            }
+            return nearest < float.PositiveInfinity;
+        }
+
+        /// <summary>Thrown up by a pillow or drum. Double Jump and Dash come back, like on a chime bell.</summary>
+        public void Bounce(float upVelocity)
+        {
+            _verticalVel = upVelocity;
+            _launched = true;
+            _coyoteTimer = 0f;
+            _jumpBufferTimer = 0f;
+            _canDoubleJump = true;
+            _dashCd = 0f;
+            _isDashing = false;
+            _platform = null;
+        }
+
+        public void BeginCarried(Transform seat)
+        {
+            _carrier = seat;
+            _isDashing = false;
+            _verticalVel = 0f;
+            _currentHorizVel = 0f;
+            _platform = null;
+            _cc.enabled = false;
+        }
+
+        public void EndCarried(Vector3 landing)
+        {
+            _carrier = null;
+            TeleportAndRestore(landing, LifeCells, EnergyCells);
+        }
+
+        /// <summary>Costs one Life and returns the cat to the last solid ground.</summary>
+        public void HazardRespawn()
+        {
+            if (_carrier != null) return;
+            TakeDamage(1, true);
+            if (LifeCells <= 0) return;
+            TeleportAndRestore(_lastSafePos, LifeCells, EnergyCells);
+            HazardRespawned?.Invoke();
         }
 
         private void PerformArpeggioBounce(ChimeBounceBell bell)
@@ -261,6 +361,7 @@ namespace Arpeggio
             _canDoubleJump = true; // Resets double jump for seamless aerial chaining!
             _dashCd = 0f;          // Resets dash too!
             _verticalVel = bell.BounceUpVelocity;
+            _launched = true;
             _currentHorizVel = _facingSign * runSpeed * 1.15f;
             bell.TriggerRing();
             GameFeelManager.Instance?.HitStop(0.035f);
@@ -280,44 +381,44 @@ namespace Arpeggio
 
         private void HandleCombat()
         {
-            var mouse = Mouse.current;
-            var kb = Keyboard.current;
             var gm = GameManager.Instance;
 
-            bool slash = (mouse != null && mouse.leftButton.wasPressedThisFrame) || (kb != null && kb.jKey.wasPressedThisFrame);
-            if (slash && _slashCd <= 0f) PerformKatanaSlash();
+            if (GameInput.SlashDown && _slashCd <= 0f) PerformKatanaSlash();
 
             // Exact Group 6 Brief Keybinds: Spirit Arc = RMB / K, Wind Dash = Shift / L
-            bool dash = kb != null && (kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame || kb.lKey.wasPressedThisFrame);
-            if (dash && _dashCd <= 0f)
+            if (GameInput.DashDown && _dashCd <= 0f)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.WindDash))
-                    gm.ShowSubtleToast("Wind Dash locked — visit the Spring Shrine.", 2.0f);
+                    gm.ShowSubtleToast("Wind Dash locked — find its shrine on the lake island.", 2.0f);
                 else
                     TryWindDash();
             }
 
-            bool arc = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (kb != null && kb.kKey.wasPressedThisFrame);
-            if (arc && _arcCd <= 0f)
+            if (GameInput.ArcDown && _arcCd <= 0f)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.SpiritArc))
-                    gm.ShowSubtleToast("Spirit Arc locked — visit the Chime Gorge Shrine.", 2.0f);
+                    gm.ShowSubtleToast("Spirit Arc locked — find its shrine in the Waterfall Temple.", 2.0f);
                 else
                     TrySpiritArc();
             }
 
-            if (kb != null && kb.qKey.wasPressedThisFrame && _smashCd <= 0f)
+            if (GameInput.SmashDown && _smashCd <= 0f)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.ChordSmash))
-                    gm.ShowSubtleToast("Chord Smash locked — visit the Lantern Terrace Shrine.", 2.0f);
+                    gm.ShowSubtleToast("Chord Smash locked — find its shrine past the Bamboo Pass.", 2.0f);
                 else
                     TryChordSmash();
             }
         }
 
+        private float _slashedAt = -9f, _stride; private bool _toldBeat;
+        public bool SlashedJustNow => Time.time - _slashedAt < 0.18f;
+        /// <summary>Sends a wave of silence back as a note. It gives a little life back too.</summary>
+        public void AnswerWave(Projectile wave) { bool arrow = wave.IsArrow; wave.Answer(_facingSign); GainEnergy(1); if (!arrow) Heal(1); }
+
         private void PerformKatanaSlash()
         {
-            _slashCd = slashCooldown;
+            _slashCd = slashCooldown; _slashedAt = Time.time;
             _comboStep = (_comboStep + 1) % 3;
             _comboResetTimer = 0.7f;
 
@@ -325,49 +426,73 @@ namespace Arpeggio
             if (!_cc.isGrounded && _verticalVel < 1.5f)
                 _verticalVel = Mathf.Max(_verticalVel, 2.2f);
 
-            catAnimator?.TriggerSlashAnim(_comboStep);
+            catAnimator?.Strike(_comboStep, 0.24f);
             ArpeggioMusicManager.Instance?.PlayKatanaSlash(_comboStep);
 
             Vector3 dir = new Vector3(_facingSign, 0f, 0f);
             Vector3 hitCenter = transform.position + Vector3.up * 0.9f + dir * (slashRange * 0.55f);
-            SpawnSlashVisual(hitCenter, _facingSign, _comboStep);
+            bool last = _comboStep == 2, down = _comboStep == 0, golden = last || ArpeggioMusicManager.Instance != null && ArpeggioMusicManager.Instance.InTime();
+            SlashArc.Show(transform.position + new Vector3(_facingSign * 0.45f, 0.98f, 0f), _facingSign, last ? 2.35f : 1.95f, golden ? new Color(1f, 0.80f, 0.36f) : new Color(0.46f, 0.86f, 1f), last ? 0.26f : 0.20f, down, last ? 0f : down ? -14f : 14f, last ? 1f : 0.66f, last ? 0.60f : 0.48f, last ? 214f : 168f).transform.SetParent(transform, true);
 
             // Chapter 11 Harmonic Critical Hit (1d4): 25% normal (1/4) -> 50% (1/2) in Boss duel with Gold Harmony!
             float critChance = (GameManager.Instance != null && GameManager.Instance.IsGoldHarmonyBossBuffActive) ? 0.50f : 0.25f;
             bool isHarmonicCrit = Random.value < critChance;
-            int slashDmg = isHarmonicCrit ? 2 : 1;
+            int slashDmg = (isHarmonicCrit ? 2 : 1) + (_comboStep == 2 ? ArpeggioSession.Count("up_edge") : 0);
 
             bool landedHit = false;
+            IStrikeable struck = null;
+            float nearestThing = float.PositiveInfinity;
             Collider[] hits = Physics.OverlapSphere(hitCenter, slashRadius);
             for (int i = 0; i < hits.Length; i++)
             {
                 if (hits[i].TryGetComponent<BeastEnemyController>(out var enemy))
                 {
-                    if (enemy.TakeDamage(slashDmg, dir, false))
+                    if (!enemy.IsDead) GainEnergy(1); // a blocked Slash still builds Energy
+                    if (enemy.TakeDamage(slashDmg, dir, false, isHarmonicCrit || last))
                     {
                         landedHit = true;
-                        GainEnergy(1);
                     }
+                }
+                else if (hits[i].TryGetComponent<ResonanceBellTarget>(out var bell))
+                {
+                    if (bell.RingsToSlash) bell.RingTargetBell();
+                }
+                else if (hits[i].TryGetComponent<Projectile>(out var wave))
+                {
+                    if (wave.Answerable) AnswerWave(wave);
+                }
+                else if (hits[i].TryGetComponent<IStrikeable>(out var thing))
+                {
+                    // One strike, one note: only the closest thing answers.
+                    float d = Mathf.Abs(hits[i].bounds.center.x - (transform.position.x + dir.x * 1.0f));
+                    if (d < nearestThing) { nearestThing = d; struck = thing; }
                 }
                 else if (hits[i].TryGetComponent<WarlordBossController>(out var boss))
                 {
+                    if (boss.IsActive && !boss.IsDead) GainEnergy(1);
                     if (boss.TakeDamage(slashDmg, false))
                     {
                         landedHit = true;
-                        GainEnergy(1);
                     }
                 }
             }
 
+            if (struck != null)
+            {
+                struck.OnStruck(this);
+                GameFeelManager.Instance?.HitStop(0.03f);
+            }
             if (landedHit)
             {
                 if (isHarmonicCrit)
                 {
                     GameFeelManager.Instance?.SpawnSoundRing(hitCenter, new Color(1f, 0.86f, 0.28f), 2.8f, 0.35f);
-                    GameFeelManager.Instance?.SpawnSparkBurst(hitCenter, new Color(1f, 0.90f, 0.32f), 14, 5.5f, 0.14f);
-                    GameManager.Instance?.ShowSubtleToast("HARMONIC CRIT! (2 DMG)", 0.95f);
+                    ArpeggioMusicManager.Instance?.PlayCrit();
+                    if (GameManager.Instance != null && (GameManager.Instance.Boss == null || !GameManager.Instance.Boss.IsActive)) GameManager.Instance.ShowSubtleToast("Harmonic hit!", 0.95f);
                 }
-                GameFeelManager.Instance?.HitStop(isHarmonicCrit ? 0.05f : 0.03f);
+                GameFeelManager.Instance?.HitStop(isHarmonicCrit || last ? 0.070f : 0.042f); GameInput.Rumble(isHarmonicCrit || last ? 0.40f : 0.20f, 0.30f, 0.07f);
+                // A blow in time with the song raises a note and brings one more Energy.
+                if (ArpeggioMusicManager.Instance != null && ArpeggioMusicManager.Instance.InTime()) { GainEnergy(1); GameFeelManager.Instance?.Notes(hitCenter + Vector3.up * 0.9f, new Color(1f, 0.82f, 0.36f), 2); if (!_toldBeat) { _toldBeat = true; GameManager.Instance?.ShowSubtleToast("*In time with the song!*  Blows on the beat give more Energy", 2.8f); } }
                 OriFollowCamera.Instance?.Shake(isHarmonicCrit ? 0.16f : 0.11f, 0.10f);
             }
         }
@@ -380,20 +505,28 @@ namespace Arpeggio
                 return;
             }
             SpendEnergy(1);
-            _dashCd = dashCooldown;
+            _dashCd = dashCooldown * (1f - 0.24f * ArpeggioSession.Count("up_wind"));
             _isDashing = true;
             _dashTimer = dashDuration;
             _verticalVel = 0f;
             _invulnTimer = Mathf.Max(_invulnTimer, dashDuration + 0.1f);
 
             ArpeggioMusicManager.Instance?.PlayWindDash();
-            GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.8f, new Color(0.55f, 0.95f, 1f), 12, 5.2f, 0.13f);
+            GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.8f, new Color(0.55f, 0.95f, 1f), 10, 4.2f, 0.12f); GameFeelManager.Instance?.Dust(transform.position, -_facingSign, 7, 0.55f, 3f);
             OriFollowCamera.Instance?.Shake(0.08f, 0.08f);
+        }
+
+        /// <summary>Bells are the road, so ringing one is free when Energy is empty.</summary>
+        private bool BellInReach()
+        {
+            foreach (var bell in Object.FindObjectsByType<ResonanceBellTarget>())
+                if (!bell.IsRung && (bell.transform.position - transform.position).sqrMagnitude < 13f * 13f) return true;
+            return false;
         }
 
         private void TrySpiritArc()
         {
-            if (EnergyCells < 1)
+            if (EnergyCells < 1 && !BellInReach())
             {
                 GameManager.Instance?.ShowSubtleToast("Need 1 Energy — strike enemies to recharge.", 1.8f);
                 return;
@@ -403,7 +536,18 @@ namespace Arpeggio
 
             ArpeggioMusicManager.Instance?.PlaySpiritArc();
             Vector3 spawn = transform.position + Vector3.up * 1.05f + new Vector3(_facingSign * 0.85f, 0f, 0f);
-            var proj = Projectile.Spawn(spawn, new Vector3(_facingSign, 0f, 0f), arcSpeed, 1, true, new Color(0.45f, 0.95f, 1f));
+            Vector3 aim = Vector3.right * _facingSign;
+            float nearestBell = 13f * 13f;
+            foreach (var bell in Object.FindObjectsByType<ResonanceBellTarget>())
+            {
+                Vector3 delta = bell.transform.position - spawn;
+                if (!bell.IsRung && delta.sqrMagnitude < nearestBell && delta.x * _facingSign >= -0.5f)
+                {
+                    aim = delta.normalized;
+                    nearestBell = delta.sqrMagnitude;
+                }
+            }
+            Projectile.Spawn(spawn, aim, arcSpeed, 1 + ArpeggioSession.Count("up_arc"), true, new Color(0.45f, 0.95f, 1f));
             GameFeelManager.Instance?.SpawnSparkBurst(spawn, new Color(0.55f, 0.95f, 1f), 6, 3.2f, 0.10f);
         }
 
@@ -420,7 +564,7 @@ namespace Arpeggio
             ArpeggioMusicManager.Instance?.PlayChordSmash();
             Vector3 center = transform.position + Vector3.up * 0.6f;
             GameFeelManager.Instance?.SpawnSoundRing(center, new Color(1f, 0.84f, 0.32f), smashRadius, 0.45f);
-            GameFeelManager.Instance?.SpawnSparkBurst(center, new Color(1f, 0.82f, 0.30f), 22, 6.5f, 0.16f);
+            GameFeelManager.Instance?.SpawnSparkBurst(center, new Color(1f, 0.82f, 0.30f), 26, 7.5f, 0.16f); GameFeelManager.Instance?.SpawnSoundRing(center, new Color(1f, 0.92f, 0.70f), smashRadius * 0.6f, 0.30f); GameFeelManager.Instance?.Dust(transform.position, 0f, 16, 0.9f, 6f); GameFeelManager.Instance?.Petals(center, 14, 5.5f); GameFeelManager.Instance?.Notes(center + Vector3.up, new Color(1f, 0.82f, 0.36f), 4);
             OriFollowCamera.Instance?.Shake(0.24f, 0.18f);
 
             Collider[] hits = Physics.OverlapSphere(center, smashRadius);
@@ -433,7 +577,7 @@ namespace Arpeggio
                 }
                 else if (hits[i].TryGetComponent<WarlordBossController>(out var boss))
                 {
-                    boss.TakeDamage(2, true);
+                    boss.TakeDamage(6, true);
                 }
                 else if (hits[i].TryGetComponent<ResonanceBellTarget>(out var bell))
                 {
@@ -443,58 +587,22 @@ namespace Arpeggio
             GameFeelManager.Instance?.HitStop(0.055f);
         }
 
-        private void SpawnSlashVisual(Vector3 pos, float sign, int step)
-        {
-            var go = new GameObject("KatanaArc");
-            go.transform.position = pos;
-            go.transform.rotation = Quaternion.Euler(step == 1 ? -16f : 14f, sign > 0 ? 0f : 180f, step == 2 ? 12f : 0f);
-            var mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = slashArcMesh;
-            var mr = go.AddComponent<MeshRenderer>();
-            if (glowVfxMat != null)
-            {
-                var mat = new Material(glowVfxMat);
-                Color c = step == 2 ? new Color(1f, 0.88f, 0.45f) : new Color(0.55f, 0.96f, 1f);
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c * 1.9f);
-                mr.material = mat;
-                var fx = go.AddComponent<TransientSlash>();
-                fx.Init(mat, 0.14f);
-            }
-            else Destroy(go, 0.14f);
-        }
-
         private void HandleInteractions()
         {
-            var kb = Keyboard.current;
-            if (kb == null) return;
-
-            if (kb.eKey.wasPressedThisFrame && _nearbyInteractable != null)
+            if (GameInput.UseDown && _nearbyInteractable != null)
             {
                 _nearbyInteractable.Interact(this);
             }
 
             if (_nearbyInteractable is ResonanceAltar altar)
             {
-                if (kb.digit1Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Do, this);
-                else if (kb.digit2Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Mi, this);
-                else if (kb.digit3Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Sol, this);
-                else if (kb.digit4Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Si, this);
+                int n = GameInput.AltarNote; if (n >= 0) altar.PlayNoteInput((NoteId)n, this);
             }
         }
 
         private void CheckFallOutOfBounds()
         {
-            if (transform.position.y < fallRespawnY)
-            {
-                TakeDamage(1, true);
-                if (LifeCells > 0)
-                {
-                    _cc.enabled = false;
-                    transform.position = _lastSafePos + Vector3.up * 0.8f;
-                    _verticalVel = 0f;
-                    _cc.enabled = true;
-                }
-            }
+            if (transform.position.y < _lastSafePos.y - maxFallBelowSafe) HazardRespawn();
         }
 
         public void SetNearbyInteractable(IInteractable interactable, string prompt)
@@ -536,7 +644,7 @@ namespace Arpeggio
 
         public void GainEnergy(int amount)
         {
-            EnergyCells = Mathf.Min(maxEnergyCells, EnergyCells + amount);
+            EnergyCells = Mathf.Min(MaxEnergyCells, EnergyCells + amount);
             GameManager.Instance?.NotifyStateChanged();
         }
 
@@ -548,35 +656,72 @@ namespace Arpeggio
 
         public void Heal(int amount)
         {
-            LifeCells = Mathf.Min(maxLifeCells, LifeCells + amount);
+            LifeCells = Mathf.Min(MaxLifeCells, LifeCells + amount);
             GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.9f, new Color(0.35f, 0.95f, 0.55f), 8, 2.8f, 0.11f);
             GameManager.Instance?.NotifyStateChanged();
         }
 
         public void RestoreFullVitals()
         {
-            LifeCells = maxLifeCells;
-            EnergyCells = maxEnergyCells;
+            LifeCells = MaxLifeCells;
+            EnergyCells = MaxEnergyCells;
             GameManager.Instance?.NotifyStateChanged();
+        }
+
+        public static bool HasGroundAt(Vector3 pos)
+        {
+            foreach (var hit in Physics.RaycastAll(new Vector3(pos.x, pos.y + 1.5f, 0f), Vector3.down, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (!(hit.collider is CharacterController) && hit.normal.y >= .65f) return true;
+            return false;
         }
 
         public void TeleportAndRestore(Vector3 worldPos, int targetLife, int targetEnergy)
         {
-            LifeCells = Mathf.Clamp(targetLife, 1, maxLifeCells);
-            EnergyCells = Mathf.Clamp(targetEnergy, 0, maxEnergyCells);
+            LifeCells = Mathf.Clamp(targetLife, 1, MaxLifeCells);
+            EnergyCells = Mathf.Clamp(targetEnergy, 0, MaxEnergyCells);
             _invulnTimer = 0.75f;
             _isDashing = false;
+            _carrier = null;
+            _platform = null;
             _verticalVel = 0f;
             _currentHorizVel = 0f;
 
+            _dashTimer = _jumpBufferTimer = _coyoteTimer = 0f;
+            _canDoubleJump = true;
+            _wasGrounded = false;
+            _nearbyBounceBell = null;
+            _nearbyInteractable = null;
+            GameManager.Instance?.SetPrompt(string.Empty);
             Vector3 cleanPos = new Vector3(worldPos.x, worldPos.y, 0f);
+            if (_cc != null)
+            {
+                _cc.enabled = false;
+                float nearest = float.PositiveInfinity;
+                foreach (var hit in Physics.RaycastAll(cleanPos + Vector3.up * 1.5f,
+                             Vector3.down, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.collider is CharacterController || hit.transform.IsChildOf(transform)
+                        || hit.normal.y < .65f || hit.distance >= nearest) continue;
+                    nearest = hit.distance;
+                    cleanPos.y = hit.point.y + _cc.height * .5f - _cc.center.y + _cc.skinWidth + .08f;
+                }
+            }
             _lastSafePos = cleanPos;
 
             if (_cc != null) _cc.enabled = false;
+            bool far = (transform.position - cleanPos).sqrMagnitude > 30f * 30f;
             transform.position = cleanPos;
             if (_cc != null) _cc.enabled = true;
+            if (far) OriFollowCamera.Instance?.SnapImmediate();
 
             GameManager.Instance?.NotifyStateChanged();
+        }
+
+        /// <summary>Stops the hurt flicker, so a film never starts on an invisible cat.</summary>
+        public void ShowSteady()
+        {
+            _invulnTimer = 0f; if (_allRenderers == null) return;
+            foreach (var r in _allRenderers) if (r != null) r.enabled = true;
         }
 
         public void TakeDamage(int amount, bool bypassInvuln = false)
@@ -585,9 +730,10 @@ namespace Arpeggio
 
             LifeCells = Mathf.Max(0, LifeCells - amount);
             _invulnTimer = invulnDuration;
+            catAnimator?.Hurt();
             ArpeggioMusicManager.Instance?.PlayDissonance();
-            OriFollowCamera.Instance?.Shake(0.20f, 0.14f);
-            GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.9f, new Color(1f, 0.35f, 0.45f), 10, 4.2f, 0.12f);
+            OriFollowCamera.Instance?.Shake(0.20f, 0.14f); GameInput.Rumble(0.75f, 0.55f, 0.24f);
+            GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 0.9f, new Color(1f, 0.35f, 0.45f), 14, 5.2f, 0.13f); GameFeelManager.Instance?.Petals(transform.position + Vector3.up, 6, 3.4f); GameFeelManager.Instance?.HitStop(0.10f);
 
             if (LifeCells <= 0)
             {
@@ -600,33 +746,6 @@ namespace Arpeggio
             }
 
             GameManager.Instance?.NotifyStateChanged();
-        }
-    }
-
-    internal class TransientSlash : MonoBehaviour
-    {
-        private Material _mat;
-        private float _life;
-        private float _max;
-
-        public void Init(Material mat, float life)
-        {
-            _mat = mat;
-            _life = life;
-            _max = life;
-        }
-
-        private void Update()
-        {
-            _life -= Time.deltaTime;
-            if (_life <= 0f)
-            {
-                if (_mat != null) Destroy(_mat);
-                Destroy(gameObject);
-                return;
-            }
-            float t = _life / _max;
-            transform.localScale = Vector3.one * Mathf.Lerp(1.25f, 0.85f, t);
         }
     }
 }

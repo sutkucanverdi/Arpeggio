@@ -1,0 +1,7 @@
+Valley Nocturne (36-second A minor theme, note tones and effects)
+Composed for this project by Elif Beliz Ozcimen (branch m3/valley-nocturne, made with OpenAI Codex).
+Rendered with FluidSynth 2 and the TimGM6mb soundfont (Tim Brechbill and David Bolton, GPL-2).
+Only the rendered audio is included; the soundfont itself is not distributed.
+
+Combat and movement effects (Assets/Resources/Sfx)
+Synthesized for this project by Tools/make_sfx.py, written with a generative AI tool. No samples are used.
