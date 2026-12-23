@@ -25,38 +25,42 @@ namespace Arpeggio
             public int index;       // ability or note
         }
 
+        /// <summary>One painted piece of the world and the area it shows.</summary>
+        [Serializable]
+        public struct Tile { public Texture2D picture; public Rect area; }
+
+        [SerializeField] private List<Tile> tiles = new List<Tile>();
         [SerializeField] private GameObject mapRoot;
         [SerializeField] private bool isBossSanctumScene;
-        [SerializeField] private List<ValleyRoute.Step> steps = new List<ValleyRoute.Step>();
-        [SerializeField] private List<MapPainting.WaterSpan> waters = new List<MapPainting.WaterSpan>();
         [SerializeField] private List<Mark> marks = new List<Mark>();
+        [SerializeField] private List<Vector2> places = new List<Vector2>(); // everything that can be walked on, for the share explored
 
         private static readonly (string name, float x0, float x1, float y)[] Regions =
         {
             ("SAKURA COURTYARD", -20f, 78f, 4f), ("KOI LANTERNS", 78f, 302f, 6f), ("WATERFALL TEMPLE", 302f, 474f, 20f),
-            ("BAMBOO PASS", 474f, 700f, 30f), ("PILLOW TOWN", 700f, 851f, 34f), ("MOONLIT SUMMIT", 948f, 985f, 50f), ("SUMMIT PATH", 851f, 930f, 42f)
+            ("BAMBOO PASS", 474f, 700f, 30f), ("PILLOW TOWN", 700f, 851f, 34f), ("MOONLIT SUMMIT", 948f, 985f, 98f), ("SUMMIT PATH", 868f, 930f, 36f),
+            ("ELDER SAKURA", 50f, 88f, 26f), ("LANTERN TOWER", 226f, 254f, 14f), ("ECHO CAVES", 345f, 445f, -30f), ("BAMBOO CROWN", 655f, 690f, 46f), ("MOON WALL", 875f, 920f, 68f)
         };
-        private static readonly Color Gold = new Color(1f, 0.84f, 0.42f), Cyan = new Color(0.50f, 0.95f, 1f), Dim = new Color(0.62f, 0.66f, 0.80f, 0.75f);
-        private const float MinZoom = 0.42f, MaxZoom = 2.4f, StartZoom = 1.55f;
+        private static readonly Color Gold = new Color(1f, 0.80f, 0.40f), Dim = new Color(0.80f, 0.78f, 0.86f, 0.85f), Ink = new Color(0.10f, 0.04f, 0.08f), Paper = new Color(0.97f, 0.91f, 0.78f), Vermillion = new Color(0.80f, 0.20f, 0.16f), Indigo = new Color(0.16f, 0.36f, 0.60f);
+        private const float MinZoom = 0.255f, MaxZoom = 2.1f, StartZoom = 1.45f, SheetW = 1720f, SheetH = 800f, SheetY = 44f;
 
         private RectTransform _content, _cat, _ring;
-        private MapPainting _painting;
-        private readonly List<Image> _icons = new List<Image>();
+        private RectTransform _sheet, _rollL, _rollR; private Material _paper; private readonly List<Material> _inks = new List<Material>(); private Texture2D _seen; private CanvasGroup _written;
+        private readonly List<Image> _icons = new List<Image>(), _glyphs = new List<Image>();
         private readonly List<Text> _regionLabels = new List<Text>();
         private readonly List<Image> _regionGlow = new List<Image>();
         private readonly Image[] _voiceIcons = new Image[5];
         private readonly Text[] _voiceNames = new Text[5];
         private Text _regionText, _progressText; private KeyLine _travelText, _keysText;
-        private Font _font;
         private float _zoom = 1f, _openTime;
         private Vector2 _pan, _panTarget, _lastMouse;
         private bool _built, _dragging, _shownOnce;
         private int _selected = -1;
 
-        public void SetData(GameObject root, bool bossScene, List<ValleyRoute.Step> route, List<MapPainting.WaterSpan> water, List<Mark> markList)
+        public void SetData(GameObject root, bool bossScene, List<Tile> painting, List<Mark> markList, List<Vector2> spots)
         {
             mapRoot = root; isBossSanctumScene = bossScene;
-            steps = new List<ValleyRoute.Step>(route); waters = new List<MapPainting.WaterSpan>(water); marks = new List<Mark>(markList);
+            tiles = new List<Tile>(painting); marks = new List<Mark>(markList); places = new List<Vector2>(spots);
         }
 
         private void Start()
@@ -65,92 +69,102 @@ namespace Arpeggio
         }
 
         // ------------------------------------------------------------ construction
-        private RectTransform Box(string n, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size)
+        private static readonly Vector2 Mid = new Vector2(0.5f, 0.5f);
+
+        /// <summary>Ink on paper: serif letters with a pale edge instead of a shadow.</summary>
+        private static Text Written(string n, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string s, int fontSize, Color c, TextAnchor align = TextAnchor.MiddleCenter)
         {
-            var rt = new GameObject(n).AddComponent<RectTransform>();
-            rt.SetParent(parent, false); rt.anchorMin = rt.anchorMax = anchor; rt.anchoredPosition = pos; rt.sizeDelta = size;
-            return rt;
+            var t = UiKit.Label(n, parent, anchor, pos, size, s, fontSize, c, align, true); t.horizontalOverflow = HorizontalWrapMode.Overflow; var sh = t.GetComponent<Shadow>(); sh.effectColor = new Color(0.10f, 0.04f, 0.08f, 0.55f); sh.effectDistance = new Vector2(0.9f, 0f); return t;
         }
 
-        private Image Icon(string n, Transform parent, Vector2 anchor, Vector2 pos, float size, Sprite sprite, Color c)
-        {
-            var img = Box(n, parent, anchor, pos, Vector2.one * size).gameObject.AddComponent<Image>();
-            img.sprite = sprite; img.color = c; img.raycastTarget = false;
-            return img;
-        }
-
-        private Text Label(string n, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string s, int fontSize, Color c, TextAnchor align = TextAnchor.MiddleCenter)
-        {
-            var t = Box(n, parent, anchor, pos, size).gameObject.AddComponent<Text>();
-            t.font = _font; t.fontSize = fontSize; t.color = c; t.alignment = align; t.text = s; t.raycastTarget = false; t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
-            var sh = t.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0f, 0f, 0.05f, 0.8f); sh.effectDistance = new Vector2(1.5f, -1.5f);
-            return t;
-        }
-
-        private static Sprite SpriteFor(MarkKind k)
+        private static Sprite SpriteFor(MarkKind k, int index)
         {
             switch (k)
             {
-                case MarkKind.Well: return ProceduralUiIcons.Diamond;
+                case MarkKind.Well: return ProceduralUiIcons.Drop;
                 case MarkKind.Voice: return ProceduralUiIcons.NoteGlyph;
                 case MarkKind.Bell: return ProceduralUiIcons.BellGlyph;
                 case MarkKind.Kitten: return ProceduralUiIcons.CatGlyph;
                 case MarkKind.Gate: return ProceduralUiIcons.GateGlyph;
-                default: return ProceduralUiIcons.SoftRing;
+                default: return index == (int)AbilityType.WindDash ? ProceduralUiIcons.DashGlyph : index == (int)AbilityType.SpiritArc ? ProceduralUiIcons.ArcGlyph : ProceduralUiIcons.SmashGlyph;
             }
+        }
+
+        /// <summary>A round stamp with a sign in it.</summary>
+        private static (Image seal, Image sign) Stamp(Transform parent, Vector2 anchor, Vector2 pos, float size, Sprite sign, Color seal, Color ink)
+        {
+            var s = UiKit.Picture("Stamp", parent, anchor, pos, Vector2.one * size, ProceduralUiIcons.Seal, seal); return (s, UiKit.Picture("Sign", s.transform, Mid, Vector2.zero, Vector2.one * size * 0.60f, sign, ink));
+        }
+
+        private RawImage Sheet(string n, Transform parent, Vector2 pos, Vector2 size, Texture2D tex, float mode, out Material mat)
+        {
+            var r = UiKit.Box(n, parent, Mid, pos, size).gameObject.AddComponent<RawImage>(); r.raycastTarget = false; r.texture = tex != null ? tex : Texture2D.whiteTexture; mat = new Material(Shader.Find("Arpeggio/Map")); mat.SetFloat("_Mode", mode); mat.SetTexture("_Seen", _seen); r.material = mat; return r;
         }
 
         private void Build()
         {
             if (_built) return;
             _built = true;
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var root = mapRoot.transform; var mid = new Vector2(0.5f, 0.5f);
+            var root = mapRoot.transform; Vector2 bottom = new Vector2(0.5f, 0f), topL = new Vector2(0f, 1f), topR = new Vector2(1f, 1f);
+            _seen = new Texture2D(256, 48, TextureFormat.R8, false, true) { wrapMode = TextureWrapMode.Clamp };
 
-            _content = Box("MapContent", root, mid, Vector2.zero, Vector2.zero);
+            // The table, and a hand scroll that opens on it
+            UiKit.Picture("Lamp", root, Mid, new Vector2(0f, SheetY), new Vector2(2500f, 1500f), ProceduralUiIcons.SoftGlow, new Color(0.62f, 0.30f, 0.16f, 0.55f));
+            UiKit.Picture("Under", root, Mid, new Vector2(0f, SheetY - 26f), new Vector2(SheetW + 240f, SheetH + 160f), ProceduralUiIcons.SoftGlow, new Color(0f, 0f, 0f, 0.70f));
+            _sheet = UiKit.Box("Scroll", root, Mid, new Vector2(0f, SheetY), new Vector2(SheetW, SheetH)); _sheet.gameObject.AddComponent<RectMask2D>();
+            Sheet("Paper", _sheet, Vector2.zero, new Vector2(SheetW, SheetH), null, 0f, out _paper);
+
+            _content = UiKit.Box("MapContent", _sheet, Mid, Vector2.zero, Vector2.zero);
             for (int i = 0; i < Regions.Length; i++)
             {
-                var r = Regions[i]; var c = MapPainting.Land[i]; c.a = 0f;
-                var glow = Icon("Glow_" + i, _content, mid, MapPainting.ToMap((r.x0 + r.x1) * 0.5f, r.y + 2f), 10f, ProceduralUiIcons.SoftGlow, c);
-                glow.rectTransform.sizeDelta = new Vector2((r.x1 - r.x0) * MapPainting.ScaleX * 1.7f + 200f, 760f);
-                _regionGlow.Add(glow);
+                var r = Regions[i]; _regionGlow.Add(UiKit.Picture("Wash_" + i, _content, Mid, MapPainting.ToMap((r.x0 + r.x1) * 0.5f, r.y + 6f), new Vector2((r.x1 - r.x0) * MapPainting.Scale * 1.45f + 160f, i > 6 ? 420f : 760f), ProceduralUiIcons.SoftGlow, Color.clear));
             }
-            var paint = Box("Painting", _content, mid, Vector2.zero, Vector2.zero).gameObject;
-            _painting = paint.AddComponent<MapPainting>(); _painting.raycastTarget = false; _painting.SetData(steps, waters);
-
-            for (int i = 0; i < Regions.Length; i++)
+            foreach (var t in tiles)
             {
-                var r = Regions[i]; var t = Label("Name_" + i, _content, mid, MapPainting.ToMap((r.x0 + r.x1) * 0.5f, r.y) + new Vector2(0f, i == 5 ? 172f : 198f), new Vector2(700f, 40f), r.name, 30, MapPainting.Rim[i]);
-                t.fontStyle = FontStyle.Bold; _regionLabels.Add(t);
+                Sheet("Painting", _content, MapPainting.ToMap(t.area.center.x, t.area.center.y), t.area.size * MapPainting.Scale, t.picture, 1f, out var ink); ink.SetVector("_Area", new Vector4(t.area.x, t.area.y, t.area.width, t.area.height)); ink.SetVector("_SeenArea", new Vector4(SeenFrom, SeenWide, SeenLow, SeenHigh)); _inks.Add(ink);
             }
+            for (int i = 0; i < Regions.Length; i++) { var r = Regions[i]; _regionLabels.Add(Written("Name_" + i, _content, Mid, MapPainting.ToMap((r.x0 + r.x1) * 0.5f, r.y + (i == 5 ? 27f : i == 7 ? 26f : i == 8 ? 25f : i == 9 ? 32f : i == 10 ? 25f : i == 11 ? 14f : 31f)), new Vector2(700f, 50f), r.name, 34, Ink)); }
             foreach (var m in marks)
             {
-                float lift = m.kind == MarkKind.Kitten ? 24f : m.kind == MarkKind.Bell ? 14f : m.kind == MarkKind.Gate ? 32f : 26f, size = m.kind == MarkKind.Gate ? 50f : m.kind == MarkKind.Well ? 32f : 34f;
-                _icons.Add(Icon($"Mark_{m.kind}", _content, mid, MapPainting.ToMap(m.x, m.y) + Vector2.up * lift, size, SpriteFor(m.kind), Color.white));
+                float lift = m.kind == MarkKind.Gate ? 40f : m.kind == MarkKind.Bell || m.kind == MarkKind.Kitten ? 24f : 34f, size = m.kind == MarkKind.Gate ? 56f : m.kind == MarkKind.Bell || m.kind == MarkKind.Kitten ? 38f : 46f;
+                var (seal, sign) = Stamp(_content, Mid, MapPainting.ToMap(m.x, m.y) + Vector2.up * lift, size, SpriteFor(m.kind, m.index), Color.white, Ink); _icons.Add(seal); _glyphs.Add(sign);
             }
-            _ring = Icon("Selection", _content, mid, Vector2.zero, 62f, ProceduralUiIcons.SoftRing, Gold).rectTransform;
-            _cat = Icon("Cat", _content, mid, Vector2.zero, 44f, ProceduralUiIcons.CatGlyph, new Color(1f, 0.95f, 0.84f)).rectTransform;
+            _ring = UiKit.Picture("Selection", _content, Mid, Vector2.zero, Vector2.one * 74f, ProceduralUiIcons.RingGold, new Color(1f, 0.74f, 0.30f)).rectTransform;
+            _cat = UiKit.Box("Cat", _content, Mid, Vector2.zero, Vector2.one * 78f); UiKit.Picture("Glow", _cat, Mid, Vector2.zero, Vector2.one * 150f, ProceduralUiIcons.SoftGlow, new Color(1f, 0.62f, 0.20f, 0.85f)); UiKit.Picture("Back", _cat, Mid, Vector2.zero, Vector2.one * 68f, ProceduralUiIcons.Disc, new Color(0.16f, 0.12f, 0.30f)); UiKit.Picture("Rim", _cat, Mid, Vector2.zero, Vector2.one * 78f, ProceduralUiIcons.RingGold, new Color(1f, 0.80f, 0.42f));
+            var face = UiKit.Box("Face", _cat, Mid, Vector2.zero, Vector2.one * 78f).gameObject.AddComponent<RawImage>(); face.texture = Resources.Load<Texture2D>("Ui/Portrait_KuroNeko"); face.raycastTarget = false; face.enabled = face.texture != null;
 
-            // Fixed frame: header, five voices, legend.
-            var topL = new Vector2(0f, 1f); var topR = new Vector2(1f, 1f); var bottom = new Vector2(0.5f, 0f);
-            _regionText = Label("Region", root, topL, new Vector2(330f, -62f), new Vector2(560f, 50f), "", 38, new Color(1f, 0.95f, 0.90f), TextAnchor.MiddleLeft); _regionText.fontStyle = FontStyle.Bold;
-            var rule = Icon("Rule", root, topL, new Vector2(240f, -94f), 10f, ProceduralUiIcons.WhiteRect, new Color(1f, 0.82f, 0.52f, 0.8f)); rule.rectTransform.sizeDelta = new Vector2(380f, 2f);
-            _progressText = Label("Progress", root, topL, new Vector2(330f, -122f), new Vector2(560f, 30f), "", 20, new Color(0.82f, 0.86f, 0.96f), TextAnchor.MiddleLeft);
+            // Written on the scroll: where we are, and the five voices
+            _written = UiKit.Fill("Written", _sheet).gameObject.AddComponent<CanvasGroup>(); var on = _written.transform;
+            UiKit.Picture("TitleWash", on, topL, new Vector2(300f, -66f), new Vector2(980f, 300f), ProceduralUiIcons.SoftGlow, new Color(0.96f, 0.89f, 0.74f, 0.95f)); UiKit.Picture("VoiceWash", on, topR, new Vector2(-230f, -60f), new Vector2(820f, 280f), ProceduralUiIcons.SoftGlow, new Color(0.96f, 0.89f, 0.74f, 0.95f));
+            _regionText = Written("Region", on, topL, new Vector2(340f, -56f), new Vector2(560f, 60f), "", 46, Ink, TextAnchor.MiddleLeft);
+            UiKit.Picture("Brush", on, topL, new Vector2(270f, -90f), new Vector2(460f, 12f), ProceduralUiIcons.Streak, new Color(0.72f, 0.18f, 0.14f, 0.95f));
+            _progressText = UiKit.Label("Progress", on, topL, new Vector2(340f, -118f), new Vector2(560f, 30f), "", 22, new Color(0.22f, 0.12f, 0.14f), TextAnchor.MiddleLeft); _progressText.GetComponent<Shadow>().enabled = false;
             string[] names = { "Do", "Re", "Mi", "Sol", "La" };
             for (int i = 0; i < 5; i++)
             {
-                Vector2 p = new Vector2(-400f + i * 80f, -64f);
-                _voiceIcons[i] = Icon("Voice_" + names[i], root, topR, p, 42f, ProceduralUiIcons.NoteGlyph, Gold);
-                _voiceNames[i] = Label("VoiceName_" + names[i], root, topR, p + Vector2.down * 38f, new Vector2(80f, 26f), names[i], 18, Gold);
+                Vector2 p = new Vector2(-392f + i * 80f, -58f); (_voiceSeals[i], _voiceIcons[i]) = Stamp(on, topR, p, 56f, ProceduralUiIcons.NoteGlyph, Vermillion, Paper); _voiceNames[i] = Written("VoiceName_" + names[i], on, topR, p + Vector2.down * 44f, new Vector2(80f, 28f), names[i], 20, Ink);
             }
-            _travelText = UiKit.Box("Travel", root, bottom, new Vector2(0f, 120f), Vector2.zero).gameObject.AddComponent<KeyLine>();
-            (MarkKind k, string s)[] legend = { (MarkKind.Well, "Spirit Well"), (MarkKind.Voice, "Lost Voice"), (MarkKind.Shrine, "Skill Shrine"), (MarkKind.Bell, "Golden Bell"), (MarkKind.Kitten, "Kitten"), (MarkKind.Gate, "Summit Gate") };
+            _rollL = UiKit.Picture("RollerLeft", root, Mid, Vector2.zero, new Vector2(66f, SheetH + 92f), ProceduralUiIcons.Roller, new Color(0.86f, 0.30f, 0.22f)).rectTransform; _rollR = UiKit.Picture("RollerRight", root, Mid, Vector2.zero, new Vector2(66f, SheetH + 92f), ProceduralUiIcons.Roller, new Color(0.86f, 0.30f, 0.22f)).rectTransform;
+
+            _travelText = UiKit.Box("Travel", _sheet, bottom, new Vector2(0f, 40f), Vector2.zero).gameObject.AddComponent<KeyLine>(); UiKit.Picture("TravelBand", _sheet, bottom, new Vector2(0f, 40f), new Vector2(1150f, 110f), ProceduralUiIcons.SoftGlow, new Color(0.13f, 0.07f, 0.12f, 0.96f)).transform.SetSiblingIndex(_travelText.transform.GetSiblingIndex());
+            (MarkKind k, string s)[] legend = { (MarkKind.Well, "Spirit Spring"), (MarkKind.Voice, "Lost Voice"), (MarkKind.Shrine, "Skill Gate"), (MarkKind.Bell, "Golden Bell"), (MarkKind.Kitten, "Kitten"), (MarkKind.Gate, "Summit Gate") };
             for (int i = 0; i < legend.Length; i++)
             {
-                float x = -560f + i * 210f; Icon("Legend", root, bottom, new Vector2(x, 74f), 26f, SpriteFor(legend[i].k), legend[i].k == MarkKind.Shrine ? Cyan : Gold);
-                Label("LegendText", root, bottom, new Vector2(x + 110f, 74f), new Vector2(180f, 26f), legend[i].s, 18, new Color(0.84f, 0.88f, 0.96f), TextAnchor.MiddleLeft);
+                float x = -610f + i * 218f; Stamp(root, bottom, new Vector2(x, 90f), 40f, SpriteFor(legend[i].k, (int)AbilityType.WindDash), SealOf(legend[i].k), Paper);
+                UiKit.Label("LegendText", root, bottom, new Vector2(x + 122f, 90f), new Vector2(180f, 30f), legend[i].s, 21, UiKit.Ivory, TextAnchor.MiddleLeft);
             }
-            _keysText = UiKit.Box("Keys", root, bottom, new Vector2(0f, 30f), Vector2.zero).gameObject.AddComponent<KeyLine>();
+            _keysText = UiKit.Box("Keys", root, bottom, new Vector2(0f, 36f), Vector2.zero).gameObject.AddComponent<KeyLine>();
+        }
+
+        private const float SeenFrom = -40f, SeenWide = 1040f, SeenLow = -60f, SeenHigh = 190f; private readonly Image[] _voiceSeals = new Image[5];
+        private static Color SealOf(MarkKind k) => k == MarkKind.Shrine ? Indigo : k == MarkKind.Bell ? new Color(0.78f, 0.52f, 0.12f) : k == MarkKind.Kitten ? new Color(0.62f, 0.34f, 0.62f) : k == MarkKind.Gate ? new Color(0.36f, 0.24f, 0.52f) : k == MarkKind.Voice ? new Color(0.90f, 0.60f, 0.10f) : Vermillion;
+
+        /// <summary>The cat uncovers the painting as it travels. The summit opens when it gets there.</summary>
+        private void PaintSeen()
+        {
+            bool top = isBossSanctumScene || ArpeggioSession.DiscoveredZones[(int)SanctuaryZone.BossSanctum]; var px = new Color32[256 * 48];
+            for (int r = 0; r < 48; r++) for (int i = 0; i < 256; i++) { float x = SeenFrom + (i + 0.5f) / 256f * SeenWide, y = SeenLow + (r + 0.5f) / 48f * SeenHigh, v = x > 936f ? (top && y > 60f ? 1f : 0f) : ArpeggioSession.Explored(x, y); byte b = (byte)(v * 255f); px[r * 256 + i] = new Color32(b, b, b, 255); }
+            _seen.SetPixels32(px); _seen.Apply(); _paper.SetVector("_SeenArea", new Vector4(SeenFrom, SeenWide, SeenLow, SeenHigh));
         }
 
         // ------------------------------------------------------------ showing
@@ -163,7 +177,7 @@ namespace Arpeggio
             Build();
             _openTime = Time.unscaledTime; _zoom = StartZoom; _dragging = false; _selected = -1;
             CenterOnCat(true);
-            _painting.SetVerticesDirty();
+            PaintSeen();
             RefreshState();
             ApplyView();
         }
@@ -173,16 +187,18 @@ namespace Arpeggio
             var gm = GameManager.Instance;
             if (gm == null || gm.Player == null) return Vector2.zero;
             Vector3 p = gm.Player.transform.position;
-            return isBossSanctumScene ? MapPainting.ToMap(966f, 50f) + new Vector2(Mathf.Lerp(-50f, 50f, Mathf.InverseLerp(-4f, 32f, p.x)), 24f) : MapPainting.ToMap(p.x, p.y) + Vector2.up * 24f;
+            return isBossSanctumScene ? MapPainting.ToMap(Mathf.Clamp(p.x, -14f, 32f) + MapPainting.Summit.x, Mathf.Clamp(p.y, 0f, 12f) + MapPainting.Summit.y) + Vector2.up * 34f : MapPainting.ToMap(p.x, p.y) + Vector2.up * 34f;
         }
 
         private void CenterOnCat(bool instant)
         {
-            _panTarget = -CatOnMap() * _zoom + Vector2.down * 20f;
+            _panTarget = -CatOnMap() * _zoom + Vector2.down * 50f;
             if (instant) _pan = _panTarget;
         }
 
         private bool IsKindled(Mark m) => m.id == "CourtyardWell" || ArpeggioSession.HasFlag("well_" + m.id) || (ArpeggioSession.HasCheckpoint && ArpeggioSession.CheckpointWellId == m.id);
+
+        private float Share() { if (places.Count == 0) return 0f; int n = 0; foreach (var p in places) if (ArpeggioSession.Explored(p.x, p.y) > 0.5f) n++; return n / (float)places.Count; }
 
         private void RefreshState()
         {
@@ -190,29 +206,30 @@ namespace Arpeggio
             var zone = gm.CurrentZone; int wells = 0, wellsLit = 0;
             for (int i = 0; i < marks.Count; i++)
             {
-                var m = marks[i]; float seen = ArpeggioSession.Explored(m.x); Color c;
+                var m = marks[i]; float seen = ArpeggioSession.Explored(m.x, m.y), a = 1f; Color seal = SealOf(m.kind), sign = Paper; bool done;
+                void Plain() { sign = seal * 0.9f; sign.a = 1f; seal = Paper; } // not yet found: only the outline of the seal
                 switch (m.kind)
                 {
-                    case MarkKind.Well: bool lit = IsKindled(m); wells++; if (lit) { wellsLit++; seen = 1f; } c = lit ? Gold : new Color(0.60f, 0.82f, 0.96f, 0.85f); break;
-                    case MarkKind.Shrine: c = gm.IsAbilityUnlocked((AbilityType)m.index) ? new Color(0.5f, 0.7f, 0.8f, 0.35f) : Cyan; break;
-                    // A missing voice can be heard from far away, so it glimmers even in the dark.
-                    case MarkKind.Voice: bool has = gm.HasNote((NoteId)m.index); c = Gold; if (has) c.a = 0.30f; else seen = Mathf.Max(seen, 0.55f); break;
-                    case MarkKind.Bell: case MarkKind.Kitten: c = ArpeggioSession.HasFlag(m.id) ? Gold : new Color(0.75f, 0.78f, 0.92f, 0.75f); break;
-                    default: c = gm.CollectedNoteCount >= 5 ? Gold : new Color(0.80f, 0.50f, 1f); break;
+                    case MarkKind.Well: done = IsKindled(m); wells++; if (done) { wellsLit++; seen = 1f; } else Plain(); break;
+                    case MarkKind.Shrine: if (gm.IsAbilityUnlocked((AbilityType)m.index)) a = 0.45f; break;
+                    // A missing voice can be heard from far away, so it shows even where the paper is empty.
+                    case MarkKind.Voice: if (gm.HasNote((NoteId)m.index)) a = 0.40f; else seen = Mathf.Max(seen, 0.85f); break;
+                    case MarkKind.Bell: case MarkKind.Kitten: if (!ArpeggioSession.HasFlag(m.id)) Plain(); break;
+                    default: if (gm.CollectedNoteCount < 5) Plain(); seen = Mathf.Max(seen, 0.6f); break;
                 }
-                c.a *= seen; _icons[i].color = c; _icons[i].enabled = c.a > 0.02f;
+                seal.a = sign.a = a * seen; _icons[i].color = seal; _glyphs[i].color = sign; _icons[i].enabled = _glyphs[i].enabled = seal.a > 0.02f;
             }
             int regions = 0;
             for (int i = 0; i < Regions.Length; i++)
             {
                 bool known = gm.IsZoneDiscovered((SanctuaryZone)i); if (known) regions++;
-                var c = MapPainting.Rim[i]; c.a = known ? 0.95f : 0f; _regionLabels[i].color = c;
-                var g = MapPainting.Land[i]; g.a = known ? ((int)zone == i ? 0.42f : 0.26f) : 0.05f; _regionGlow[i].color = g;
+                var c = Ink; c.a = known ? 1f : 0f; _regionLabels[i].color = c; _regionLabels[i].enabled = known;
+                var g = MapPainting.Wash[i]; g.a = known ? ((int)zone == i ? 0.46f : 0.32f) : 0f; _regionGlow[i].color = g;
             }
             NoteId[] order = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La };
-            for (int i = 0; i < 5; i++) { var c = gm.HasNote(order[i]) ? Gold : new Color(0.55f, 0.58f, 0.74f, 0.45f); _voiceIcons[i].color = c; _voiceNames[i].color = c; }
+            for (int i = 0; i < 5; i++) { bool has = gm.HasNote(order[i]); _voiceSeals[i].color = has ? Vermillion : new Color(0.62f, 0.52f, 0.44f, 0.45f); _voiceIcons[i].color = has ? Paper : new Color(0.97f, 0.91f, 0.78f, 0.8f); var c = Ink; c.a = has ? 1f : 0.62f; _voiceNames[i].color = c; }
             _regionText.text = Regions[(int)zone].name;
-            _progressText.text = $"Regions {regions}/{Regions.Length}      Wells {wellsLit}/{wells}      Explored {Mathf.RoundToInt(ArpeggioSession.ExploredShare() * 100f)}%";
+            _progressText.text = $"Regions {regions}/{Regions.Length}      Springs {wellsLit}/{wells}      Explored {Mathf.RoundToInt(Share() * 100f)}%";
         }
 
         private void Update()
@@ -231,7 +248,8 @@ namespace Arpeggio
                 bool calls = marks[i].kind == MarkKind.Voice && !GameManager.Instance.HasNote((NoteId)marks[i].index);
                 _icons[i].rectTransform.localScale = Vector3.one * keep * (calls ? 1.15f + Mathf.Sin(t * 3.4f + i) * 0.14f : 1f);
             }
-            foreach (var l in _regionLabels) l.rectTransform.localScale = Vector3.one * keep;
+            // Far out only the seven regions of the road are named; the high and deep places appear when looking closer.
+            for (int i = 0; i < _regionLabels.Count; i++) { _regionLabels[i].rectTransform.localScale = Vector3.one * keep; if (i > 6) { var c = _regionLabels[i].color; c.a = Mathf.InverseLerp(0.50f, 0.75f, _zoom); _regionLabels[i].color = c; } }
 
             _ring.gameObject.SetActive(_selected >= 0);
             if (_selected >= 0)
@@ -244,8 +262,9 @@ namespace Arpeggio
         private void ApplyView()
         {
             _pan = Vector2.Lerp(_pan, _panTarget, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
-            float grow = Mathf.SmoothStep(0.94f, 1f, (Time.unscaledTime - _openTime) / 0.35f);
-            _content.localScale = Vector3.one * (_zoom * grow);
+            float open = UiKit.Ease((Time.unscaledTime - _openTime) / 0.55f), wide = Mathf.Lerp(60f, SheetW, 1f - (1f - open) * (1f - open)); _sheet.sizeDelta = new Vector2(wide, SheetH); _written.alpha = Mathf.Clamp01(open * 3f - 2f); _rollL.anchoredPosition = new Vector2(-wide * 0.5f - 14f, SheetY); _rollR.anchoredPosition = new Vector2(wide * 0.5f + 14f, SheetY);
+            _content.localScale = Vector3.one * _zoom; float per = _zoom * MapPainting.Scale;
+            _paper.SetVector("_Area", new Vector4(MapPainting.OriginX + (-SheetW * 0.5f - _pan.x) / per, MapPainting.OriginY + (-SheetH * 0.5f - _pan.y) / per, SheetW / per, SheetH / per));
             _content.anchoredPosition = _pan;
         }
 
@@ -257,7 +276,7 @@ namespace Arpeggio
             if (mouse != null)
             {
                 Vector2 now = mouse.position.ReadValue(); mouseMoved = (now - _lastMouse).sqrMagnitude > 0.5f;
-                cursor = (now - new Vector2(Screen.width, Screen.height) * 0.5f) * unit;
+                cursor = (now - new Vector2(Screen.width, Screen.height) * 0.5f) * unit - Vector2.up * SheetY;
                 float scroll = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(scroll) > 0.01f)
                 {
@@ -273,8 +292,8 @@ namespace Arpeggio
             float z = GameInput.MapZoom; if (z != 0f) { float before = _zoom; _zoom = Mathf.Clamp(_zoom * Mathf.Pow(2.6f, z * Time.unscaledDeltaTime), MinZoom, MaxZoom); _panTarget *= _zoom / before; _pan = _panTarget; }
             _panTarget -= GameInput.MapPan * (1150f * Time.unscaledDeltaTime);
             if (GameInput.MapHome) CenterOnCat(false);
-            float limX = 2150f * _zoom, limY = 330f * _zoom;
-            _panTarget = new Vector2(Mathf.Clamp(_panTarget.x, -limX, limX), Mathf.Clamp(_panTarget.y, -limY, limY));
+            float lim = 3300f * _zoom, limX = Mathf.Max(0f, lim - SheetW * 0.32f), limY = Mathf.Max(60f, 620f * _zoom);
+            _panTarget = new Vector2(Mathf.Clamp(_panTarget.x, -limX - 40f, limX + 40f), Mathf.Clamp(_panTarget.y, -limY, limY));
 
             Select(cursor, mouseMoved);
             if (GameInput.MapTravel && _selected >= 0 && !isBossSanctumScene)
@@ -298,7 +317,7 @@ namespace Arpeggio
             if (hover >= 0 && !GameInput.PadActive) best = hover;
             _selected = best;
             if (isBossSanctumScene) { _selected = -1; _travelText.Set("The Guardian's silence holds you here.", 26, Gold); }
-            else _travelText.Set(best >= 0 ? $"{marks[best].label}     [E|A] Travel" : "Light Spirit Wells with [E] to travel between them.", 26, Gold);
+            else _travelText.Set(best >= 0 ? $"{marks[best].label}     [E|A] Travel" : "Wake Spirit Springs with [E] to travel between them.", 26, Gold);
         }
     }
 }

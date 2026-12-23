@@ -12,7 +12,7 @@ namespace Arpeggio
     /// - Stores collected Sacred Notes inside the cat's woven backpack sack (never orbiting behind!).
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public class SamuraiCatController : MonoBehaviour
+    public partial class SamuraiCatController : MonoBehaviour
     {
         [Header("Health & Energy (Ori Loop)")]
         [SerializeField] private int maxLifeCells = 5;
@@ -58,6 +58,15 @@ namespace Arpeggio
             if (refill) { LifeCells = MaxLifeCells; EnergyCells = MaxEnergyCells; }
             GameManager.Instance?.NotifyStateChanged();
         }
+        /// <summary>Wind at the back on the song road; 1 everywhere else.</summary>
+        public float Pace { get; set; } = 1f;
+        /// <summary>Raised when the cat leaves the ground (false) or jumps again in the air (true).</summary>
+        public event System.Action<bool> Jumped;
+        /// <summary>True while a press in the air should wait for the ground instead of becoming a second jump.</summary>
+        public System.Func<bool> LandFirst;
+        private const float FallLimit = 25f;
+        private float _shaped; // gravity of this one jump, when something needs it to land at an exact moment
+        public void Shape(float pull) => _shaped = Mathf.Clamp(pull, 12f, 90f);
         public float FacingSign => _facingSign;
         public bool IsDashing => _isDashing;
         public float CurrentSpeedX => _currentHorizVel;
@@ -141,7 +150,7 @@ namespace Arpeggio
                 transform.position = _carrier.position;
                 return;
             }
-            HandleMovementAndJump();
+            if (!TickClimb()) HandleMovementAndJump();
             HandleCombat();
             HandleInteractions();
             CheckFallOutOfBounds();
@@ -196,6 +205,7 @@ namespace Arpeggio
 
             bool jumpDown = GameInput.JumpDown, jumpHeld = GameInput.JumpHeld;
             if (jumpDown) _jumpBufferTimer = jumpBufferTime;
+            if (jumpDown && !_cc.isGrounded && LandFirst != null && LandFirst()) { jumpDown = false; _jumpBufferTimer = 0.34f; }
 
             // Arpeggio Bounce off nearby Chime Bell!
             if (jumpDown && _nearbyBounceBell != null && !_cc.isGrounded)
@@ -214,13 +224,13 @@ namespace Arpeggio
                 return;
             }
 
-            float inputX = GameInput.Move;
+            float inputX = GameInput.Move; if (_leapTime > 0f) { _leapTime -= dt; inputX = _leapX; }
 
             if (Mathf.Abs(inputX) > 0.01f)
                 _facingSign = Mathf.Sign(inputX);
 
             // Instant crisp horizontal response (NO sluggish ramp-up!)
-            _currentHorizVel = inputX * runSpeed;
+            _currentHorizVel = inputX * runSpeed * Pace;
             // Smoothly rotate 3D Samurai Cat (+Z local forward) between East (+90 Y) and West (-90 Y)
             Quaternion targetRot = Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 18f);
@@ -228,6 +238,7 @@ namespace Arpeggio
             bool grounded = _cc.isGrounded;
             if (grounded)
             {
+                _shaped = 0f;
                 if (!_wasGrounded)
                 {
                     float force = Mathf.InverseLerp(-4f, -22f, _verticalVel); // soft steps down stay quiet
@@ -247,7 +258,7 @@ namespace Arpeggio
                 _platform = null;
                 if (_verticalVel <= 0f) _launched = false;
                 float gMult = _verticalVel < 0f ? fallGravityMultiplier : (!jumpHeld && !_launched ? 1.85f : 1f);
-                _verticalVel += gravity * gMult * dt;
+                _verticalVel = Mathf.Max(_verticalVel - (_shaped > 0f ? _shaped : -gravity * gMult) * dt, -FallLimit);
             }
             _wasGrounded = grounded;
 
@@ -264,6 +275,7 @@ namespace Arpeggio
                 _verticalVel = jumpVelocity;
                 _jumpBufferTimer = 0f;
                 _coyoteTimer = 0f;
+                _shaped = 0f; Jumped?.Invoke(false);
                 ArpeggioMusicManager.Instance?.PlayHarmonicJump(false);
                 GameFeelManager.Instance?.Dust(transform.position, 0f, 5, 0.42f, 1.9f);
             }
@@ -274,6 +286,7 @@ namespace Arpeggio
                 _jumpBufferTimer = 0f;
                 _verticalVel = doubleJumpVelocity;
                 _launched = false;
+                _shaped = 0f; Jumped?.Invoke(true);
                 catAnimator?.Flip();
                 ArpeggioMusicManager.Instance?.PlayHarmonicJump(true);
                 GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 0.2f, new Color(0.55f, 0.95f, 1f), 1.45f, 0.30f);
@@ -325,11 +338,12 @@ namespace Arpeggio
             _canDoubleJump = true;
             _dashCd = 0f;
             _isDashing = false;
-            _platform = null;
+            _platform = null; EndClimb();
         }
 
         public void BeginCarried(Transform seat)
         {
+            EndClimb();
             _carrier = seat;
             _isDashing = false;
             _verticalVel = 0f;
@@ -506,6 +520,7 @@ namespace Arpeggio
             }
             SpendEnergy(1);
             _dashCd = dashCooldown * (1f - 0.24f * ArpeggioSession.Count("up_wind"));
+            _shaped = 0f; if (_climb != null) { _facingSign = _climbSide; _left = _climb; _climbLock = 0.4f; EndClimb(); }
             _isDashing = true;
             _dashTimer = dashDuration;
             _verticalVel = 0f;
@@ -541,7 +556,7 @@ namespace Arpeggio
             foreach (var bell in Object.FindObjectsByType<ResonanceBellTarget>())
             {
                 Vector3 delta = bell.transform.position - spawn;
-                if (!bell.IsRung && delta.sqrMagnitude < nearestBell && delta.x * _facingSign >= -0.5f)
+                if (!bell.IsRung && delta.sqrMagnitude < nearestBell && (delta.x * _facingSign >= -0.5f || Mathf.Abs(bell.transform.position.x - transform.position.x) < 2.6f))
                 {
                     aim = delta.normalized;
                     nearestBell = delta.sqrMagnitude;
@@ -600,9 +615,12 @@ namespace Arpeggio
             }
         }
 
+        private bool HasAnythingBelow() => Physics.Raycast(transform.position + Vector3.up * 0.7f, Vector3.down, 80f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+
         private void CheckFallOutOfBounds()
         {
-            if (transform.position.y < _lastSafePos.y - maxFallBelowSafe) HazardRespawn();
+            // Deep drops are part of the valley now; only a fall with nothing at all below it counts.
+            if (transform.position.y < _lastSafePos.y - maxFallBelowSafe && !IsClimbing && !HasAnythingBelow()) HazardRespawn();
         }
 
         public void SetNearbyInteractable(IInteractable interactable, string prompt)
@@ -681,7 +699,7 @@ namespace Arpeggio
             EnergyCells = Mathf.Clamp(targetEnergy, 0, MaxEnergyCells);
             _invulnTimer = 0.75f;
             _isDashing = false;
-            _carrier = null;
+            _carrier = null; EndClimb(); _leapTime = 0f;
             _platform = null;
             _verticalVel = 0f;
             _currentHorizVel = 0f;

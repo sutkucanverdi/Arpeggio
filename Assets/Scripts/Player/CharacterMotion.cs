@@ -31,7 +31,7 @@ namespace Arpeggio
         private int _strikeKind;
         private bool _grounded = true;
         private Vector2 _drag;                // smoothed velocity that cloth and tail react to
-        private float _scale = 1f;
+        private float _scale = 1f, _reach, _hold;
 
         /// <summary>What the hands and head do in films.</summary>
         public enum Act { None, Flute, Bow, Pluck, Harp, Sleep, Reach }
@@ -90,7 +90,8 @@ namespace Arpeggio
             _talk = Mathf.MoveTowards(_talk, Talking ? 1f : 0f, dt * 5f);
 
             bool dash = _hero != null && _hero.IsDashing, carried = _hero != null && _hero.IsCarried;
-            bool air = !_grounded && _airTime > 0.06f && !carried;
+            bool climb = _hero != null && _hero.IsClimbing; if (climb) { _airTime = 0f; _reach += _hero.ClimbSpeed * dt * 2.1f; }
+            _hold = Mathf.MoveTowards(_hold, climb ? 1f : 0f, dt * 9f); bool air = !_grounded && _airTime > 0.06f && !carried && !climb;
             float run = Mathf.Clamp01(_speed / 5f) * (air ? 0f : 1f), breathe = Mathf.Sin(_breath);
             _phase += _speed * dt / strideLength * Mathf.PI * 2f;
             float s = Mathf.Sin(_phase), c = Mathf.Cos(_phase), quick = 1f - Mathf.Exp(-22f / heaviness * dt), soft = 1f - Mathf.Exp(-10f * dt);
@@ -104,10 +105,10 @@ namespace Arpeggio
             }
 
             // --- whole body
-            float lean = dash ? 34f : run * 13f + (air ? Mathf.Clamp(-_vy * 0.9f, -12f, 16f) : 0f) - _windup * 12f - _hurt * 20f + (striking ? 14f * swing : 0f);
+            float lean = climb ? -4f : dash ? 34f : run * 13f + (air ? Mathf.Clamp(-_vy * 0.9f, -12f, 16f) : 0f) - _windup * 12f - _hurt * 20f + (striking ? 14f * swing : 0f);
             float bounce = Mathf.Abs(c) * 0.075f * run + breathe * 0.006f - _land * 0.13f - (sitting ? 0f : 0f);
-            body.localPosition = Vector3.Lerp(body.localPosition, new Vector3(0f, bounce - (kneel * 0.33f + seat * 0.50f) * _scale, dash ? 0.1f : 0f), quick);
-            _yaw = Mathf.LerpAngle(_yaw, fwd * (dash || striking ? turnToCamera * 0.45f : turnToCamera), soft);
+            body.localPosition = Vector3.Lerp(body.localPosition, new Vector3(0f, bounce - (kneel * 0.33f + seat * 0.50f) * _scale, dash ? 0.1f : 0.06f * _hold), quick);
+            _yaw = Mathf.LerpAngle(_yaw, climb ? -fwd * 24f : fwd * (dash || striking ? turnToCamera * 0.45f : turnToCamera), soft);
             float spin = _flip > 0f ? Mathf.SmoothStep(0f, 1f, 1f - _flip) * 360f : 0f;
             body.localRotation = E(0f, _yaw, 0f) * E(Mathf.LerpAngle(0f, lean, 1f) + spin, 0f, 0f);
             float stretch = air ? Mathf.Clamp(Mathf.Abs(_vy) * 0.008f, 0f, 0.10f) : -_land * 0.16f + breathe * 0.008f;
@@ -133,6 +134,11 @@ namespace Arpeggio
                 Pose(legR, E(-84f, 26f, 0f), quick); Pose(legL, E(-84f, -26f, 0f), quick); Pose(shinR, E(118f, 0f, 24f), quick); Pose(shinL, E(118f, 0f, -24f), quick);
             }
             else if (kneel > 0.02f) { Pose(legR, E(-84f * kneel, 8f, 0f), quick); Pose(shinR, E(86f * kneel), quick); Pose(legL, E(10f * kneel, -8f, 0f), quick); Pose(shinL, E(94f * kneel), quick); }
+            else if (climb)
+            {
+                float r = Mathf.Sin(_reach), slide = _hero.ClimbSpeed < -3f ? 1f : 0f; // knees out, feet flat on the wall, opposite arm and leg move together
+                Pose(legR, E(-74f - r * 26f + slide * 18f, 24f, 0f), quick); Pose(shinR, E(96f + r * 24f, 0f, 0f), quick); Pose(legL, E(-74f + r * 26f + slide * 18f, -24f, 0f), quick); Pose(shinL, E(96f - r * 24f, 0f, 0f), quick);
+            }
             else if (dash) { Pose(legR, E(-38f), quick); Pose(shinR, E(26f), quick); Pose(legL, E(52f), quick); Pose(shinL, E(20f), quick); }
             else if (_flip > 0.12f) { Pose(legR, E(-98f), quick); Pose(shinR, E(112f), quick); Pose(legL, E(-92f), quick); Pose(shinL, E(118f), quick); }
             else if (air)
@@ -169,6 +175,7 @@ namespace Arpeggio
                 al = E(-84f * Mathf.Max(0.55f, draw), 0f, -4f); fl = E(-8f); ar = E(-80f * draw - 12f, 34f * draw, 14f); fr = E(-28f - 104f * draw, -30f * draw, 0f);
             }
             else if (_windup > 0.01f) { ar = E(Mathf.Lerp(-10f, -150f, _windup), 0f, 14f); fr = E(Mathf.Lerp(-30f, -74f, _windup)); al = E(-34f * _windup, 0f, -24f); fl = E(-52f); }
+            else if (climb) { float r = Mathf.Sin(_reach); ar = E(-128f + r * 34f, 0f, 12f); fr = E(-44f - r * 26f); al = E(-128f - r * 34f, 0f, -12f); fl = E(-44f + r * 26f); if (_hero.Mantling) { ar = E(-60f, 0f, 14f); al = E(-60f, 0f, -14f); fr = fl = E(-10f); } }
             else if (dash) { ar = E(62f, 0f, 16f); fr = E(-14f); al = E(66f, 0f, -16f); fl = E(-14f); }
             else if (air) { float up = Mathf.InverseLerp(-9f, 9f, _vy); ar = E(Mathf.Lerp(-28f, 26f, up), 0f, Mathf.Lerp(64f, 26f, up)); fr = E(-46f); al = E(Mathf.Lerp(-28f, -58f, up), 0f, Mathf.Lerp(-70f, -28f, up)); fl = E(-50f); }
             else

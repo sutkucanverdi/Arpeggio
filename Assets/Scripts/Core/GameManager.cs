@@ -29,7 +29,6 @@ namespace Arpeggio
         [SerializeField] private ResonanceAltar resonanceAltar;
         [SerializeField] private CinemaDirector cinema;
         [SerializeField] private OriWorldMapUI worldMapUI;
-        [SerializeField] private BambooFluteRhythmUI rhythmUI;
 
         private readonly bool[] _notesInSack = new bool[4];
         private readonly bool[] _discoveredZones = new bool[ArpeggioSession.ZoneCount];
@@ -41,7 +40,6 @@ namespace Arpeggio
         public ArpeggioSceneRole SceneRole => sceneRole;
         public bool IsTitleOpen { get; private set; } = true;
         public bool IsCutsceneOpen { get; private set; }
-        public bool IsRhythmOpen { get; private set; }
         public bool IsMapOpen { get; private set; }
         public bool IsDialogueOpen { get; private set; }
         public bool IsMenuOpen { get; private set; }
@@ -69,7 +67,6 @@ namespace Arpeggio
             sceneRole != ArpeggioSceneRole.MainMenu
             && !IsTitleOpen
             && !IsCutsceneOpen
-            && !IsRhythmOpen
             && !IsMapOpen
             && !IsDialogueOpen
             && !IsMenuOpen
@@ -98,7 +95,12 @@ namespace Arpeggio
             ("BAMBOO PASS", "The wind forgot its chord, and something hollow took its place."),
             ("PILLOW TOWN", "The town that sang kittens to sleep can no longer wake them."),
             ("MOONLIT SUMMIT", "The Guardian of Silence is waiting."),
-            ("SUMMIT PATH", "Five voices, one lullaby.")
+            ("SUMMIT PATH", "Five voices, one lullaby."),
+            ("THE ELDER SAKURA", "Older than the lullaby, and waiting to hear it again."),
+            ("LANTERN TOWER", "One flame here used to guide every boat home."),
+            ("ECHO CAVES", "What is sung down here is never quite forgotten."),
+            ("BAMBOO CROWN", "Up here the wind still knows half of the chord."),
+            ("MOON WALL", "The old stair fell with the first silence. The stone still rings.")
         };
 
         private void Awake()
@@ -167,7 +169,9 @@ namespace Arpeggio
                 if (ArpeggioSession.SpawnAtCheckpointOnNextLoad && ArpeggioSession.HasCheckpoint && player != null)
                 {
                     ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
-                    player.TeleportAndRestore(ArpeggioSession.CheckpointPos, ArpeggioSession.SavedLifeCells, ArpeggioSession.SavedEnergyCells);
+                    // The valley may have grown since the save was made: go to where that spring stands now.
+                    Vector3 at = ArpeggioSession.CheckpointPos; foreach (var w in FindObjectsByType<SpiritSaveWell>()) if (w.WellId == ArpeggioSession.CheckpointWellId) at = w.RespawnPosition;
+                    player.TeleportAndRestore(at, ArpeggioSession.SavedLifeCells, ArpeggioSession.SavedEnergyCells);
                     ShowSubtleToast($"Loaded Save — {ArpeggioSession.CheckpointWellName}", 3.2f);
                 }
                 else
@@ -180,6 +184,17 @@ namespace Arpeggio
             }
             else if (sceneRole == ArpeggioSceneRole.BossSanctum)
             {
+                var road = SongRoad.Instance;
+                if (road != null && player != null && !ArpeggioSession.HasFlag(SongRoad.DoneFlag))
+                {
+                    // The steps to the summit are broken. First the song, then the Guardian.
+                    ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
+                    player.TeleportAndRestore(road.StartPoint, player.LifeCells, player.EnergyCells); player.ShowSteady(); OriFollowCamera.Instance?.SnapImmediate();
+                    road.Open(player); ShowTitle("THE SONG ROAD", "The steps to the summit are gone. Your flute still knows them.");
+                    NotifyStateChanged(); return;
+                }
+                road?.Skip();
+
                 if (ArpeggioSession.SpawnAtCheckpointOnNextLoad && ArpeggioSession.HasCheckpoint && player != null)
                 {
                     ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
@@ -191,7 +206,7 @@ namespace Arpeggio
                 if (!_preBossCutscenePlayed && boss != null && !boss.IsDead)
                 {
                     _preBossCutscenePlayed = true;
-                    PlayCutscene(CutsceneId.PreBoss, BeginPreBossRhythmPhase);
+                    PlayCutscene(CutsceneId.PreBoss, BeginDuel);
                 }
             }
 
@@ -202,7 +217,7 @@ namespace Arpeggio
         {
             if (IsTransitioning) return;
             if (IsGameplayActive) ArpeggioSession.Minutes += Time.deltaTime / 60f;
-            if (IsRhythmOpen || IsDialogueOpen || IsMenuOpen) return;
+            if (IsDialogueOpen || IsMenuOpen) return;
 
             if (sceneRole != ArpeggioSceneRole.MainMenu && !IsTitleOpen && !IsCutsceneOpen && !IsVictory)
             {
@@ -228,8 +243,7 @@ namespace Arpeggio
             WarlordBossController warlord,
             ResonanceAltar altar,
             CinemaDirector films,
-            OriWorldMapUI mapUi,
-            BambooFluteRhythmUI fluteRhythm = null)
+            OriWorldMapUI mapUi)
         {
             player = cat;
             sanctumGate = gate;
@@ -237,48 +251,30 @@ namespace Arpeggio
             resonanceAltar = altar;
             cinema = films;
             worldMapUI = mapUi;
-            rhythmUI = fluteRhythm;
         }
 
-        public void BeginPreBossRhythmPhase()
+        /// <summary>The cat reached the arena. A song played well breaks the Guardian's armor before the duel begins.</summary>
+        public void SongRoadFinished(int hits, bool gold)
         {
-            // A song that was played well still counts after a defeat; nobody has to play it twice.
-            if (ArpeggioSession.GoldHarmonyAchieved || ArpeggioSession.ReachedSecondMovement)
-            {
-                ShowSubtleToast(ArpeggioSession.ReachedSecondMovement ? "The voices remember how far you came" : "Your song still holds", 3f);
-                boss?.ActivateBoss(ArpeggioSession.GoldHarmonyAchieved); NotifyStateChanged(); return;
-            }
+            ArpeggioSession.LastHarmonyHits = hits; ArpeggioSession.GoldHarmonyAchieved = gold; ArpeggioSession.SetFlag(SongRoad.DoneFlag);
+            ArpeggioSession.DiscoverZone(SanctuaryZone.BossSanctum); if (gold) player.RestoreFullVitals();
+            foreach (var well in FindObjectsByType<SpiritSaveWell>()) if (well.WellId == "BossSummitWell") ArpeggioSession.SaveCheckpointToDisk(SceneBossSanctum, well.WellId, well.WellDisplayName, well.RespawnPosition, player.LifeCells, player.EnergyCells);
+            int all = SongRoad.Instance != null ? SongRoad.Instance.Total : hits;
+            ShowTitle(gold ? "GOLDEN HARMONY" : "THE SONG HELD", gold ? $"{hits} of {all} notes. Silence has no armor against this." : $"{hits} of {all} notes. It carried you here."); NotifyStateChanged();
+            StartCoroutine(MeetGuardian());
+        }
 
-            if (rhythmUI == null)
-            {
-                ArpeggioSession.GoldHarmonyAchieved = false;
-                boss?.ActivateBoss(false);
-                NotifyStateChanged();
-                return;
-            }
+        private System.Collections.IEnumerator MeetGuardian()
+        {
+            yield return new WaitForSeconds(3.4f); while (!IsGameplayActive) yield return null;
+            if (!_preBossCutscenePlayed && boss != null && !boss.IsDead) { _preBossCutscenePlayed = true; PlayCutscene(CutsceneId.PreBoss, BeginDuel); }
+        }
 
-            SetMapOpen(false);
-            IsRhythmOpen = true;
-            NotifyStateChanged();
-
-            rhythmUI.BeginRhythmPhase((hits, isGoldHarmony) =>
-            {
-                IsRhythmOpen = false;
-                ArpeggioSession.LastHarmonyHits = hits;
-                ArpeggioSession.GoldHarmonyAchieved = isGoldHarmony;
-
-                if (isGoldHarmony && player != null)
-                {
-                    player.RestoreFullVitals();
-                    ShowSubtleToast("*Golden Harmony!*   Full Energy, and your blade sings twice as often", 4.2f);
-                }
-                else
-                {
-                }
-
-                boss?.ActivateBoss(isGoldHarmony);
-                NotifyStateChanged();
-            });
+        public void BeginDuel()
+        {
+            if (ArpeggioSession.ReachedSecondMovement) ShowSubtleToast("The voices remember how far you came", 3f);
+            else if (ArpeggioSession.GoldHarmonyAchieved) ShowSubtleToast("*Golden Harmony!*   His armor is broken, and your blade sings twice as often", 4.2f);
+            boss?.ActivateBoss(ArpeggioSession.GoldHarmonyAchieved); NotifyStateChanged();
         }
 
         public void BeginStoryFromTitle(bool playIntroCutscene = true)
@@ -399,7 +395,7 @@ namespace Arpeggio
             }, 0.40f, 0.45f, () =>
             {
                 IsTransitioning = false;
-                string wellLabel = ArpeggioSession.HasCheckpoint ? ArpeggioSession.CheckpointWellName : "Courtyard Spirit Well";
+                string wellLabel = ArpeggioSession.HasCheckpoint ? ArpeggioSession.CheckpointWellName : "Courtyard Spirit Spring";
                 ShowSubtleToast($"Awakened at {wellLabel}", 2.8f);
                 NotifyStateChanged();
             });
@@ -595,7 +591,7 @@ namespace Arpeggio
             if (zone == SanctuaryZone.BossSanctum && !_preBossCutscenePlayed && boss != null && !boss.IsDead)
             {
                 _preBossCutscenePlayed = true;
-                PlayCutscene(CutsceneId.PreBoss, BeginPreBossRhythmPhase);
+                PlayCutscene(CutsceneId.PreBoss, BeginDuel);
             }
         }
 

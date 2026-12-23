@@ -87,8 +87,8 @@ Shader "Arpeggio/Painted"
                 Light sun = GetMainLight();
                 half shadow = ArpSunShadow(i.ws);
                 half nl = smoothstep(0.08h, 0.85h, dot(N, sun.direction) * 0.5h + 0.5h);
-                half lit = nl * lerp(0.35h, 1.0h, shadow);
-                half3 light = lerp(_ShadowTint.rgb, sun.color, lit);
+                half lit = nl * lerp(0.05h, 1.0h, shadow); half floorShade = (1.0h - shadow) * smoothstep(0.55h, 0.9h, N.y); // shadows on the ground are deep enough to read a jump by
+                half3 light = lerp(_ShadowTint.rgb, sun.color, lit) * (1.0h - 0.34h * floorShade);
                 half3 ambient = SampleSH(N);
                 half3 pts = ArpPointLights(i.ws, i.cs, N, 0.35h);
 

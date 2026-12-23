@@ -15,8 +15,8 @@ namespace Arpeggio
             _timer = 0.2f;
             var gm = GameManager.Instance;
             if (gm == null || gm.Player == null || gm.SceneRole != ArpeggioSceneRole.MountainSanctuary) return;
-            float x = gm.Player.transform.position.x;
-            ArpeggioSession.Explore(x - SightRange, x + SightRange);
+            Vector3 p = gm.Player.transform.position;
+            ArpeggioSession.Explore(p.x - SightRange, p.x + SightRange, p.y - 9f, p.y + 12f);
         }
     }
 }

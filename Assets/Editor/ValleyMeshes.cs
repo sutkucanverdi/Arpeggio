@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Arpeggio.Editor
 {
     /// <summary>All generated 3D models of the valley. Every model is built once and shared by its copies.</summary>
-    public static class ValleyMeshes
+    public static partial class ValleyMeshes
     {
         private const string LibraryPath = "Assets/Meshes/ValleyMeshes.asset";
         private static MeshLibrary _library;
@@ -618,6 +618,105 @@ namespace Arpeggio.Editor
             int c = pen.Vert(Vector3.zero, Vector3.up, st, new Vector2(0.9f, 0f)); for (int s = 0; s < seg; s++) pen.Tri(c, start + s, start + s + 1);
             pen.Ink(Rgb(1f, 0.82f, 0.40f), 0.55f); // the carved Do mark
             pen.Ellipsoid(new Vector3(-0.10f, -0.85f, -1.68f), new Vector3(0.22f, 0.17f, 0.06f), 12, 8); pen.Box(new Vector3(0.09f, -0.52f, -1.70f), new Vector3(0.06f, 0.66f, 0.06f));
+            return pen;
+        });
+
+        /// <summary>A stone of the song road: pale slab, golden inlay, and the mountain it broke away from underneath.</summary>
+        public static Mesh SongSlab(float width, int seed) => Get($"SongSlab_{width:F1}_{seed}", () =>
+        {
+            var pen = new MeshPen(); float mid = width * 0.5f; Color stone = Rgb(0.44f, 0.41f, 0.56f), low = Rgb(0.20f, 0.18f, 0.32f);
+            pen.Ink(stone, 0f, 0.35f); pen.Box(new Vector3(0f, -0.13f, 0f), new Vector3(width, 0.26f, 3.0f), 0.09f); pen.Ink(stone * 0.74f); pen.Box(new Vector3(0f, -0.40f, 0f), new Vector3(width - 0.35f, 0.34f, 2.66f), 0.10f);
+            pen.Ink(Rgb(1f, 0.80f, 0.40f), 0.45f); foreach (float z in new[] { -1.02f, 1.02f }) pen.Box(new Vector3(0f, 0.004f, z), new Vector3(width - 0.7f, 0.02f, 0.07f)); foreach (float x in new[] { -mid + 0.35f, mid - 0.35f }) pen.Box(new Vector3(x, 0.004f, 0f), new Vector3(0.07f, 0.02f, 2.1f));
+            int lumps = Mathf.Max(1, Mathf.RoundToInt(width / 3.4f)); var g = new System.Random(seed * 31 + 5);
+            for (int i = 0; i < lumps; i++)
+            {
+                float x = -mid + (i + 0.5f) * width / lumps, deep = 1.5f + (float)g.NextDouble() * 1.3f, r = width / lumps * 0.5f; int at = pen.V.Count; const int seg = 14, rings = 6;
+                for (int k = 0; k <= rings; k++) for (int s = 0; s <= seg; s++)
+                {
+                    float v = k / (float)rings, a = (s % seg) / (float)seg * Mathf.PI * 2f; Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); float n = 1f + 0.24f * MeshPen.Noise(d * 1.7f + new Vector3(seed * 1.7f + i * 3f, v * 2.4f, 0f)), wide = Mathf.Pow(1f - v, 0.62f) * 0.98f + 0.03f;
+                    pen.Vert(new Vector3(x + d.x * r * wide * n, -0.50f - v * deep, d.z * 1.30f * wide * n), (d + Vector3.down * v * 0.7f).normalized, MeshPen.Mix(stone * 0.62f, low, v * 1.1f), new Vector2(0f, 0f));
+                }
+                for (int k = 0; k < rings; k++) for (int s = 0; s < seg; s++) { int q = at + k * (seg + 1) + s; pen.Quad(q, q + 1, q + seg + 2, q + seg + 1); }
+            }
+            return pen;
+        });
+
+        // ---------- the spring where the cat rests ----------
+        /// <summary>A hollowed boulder on river stones, a bamboo spout and a small tiled roof. The water surface is its own mesh.</summary>
+        public static Mesh SpringBasin => Get("SpringBasin", () =>
+        {
+            var pen = new MeshPen(); Color stone = Rgb(0.60f, 0.60f, 0.70f), wet = Rgb(0.30f, 0.32f, 0.44f), wood = Rgb(0.50f, 0.25f, 0.18f);
+            // bowl: outside up, over the lip, down inside
+            float[] r = { 0.92f, 1.10f, 1.18f, 1.12f, 1.00f, 0.90f, 0.62f, 0f }, y = { 0f, 0.30f, 0.66f, 0.90f, 0.94f, 0.84f, 0.62f, 0.56f }; int at = pen.V.Count; const int seg = 26;
+            for (int k = 0; k < r.Length; k++) for (int s = 0; s <= seg; s++)
+            {
+                float a = (s % seg) / (float)seg * Mathf.PI * 2f; Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); float n = 1f + (k < 5 ? 0.13f : 0.05f) * MeshPen.Noise(d * 1.6f + Vector3.up * y[k] * 1.4f); bool inside = k >= 5;
+                pen.Vert(new Vector3(d.x * r[k] * n, y[k], d.z * r[k] * n * 0.86f), inside ? (Vector3.up - d * 0.6f).normalized : (d + Vector3.up * (k >= 3 ? 1.4f : 0.1f)).normalized, inside ? wet : MeshPen.Mix(stone * 0.62f, stone * 1.08f, y[k]), new Vector2(k >= 1 && k <= 4 ? 0.62f : 0f, 0f));
+            }
+            for (int k = 0; k < r.Length - 1; k++) for (int s = 0; s < seg; s++) { int q = at + k * (seg + 1) + s; pen.Quad(q, q + 1, q + seg + 2, q + seg + 1); }
+            var g = new System.Random(4); for (int i = 0; i < 15; i++) { float a = i / 15f * Mathf.PI * 2f + R(g, -.15f, .15f), d = R(g, 1.25f, 1.75f), s = R(g, 0.13f, 0.30f); pen.Ink(stone * R(g, 0.6f, 1f), 0f, 0.3f); pen.Ellipsoid(new Vector3(Mathf.Cos(a) * d, s * 0.35f, Mathf.Sin(a) * d * 0.8f), new Vector3(s * 1.3f, s * 0.75f, s), 9, 6); }
+            // bamboo spout
+            Color cane = Rgb(0.56f, 0.66f, 0.30f); pen.Ink(cane); pen.Rod(new Vector3(1.42f, 0f, 0.55f), new Vector3(1.42f, 1.72f, 0.55f), 0.085f, 0.08f, 9); pen.Rod(new Vector3(1.62f, 1.60f, 0.62f), new Vector3(0.36f, 1.28f, 0.10f), 0.075f, 0.075f, 9); pen.Ink(cane * 0.62f); foreach (float h in new[] { 0.45f, 0.95f, 1.45f }) pen.Rod(new Vector3(1.42f, h, 0.55f), new Vector3(1.42f, h + 0.05f, 0.55f), 0.10f, 0.10f, 9);
+            // four posts and a roof
+            pen.Ink(wood); foreach (float x in new[] { -1.55f, 1.55f }) foreach (float z in new[] { -0.55f, 1.25f }) { if (z < 0f) continue; pen.Rod(new Vector3(x, 0f, z), new Vector3(x * 0.96f, 3.1f, z), 0.10f, 0.085f, 9); }
+            pen.Box(new Vector3(0f, 2.98f, 1.25f), new Vector3(3.6f, 0.16f, 0.16f), 0.03f); pen.Box(new Vector3(-1.5f, 3.02f, 0.72f), new Vector3(0.14f, 0.14f, 1.5f), 0.03f); pen.Box(new Vector3(1.5f, 3.02f, 0.72f), new Vector3(0.14f, 0.14f, 1.5f), 0.03f);
+            var keep = pen.M; pen.M = Matrix4x4.Translate(new Vector3(0f, 3.78f, 0.75f)); TiledRoof(pen, 4.2f, 1.45f, 0.72f, Rgb(0.30f, 0.42f, 0.52f), Rgb(0.17f, 0.25f, 0.34f)); pen.M = keep;
+            return pen;
+        });
+
+        /// <summary>Two paper lanterns under the roof of the spring. Their own mesh, so they can be dark until the spring is lit.</summary>
+        public static Mesh SpringLamps => Get("SpringLamps", () => { var pen = new MeshPen(); foreach (float x in new[] { -1.18f, 1.18f }) Lantern(pen, new Vector3(x, 2.92f, 0.30f), 0.26f, Rgb(1f, 0.56f, 0.30f)); return pen; });
+
+        public static Mesh SpringWater => Get("SpringWater", () => { var pen = new MeshPen(); pen.Ink(Color.white, 0.65f); int c = pen.Vert(Vector3.zero, Vector3.up); const int seg = 26; int at = pen.V.Count; for (int s = 0; s <= seg; s++) { float a = s / (float)seg * Mathf.PI * 2f; pen.Vert(new Vector3(Mathf.Cos(a) * 0.94f, 0f, Mathf.Sin(a) * 0.80f), Vector3.up); } for (int s = 0; s < seg; s++) pen.Tri(c, at + s, at + s + 1); return pen; });
+
+        // ---------- the moon gate where an instrument teaches a skill ----------
+        public static Mesh MoonGate => Get("MoonGate", () =>
+        {
+            var pen = new MeshPen(); Color lacquer = Rgb(0.34f, 0.10f, 0.16f), gold = Rgb(0.96f, 0.72f, 0.30f), stone = Rgb(0.58f, 0.56f, 0.70f);
+            for (int k = 0; k < 3; k++) { pen.Ink(stone * (0.86f + 0.09f * k), 0f, k == 0 ? 0.4f : 0.15f); float w = 4.3f - k * 0.62f; pen.Box(new Vector3(0f, 0.10f + k * 0.19f, 0.5f), new Vector3(w, 0.20f, 2.7f - k * 0.45f), 0.05f); }
+            Vector3 mid = new Vector3(0f, 2.28f, 0.75f); List<Vector3> Ring(float r) { var l = new List<Vector3>(); for (int i = 0; i <= 48; i++) { float a = i / 48f * Mathf.PI * 2f; l.Add(mid + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0f)); } return l; }
+            pen.Ink(lacquer); pen.Tube(Ring(1.62f), _ => 0.17f, 10, null, false, 1.3f); pen.Ink(gold, 0.10f); pen.Tube(Ring(1.43f), _ => 0.045f, 7, null, false); pen.Tube(Ring(1.81f), _ => 0.045f, 7, null, false);
+            for (int i = 0; i < 12; i++) { float a = i / 12f * Mathf.PI * 2f; Vector3 p = mid + new Vector3(Mathf.Cos(a) * 1.62f, Mathf.Sin(a) * 1.62f, -0.21f); pen.Ink(gold, 0.15f); pen.Ellipsoid(p, new Vector3(0.09f, 0.09f, 0.05f), 9, 6); }
+            // clouds of carved wood at the feet and wings of a roof on top
+            pen.Ink(lacquer * 0.8f); foreach (float s in new[] { -1f, 1f }) { pen.Tube(new[] { mid + new Vector3(s * 1.25f, -1.25f, 0f), new Vector3(s * 1.72f, 0.85f, 0.75f), new Vector3(s * 1.80f, 0.55f, 0.75f) }, t => Mathf.Lerp(0.15f, 0.24f, t), 9); pen.Ink(gold, 0.08f); pen.Ellipsoid(new Vector3(s * 1.78f, 0.72f, 0.55f), new Vector3(0.20f, 0.20f, 0.10f), 12, 8); pen.Ink(lacquer * 0.8f); }
+            pen.Tube(new[] { mid + new Vector3(-1.5f, 1.98f, 0f), mid + new Vector3(-0.8f, 1.80f, 0f), mid + new Vector3(0f, 1.76f, 0f), mid + new Vector3(0.8f, 1.80f, 0f), mid + new Vector3(1.5f, 1.98f, 0f) }, t => 0.10f + 0.07f * Mathf.Sin(t * Mathf.PI), 9); pen.Ink(gold, 0.12f); foreach (float s in new[] { -1f, 1f }) pen.Ellipsoid(mid + new Vector3(s * 1.52f, 2.0f, 0f), Vector3.one * 0.10f, 9, 7);
+            return pen;
+        });
+
+        /// <summary>0 bamboo flute with ribbons (Wind Dash), 1 biwa (Spirit Arc), 2 taiko with sticks (Chord Smash).</summary>
+        public static Mesh Instrument(int which) => Get($"Instrument_{which}", () =>
+        {
+            var pen = new MeshPen(); Color gold = Rgb(1f, 0.78f, 0.36f), wood = Rgb(0.72f, 0.42f, 0.22f), dark = Rgb(0.28f, 0.14f, 0.12f);
+            if (which == 0)
+            {
+                pen.M = Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, -34f)); Color cane = Rgb(0.88f, 0.70f, 0.34f);
+                pen.Ink(cane, 0.10f); pen.Rod(new Vector3(-1.0f, 0f, 0f), new Vector3(1.0f, 0f, 0f), 0.105f, 0.125f, 14); pen.Ink(cane * 0.66f); foreach (float x in new[] { -0.92f, -0.42f, 0.12f, 0.62f, 0.96f }) pen.Rod(new Vector3(x, 0f, 0f), new Vector3(x + 0.045f, 0f, 0f), 0.135f, 0.135f, 14);
+                pen.Ink(dark * 0.5f); foreach (float x in new[] { -0.70f, -0.24f, -0.06f, 0.28f, 0.46f }) pen.Ellipsoid(new Vector3(x, 0.03f, -0.105f), new Vector3(0.045f, 0.045f, 0.02f), 9, 6);
+                pen.M = Matrix4x4.identity; pen.Ink(Rgb(0.80f, 0.14f, 0.16f), 0.08f); for (int i = 0; i < 2; i++) { float s = i * 0.16f - 0.08f; var cord = new List<Vector3>(); for (int k = 0; k <= 12; k++) { float u = k / 12f; cord.Add(new Vector3(0.72f + s * u + Mathf.Sin(u * 3.1f) * 0.05f, -0.52f - u * 0.62f, 0f)); } pen.Tube(cord, t => t > 0.62f ? 0.075f : 0.028f, 7, null, true, 0.3f); }
+            }
+            else if (which == 1)
+            {
+                pen.M = Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, -24f));
+                pen.Ellipsoid(new Vector3(0f, -0.42f, 0f), new Vector3(0.56f, 0.66f, 0.20f), 22, 14, d => { var c = d.z < -0.1f ? Rgb(0.92f, 0.66f, 0.38f) : wood * 0.7f; c.a = 0.05f; return c; }); pen.Ink(wood); pen.Rod(new Vector3(0f, 0.05f, 0f), new Vector3(0f, 1.02f, 0f), 0.17f, 0.075f, 10);
+                pen.Ink(dark); pen.Rod(new Vector3(0f, 1.0f, 0f), new Vector3(0.05f, 1.22f, 0.26f), 0.075f, 0.05f, 9); for (int i = 0; i < 4; i++) pen.Rod(new Vector3(-0.20f, 1.03f + i * 0.055f, 0.03f + i * 0.06f), new Vector3(0.22f, 1.03f + i * 0.055f, 0.03f + i * 0.06f), 0.025f, 0.025f, 6);
+                pen.Box(new Vector3(0f, -0.80f, -0.19f), new Vector3(0.42f, 0.07f, 0.06f), 0.02f); pen.Ink(gold, 0.55f); for (int i = 0; i < 4; i++) { float x = -0.12f + i * 0.08f; pen.Rod(new Vector3(x, -0.78f, -0.235f), new Vector3(x * 0.45f, 1.02f, -0.095f), 0.011f, 0.011f, 5); }
+                pen.Ink(dark * 0.6f); foreach (float s in new[] { -1f, 1f }) pen.Ellipsoid(new Vector3(s * 0.29f, -0.30f, -0.17f), new Vector3(0.05f, 0.12f, 0.03f), 9, 6);
+            }
+            else
+            {
+                pen.M = Matrix4x4.Rotate(Quaternion.Euler(90f, 0f, 0f)); pen.Lathe(new[] { new Vector2(0.62f, -0.44f), new Vector2(0.80f, -0.20f), new Vector2(0.85f, 0f), new Vector2(0.80f, 0.20f), new Vector2(0.62f, 0.44f) }, 30, false, _ => Rgb(0.70f, 0.16f, 0.16f));
+                foreach (float s in new[] { -1f, 1f }) { pen.Ink(Rgb(1f, 0.94f, 0.82f), 0.12f); pen.Lathe(s > 0 ? new[] { new Vector2(0.62f, 0.45f), new Vector2(0f, 0.47f) } : new[] { new Vector2(0f, -0.47f), new Vector2(0.62f, -0.45f) }, 30); pen.Ink(gold, 0.10f); for (int k = 0; k < 18; k++) { float a = k / 18f * Mathf.PI * 2f; pen.Ellipsoid(new Vector3(Mathf.Cos(a) * 0.68f, s * 0.36f, Mathf.Sin(a) * 0.68f), Vector3.one * 0.042f, 6, 5); } }
+                pen.M = Matrix4x4.identity; pen.Ink(gold, 0.35f); for (int k = 0; k < 3; k++) { float a0 = k / 3f * Mathf.PI * 2f; var c = new List<Vector3>(); for (int i = 0; i <= 10; i++) { float a = a0 + i / 10f * 2.0f, r = Mathf.Lerp(0.12f, 0.38f, i / 10f); c.Add(new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, -0.475f)); } pen.Tube(c, t => Mathf.Lerp(0.085f, 0.015f, t), 7, null, true, 0.2f); }
+                foreach (float s in new[] { -1f, 1f }) { pen.Ink(wood * 1.1f); pen.Rod(new Vector3(-s * 0.72f, -0.72f, -0.60f), new Vector3(s * 0.62f, 0.66f, -0.60f), 0.055f, 0.045f, 9); pen.Ink(Rgb(1f, 0.94f, 0.82f)); pen.Ellipsoid(new Vector3(s * 0.66f, 0.70f, -0.60f), Vector3.one * 0.10f, 10, 7); }
+            }
+            return pen;
+        });
+
+        /// <summary>A light wooden hoop that carries one bell over the song road.</summary>
+        public static Mesh BellHoop => Get("BellHoop", () =>
+        {
+            var pen = new MeshPen(); pen.Ink(Rgb(0.74f, 0.24f, 0.20f)); var arc = new List<Vector3>(); for (int i = 0; i <= 16; i++) { float a = Mathf.PI * i / 16f; arc.Add(new Vector3(Mathf.Cos(a) * 1.05f, Mathf.Sin(a) * 1.0f + 1.25f, 0f)); }
+            pen.Tube(arc, _ => 0.085f, 8); foreach (float x in new[] { -1.05f, 1.05f }) { pen.Rod(new Vector3(x, 1.27f, 0f), new Vector3(x, 0f, 0f), 0.085f, 0.11f, 8); pen.Ink(Rgb(0.30f, 0.28f, 0.38f)); pen.Box(new Vector3(x, 0.10f, 0f), new Vector3(0.42f, 0.2f, 0.42f), 0.05f); pen.Ink(Rgb(0.74f, 0.24f, 0.20f)); }
             return pen;
         });
 

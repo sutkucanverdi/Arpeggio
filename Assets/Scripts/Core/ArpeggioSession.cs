@@ -23,7 +23,7 @@ namespace Arpeggio
             public bool[] notes = new bool[4];
             public bool[] zones = new bool[ZoneCount];
             public List<string> flags = new List<string>();
-            public string explored = "";
+            public string explored = "", seen = "";
             public int echoes;
             public List<string> counterNames = new List<string>();
             public List<int> counterValues = new List<int>();
@@ -35,7 +35,7 @@ namespace Arpeggio
             public int energyCells = 5;
         }
 
-        public const int ZoneCount = 7;
+        public const int ZoneCount = 12;
 
         // v2: the valley was rebuilt, so positions in older saves no longer exist. Old files are left alone.
         private static string SaveFilePath => Path.Combine(Application.persistentDataPath, "arpeggio_save_v2.json");
@@ -57,28 +57,23 @@ namespace Arpeggio
         private static void ClearJourney() { WorldFlags.Clear(); Counters.Clear(); Echoes = 0; Minutes = 0f; Array.Clear(MapCells, 0, MapCells.Length); }
 
         // World map: one cell per 10 m of road.
-        private const float MapStart = -20f, MapCell = 10f;
-        private static readonly bool[] MapCells = new bool[97];
+        private const float MapStart = -20f, MapCell = 10f, MapFloor = -60f;
+        private const int MapCols = 97, MapRows = 18;
+        private static readonly bool[] MapCells = new bool[MapCols * MapRows];
 
-        public static void Explore(float fromX, float toX)
+        public static void Explore(float fromX, float toX, float fromY = -10f, float toY = 60f)
         {
-            int a = Mathf.Max(0, Mathf.FloorToInt((fromX - MapStart) / MapCell)), b = Mathf.Min(MapCells.Length - 1, Mathf.FloorToInt((toX - MapStart) / MapCell));
-            for (int i = a; i <= b; i++) MapCells[i] = true;
+            int a = Mathf.Max(0, Mathf.FloorToInt((fromX - MapStart) / MapCell)), b = Mathf.Min(MapCols - 1, Mathf.FloorToInt((toX - MapStart) / MapCell));
+            int c = Mathf.Max(0, Mathf.FloorToInt((fromY - MapFloor) / MapCell)), d = Mathf.Min(MapRows - 1, Mathf.FloorToInt((toY - MapFloor) / MapCell));
+            for (int r = c; r <= d; r++) for (int i = a; i <= b; i++) MapCells[r * MapCols + i] = true;
         }
 
         /// <summary>0 = never seen, 1 = explored, with a soft border in between.</summary>
-        public static float Explored(float x)
+        public static float Explored(float x, float y)
         {
-            float f = (x - MapStart) / MapCell - 0.5f; int i = Mathf.FloorToInt(f);
-            float a = i >= 0 && i < MapCells.Length && MapCells[i] ? 1f : 0f, b = i + 1 >= 0 && i + 1 < MapCells.Length && MapCells[i + 1] ? 1f : 0f;
-            if (i < 0) a = b;
-            return Mathf.Lerp(a, b, f - i);
-        }
-
-        public static float ExploredShare()
-        {
-            int n = 0; foreach (bool c in MapCells) if (c) n++;
-            return n / (float)MapCells.Length;
+            float f = (x - MapStart) / MapCell - 0.5f, g = (y - MapFloor) / MapCell - 0.5f; int i = Mathf.FloorToInt(f), r = Mathf.FloorToInt(g);
+            float C(int a, int b) => MapCells[Mathf.Clamp(b, 0, MapRows - 1) * MapCols + Mathf.Clamp(a, 0, MapCols - 1)] ? 1f : 0f;
+            return Mathf.Lerp(Mathf.Lerp(C(i, r), C(i + 1, r), f - i), Mathf.Lerp(C(i, r + 1), C(i + 1, r + 1), f - i), g - r);
         }
 
         private static readonly HashSet<string> WorldFlags = new HashSet<string>();
@@ -97,12 +92,12 @@ namespace Arpeggio
         public static bool HasCheckpoint { get; private set; }
         public static string CheckpointSceneName { get; private set; } = GameManager.SceneMountainSanctuary;
         public static string CheckpointWellId { get; private set; } = "CourtyardWell";
-        public static string CheckpointWellName { get; private set; } = "Courtyard Spirit Well";
+        public static string CheckpointWellName { get; private set; } = "Courtyard Spirit Spring";
         public static Vector3 CheckpointPos { get; private set; } = new Vector3(-3.0f, 0.8f, 0f);
         public static bool SpawnAtCheckpointOnNextLoad { get; set; }
 
         // Pre-Boss Bamboo Flute Rhythm Phase (Harmony Bar) State
-        public static bool GoldHarmonyAchieved { get; set; }
+        public static bool GoldHarmonyAchieved { get => HasFlag("song_gold"); set { if (value) SetFlag("song_gold"); else WorldFlags.Remove("song_gold"); } }
         /// <summary>How far the duel got before a defeat. A second try starts in the second movement if the cat has heard it.</summary>
         public static bool ReachedSecondMovement { get; set; }
         public static int LastHarmonyHits { get; set; }
@@ -123,7 +118,7 @@ namespace Arpeggio
             HasCheckpoint = false;
             CheckpointSceneName = GameManager.SceneMountainSanctuary;
             CheckpointWellId = "CourtyardWell";
-            CheckpointWellName = "Courtyard Spirit Well";
+            CheckpointWellName = "Courtyard Spirit Spring";
             CheckpointPos = new Vector3(-3.0f, 0.8f, 0f);
             SpawnAtCheckpointOnNextLoad = false;
             GoldHarmonyAchieved = false; ReachedSecondMovement = false;
@@ -149,7 +144,7 @@ namespace Arpeggio
             HasCheckpoint = false;
             CheckpointSceneName = GameManager.SceneMountainSanctuary;
             CheckpointWellId = "CourtyardWell";
-            CheckpointWellName = "Courtyard Spirit Well";
+            CheckpointWellName = "Courtyard Spirit Spring";
             CheckpointPos = new Vector3(-3.0f, 0.8f, 0f);
             SpawnAtCheckpointOnNextLoad = false;
             GoldHarmonyAchieved = false; ReachedSecondMovement = false;
@@ -200,7 +195,7 @@ namespace Arpeggio
                 foreach (var c in Counters) { payload.counterNames.Add(c.Key); payload.counterValues.Add(c.Value); }
                 var seen = new System.Text.StringBuilder();
                 foreach (bool c in MapCells) seen.Append(c ? '1' : '0');
-                payload.explored = seen.ToString();
+                payload.seen = seen.ToString();
 
                 string json = JsonUtility.ToJson(payload, true);
                 File.WriteAllText(SaveFilePath, json);
@@ -241,8 +236,9 @@ namespace Arpeggio
 
                 HasActiveSession = true;
                 for (int i = 0; i < 4; i++) NotesInSack[i] = payload.notes != null && i < payload.notes.Length && payload.notes[i];
-                for (int i = 0; i < MapCells.Length; i++) MapCells[i] = payload.explored != null && i < payload.explored.Length && payload.explored[i] == '1';
-                if (string.IsNullOrEmpty(payload.explored)) Explore(MapStart, payload.posX); // save from before the map existed
+                for (int i = 0; i < MapCells.Length; i++) MapCells[i] = payload.seen != null && i < payload.seen.Length && payload.seen[i] == '1';
+                if (string.IsNullOrEmpty(payload.seen) && payload.explored != null) for (int i = 0; i < payload.explored.Length; i++) if (payload.explored[i] == '1') Explore(MapStart + i * MapCell + 1f, MapStart + i * MapCell + 9f); // saves from the flat valley
+                if (string.IsNullOrEmpty(payload.explored) && string.IsNullOrEmpty(payload.seen)) Explore(MapStart, payload.posX); // save from before the map existed
                 Counters.Clear(); Echoes = payload.echoes; Minutes = payload.minutes;
                 if (payload.counterNames != null) for (int i = 0; i < payload.counterNames.Count && i < payload.counterValues.Count; i++) Counters[payload.counterNames[i]] = payload.counterValues[i];
                 WorldFlags.Clear();
@@ -261,7 +257,7 @@ namespace Arpeggio
                 HasCheckpoint = true;
                 CheckpointSceneName = string.IsNullOrEmpty(payload.sceneName) ? GameManager.SceneMountainSanctuary : payload.sceneName;
                 CheckpointWellId = string.IsNullOrEmpty(payload.wellId) ? "CourtyardWell" : payload.wellId;
-                CheckpointWellName = string.IsNullOrEmpty(payload.wellName) ? "Courtyard Spirit Well" : payload.wellName;
+                CheckpointWellName = string.IsNullOrEmpty(payload.wellName) ? "Courtyard Spirit Spring" : payload.wellName;
                 CheckpointPos = new Vector3(payload.posX, payload.posY, 0f);
                 SpawnAtCheckpointOnNextLoad = true;
 
@@ -292,7 +288,7 @@ namespace Arpeggio
             HasCheckpoint = true;
             CheckpointSceneName = GameManager.SceneBossSanctum;
             CheckpointWellId = "BossSummitWell";
-            CheckpointWellName = "Moonlit Summit Spirit Well";
+            CheckpointWellName = "Moonlit Summit Spirit Spring";
             CheckpointPos = new Vector3(3.5f, 4.6f, 0f);
         }
 

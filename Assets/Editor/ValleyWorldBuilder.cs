@@ -165,13 +165,20 @@ namespace Arpeggio.Editor
             var r = Place(ValleyMeshes.Rock(kind % 7), look.rock, pos, yaw); r.transform.localScale = size * 0.5f; r.name = "Rock"; return r;
         }
 
+        /// <summary>A rock whose summit, right under x and z, is exactly at top, so whatever stands there has ground.</summary>
+        private static GameObject Crag(Look look, float x, float top, float z, Vector3 size, int kind, float yaw)
+        {
+            var verts = ValleyMeshes.Rock(kind % 7).vertices; float peak = verts[verts.Length - 1].y * size.y * 0.5f; return Rock(look, new Vector3(x, top - peak + 0.35f, z), size, kind, yaw);
+        }
+
         /// <summary>One walkable piece of land with grass, trees and stones on it.</summary>
+        private static float _landDepth = 24f; // how far a cliff reaches down
         private static float Land(SanctuaryZone zone, bool floating, float dress, params Vector2[] prof)
         {
             var look = _looks[zone]; int id = ++_serial; var g = new System.Random(id * 131 + 17);
-            float x0 = prof[0].x, x1 = prof[prof.Length - 1].x, w = x1 - x0, back = floating ? 3.6f : 7.5f, depth = floating ? Mathf.Clamp(w * 0.62f, 5f, 11f) : 24f;
+            float x0 = prof[0].x, x1 = prof[prof.Length - 1].x, w = x1 - x0, back = floating ? 3.6f : 7.5f, depth = floating ? Mathf.Clamp(w * 0.62f, 5f, 11f) : _landDepth;
             var go = Place(ValleyMeshes.Cliff($"Cliff_{id}", prof, floating, depth, back, look.stone, look.deep), look.ground, Vector3.zero); go.name = $"Land_{zone}_{id}";
-            go.AddComponent<MeshCollider>().sharedMesh = ValleyMeshes.CliffCollider($"CliffCol_{id}", prof, floating ? 1.6f : 20f);
+            go.AddComponent<MeshCollider>().sharedMesh = ValleyMeshes.CliffCollider($"CliffCol_{id}", prof, floating ? 1.6f : _landDepth - 4f);
             var grass = ValleyMeshes.Grass($"Grass_{id}", prof, back, look.grassLow, look.grassHigh, id, 1f);
             if (grass != null) Place(grass, _vm["Grass"], Vector3.zero, 0f, 1f, go.transform, false);
             Note(x0, x1, prof[0].y, prof[prof.Length - 1].y, ValleyRoute.Kind.Ground, zone);
@@ -313,6 +320,11 @@ namespace Arpeggio.Editor
             return pen;
         });
 
+        internal static Renderer GlyphNote(Transform parent, Vector3 at, float size, Material mat)
+        {
+            var g = new GameObject("GlyphNote"); g.transform.SetParent(parent, false); g.transform.localPosition = at; g.transform.localScale = Vector3.one * size; g.AddComponent<MeshFilter>().sharedMesh = NoteMesh(); var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; return r;
+        }
+
         /// <summary>Teaching line shown while the cat stands between x0 and x1.</summary>
         private static void Hint(float x0, float x1, float y, string text, string doneFlag = "", int ability = -1, string locked = "")
         {
@@ -320,14 +332,14 @@ namespace Arpeggio.Editor
             b.gameObject.AddComponent<HintSpot>().Configure(text, doneFlag, ability, locked);
         }
 
-        private static SacredNotePickup Voice(NoteId note, float x, float groundY, bool sealedStart, string hint)
+        private static SacredNotePickup Voice(NoteId note, float x, float groundY, bool sealedStart, string hint, float wallX = float.NaN, float wallY = 0f, float wallTall = 20f)
         {
             var go = new GameObject($"SacredNote_{note}"); go.transform.SetParent(_valley, false); go.transform.localPosition = new Vector3(x, groundY + 1.7f, 0f);
             var bc = go.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.size = new Vector3(1.8f, 14f, 3f); bc.center = new Vector3(0f, 4f, 0f); // tall: nobody jumps past a voice
             var body = Place(NoteMesh(), Gold(), Vector3.zero, 0f, 1.15f, go.transform, false);
             body.name = "Glyph"; Lamp(new Vector3(0f, 0f, -1f), C(1f, 0.84f, 0.42f), 10f, 7f, go.transform);
-            GameObject seal = sealedStart ? Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * 2.5f, _sceneMats["VioletBarrier"], false) : null;
-            var wall = Prim(PrimitiveType.Cube, _valley, new Vector3(x + 3.4f, groundY + 9f, 0f), new Vector3(0.35f, 20f, 5f), _sceneMats["VioletBarrier"], true); wall.name = "SilenceWall"; wall.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            GameObject seal = sealedStart ? Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * 2.9f, _sceneMats["VioletSeal"], false) : null;
+            var wall = Prim(PrimitiveType.Cube, _valley, float.IsNaN(wallX) ? new Vector3(x + 3.4f, groundY + 9f, 0f) : new Vector3(wallX, wallY + wallTall * 0.5f - 1f, 0f), new Vector3(0.35f, wallTall, 5f), _sceneMats["VioletBarrier"], true); wall.name = "SilenceWall"; wall.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             var pick = go.AddComponent<SacredNotePickup>(); pick.Configure(note, sealedStart, seal, null); pick.ConfigureRoad(hint, wall);
             return pick;
         }
@@ -344,7 +356,7 @@ namespace Arpeggio.Editor
         // ==================== DISTANCE ====================
         private static void Pillar(Look look, System.Random g, float x, float top, float z, float width, bool tree)
         {
-            Rock(look, new Vector3(x, top - 15f, z), new Vector3(width, 32f, width * 0.8f), g.Next(7), Rnd(g, 0f, 360f));
+            Crag(look, x, top, z, new Vector3(width, 32f, width * 0.8f), g.Next(7), Rnd(g, 0f, 360f));
             Rock(look, new Vector3(x + width * 0.35f, top - 19f, z - 1f), new Vector3(width * 0.8f, 30f, width * 0.7f), g.Next(7), Rnd(g, 0f, 360f));
             if (tree) Tree(look, x, top + 0.2f, z, g.Next(6), Rnd(g, 0.9f, 1.5f), Rnd(g, -40f, 40f));
         }
@@ -366,7 +378,7 @@ namespace Arpeggio.Editor
                 else if (zone == SanctuaryZone.BambooPass)
                 {
                     Pillar(look, g, x, y - Rnd(g, 4f, 10f), z, Rnd(g, 9f, 15f), false);
-                    for (int k = 0; k < 2; k++) Bamboo(x + Rnd(g, -7f, 7f), y - 15f, Rnd(g, 14f, 26f), g.Next(4), Rnd(g, 1.7f, 2.2f));
+                    for (int k = 0; k < 2; k++) { float bx = x + Rnd(g, -7f, 7f), bz = Rnd(g, 14f, 26f); Bamboo(bx, y - 15f, bz, g.Next(4), Rnd(g, 1.7f, 2.2f)); Crag(look, bx, y - 14.4f, bz, new Vector3(15f, 25f, 10f), g.Next(7), Rnd(g, 0f, 360f)); }
                 }
                 else if (zone == SanctuaryZone.PillowTown)
                 {
@@ -377,8 +389,8 @@ namespace Arpeggio.Editor
                 else
                 {
                     Pillar(look, g, x, y + Rnd(g, -7f, 5f), z, Rnd(g, 8f, 15f), g.NextDouble() < 0.8);
-                    if (g.NextDouble() < 0.35) Place(ValleyMeshes.Pagoda(3 + g.Next(2)), _vm["Prop"], new Vector3(x + 7f, y + Rnd(g, -5f, 1f), z + 5f), Rnd(g, 0f, 45f), 1.1f);
-                    if (zone == SanctuaryZone.WaterfallTemple) Fall(x + 5f, y + Rnd(g, 6f, 14f), y - 20f, z - 2f, Rnd(g, 4f, 8f));
+                    if (g.NextDouble() < 0.35) { float py = y + Rnd(g, -5f, 1f); Place(ValleyMeshes.Pagoda(3 + g.Next(2)), _vm["Prop"], new Vector3(x + 7f, py, z + 5f), Rnd(g, 0f, 45f), 1.1f); Crag(look, x + 7f, py, z + 5f, new Vector3(17f, 30f, 14f), g.Next(7), Rnd(g, 0f, 360f)); }
+                    if (zone == SanctuaryZone.WaterfallTemple) { float ft = y + Rnd(g, 6f, 14f), fw = Rnd(g, 4f, 8f); Fall(x + 5f, ft, y - 20f, z - 2f, fw); Crag(look, x + 5f, ft + 1.2f, z + 2.2f, new Vector3(fw * 2.6f, 44f, 9f), g.Next(7), Rnd(g, 0f, 360f)); }
                 }
             }
             for (float x = x0; x < x1; x += 26f)
@@ -407,7 +419,7 @@ namespace Arpeggio.Editor
             // ---- 1. Sakura Courtyard: play Do, the stones rise
             const SanctuaryZone A = SanctuaryZone.Courtyard;
             Land(A, false, 1f, P(-20f, 4.4f), P(-10f, 3.7f), P(0f, 3.2f), P(10f, 3.0f), P(18f, 3.2f), P(25f, 3.0f));
-            BuildSpiritSaveWell(root, new Vector3(-3f, 3.4f, 0f), "CourtyardWell", "Courtyard Spirit Well", true, crystalMesh, mats);
+            BuildSpiritSaveWell(root, new Vector3(-3f, 3.4f, 0f), "CourtyardWell", "Courtyard Spirit Spring", true, crystalMesh, mats);
             Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(8.5f, 3.0f, 2.6f)); StoneLamp(A, 3.6f, 3.1f); StoneLamp(A, 13.4f, 3.1f);
             LanternRow(-12f, -4f, 8.4f, 8.0f, 2.6f, 5, 1);
             var stones = new Transform[4];
@@ -429,45 +441,44 @@ namespace Arpeggio.Editor
             Hint(18f, 25f, 3f, "The path sleeps under the water. Play *Do* by the golden note.", DoStoneBridge.Flag);
             Water(24f, 50f, 1.2f);
             Land(A, false, 1f, P(48.6f, 3.0f), P(56f, 3.6f), P(64f, 4.3f), P(72f, 3.8f), P(78f, 3.4f));
-            BuildBeastEnemy(root, new Vector3(57.5f, 3.75f, 0f), EnemyArchetype.LynxRonin, mats);
-            Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(74f, 3.6f, 2.4f)); StoneLamp(A, 55f, 3.5f); StoneLamp(A, 69.5f, 4.0f);
+            BuildBeastEnemy(root, new Vector3(55.5f, 3.6f, 0f), EnemyArchetype.LynxRonin, mats); StoneLamp(A, 51.5f, 3.2f);
+            Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(75.5f, 3.6f, 2.4f)); BuildElder(root, crystalMesh, mats);
 
             // ---- 2. Koi Lanterns: roofs, boats and the giant koi
             const SanctuaryZone K = SanctuaryZone.KoiLanterns;
             Water(76f, 286f, KoiWaterY);
             void PierAt(float cx, float len) { Place(ValleyMeshes.Pier(len), _vm["Prop"], new Vector3(cx, 3.2f, 0f)); Solid("PierDeck", new Vector3(cx, 2.7f, 0f), new Vector3(len, 1f, 2f)); Note(cx - len * 0.5f, cx + len * 0.5f, 3.2f, 3.2f, ValleyRoute.Kind.Ground, K); }
-            PierAt(84f, 12f); BuildSpiritSaveWell(root, new Vector3(82f, 3.2f, 0f), "LanternPierWell", "Lantern Pier Spirit Well", false, crystalMesh, mats); LanternRow(79f, 90f, 8.2f, 8.0f, 2.2f, 7, 2);
+            PierAt(84f, 12f); BuildSpiritSaveWell(root, new Vector3(82f, 3.2f, 0f), "LanternPierWell", "Lantern Pier Spirit Spring", false, crystalMesh, mats); LanternRow(79f, 90f, 8.2f, 8.0f, 2.2f, 7, 2);
             House(99f, 5.6f, 12f, 0, K, -2f); House(115f, 7.4f, 12f, 1, K, -2f); House(131f, 6.2f, 12f, 2, K, -2f);
             LanternRow(105f, 109f, 7.6f, 9.0f, 1.6f, 3, 3, false); LanternRow(121f, 125f, 9.2f, 8.0f, 1.6f, 3, 4, false);
             BuildBeastEnemy(root, new Vector3(117f, 7.4f, 0f), EnemyArchetype.LynxRonin, mats);
             Boat(144f, 0f, 1.3f); Boat(152.5f, 2.1f, 1.3f); Boat(161f, 4.0f, 1.2f);
             Land(K, false, 1f, P(167f, 2.6f), P(173f, 3.3f), P(181f, 3.5f), P(189f, 3.0f));
-            BuildSpiritSaveWell(root, new Vector3(171f, 3.1f, 0f), "LakeIslandWell", "Lake Island Spirit Well", false, crystalMesh, mats);
+            BuildSpiritSaveWell(root, new Vector3(171f, 3.1f, 0f), "LakeIslandWell", "Lake Island Spirit Spring", false, crystalMesh, mats);
             BuildAbilityShrine(root, new Vector3(178.5f, 3.5f, 0f), AbilityType.WindDash, "[E] Learn Wind Dash", crystalMesh, mats);
             BuildBeastEnemy(root, new Vector3(183.5f, 3.4f, 0f), EnemyArchetype.FerretNinja, mats); StoneLamp(K, 174.5f, 3.4f);
             House(201f, 5.6f, 12f, 3, K, -2f); House(221.5f, 7.0f, 12f, 1, K, -2f);
             BuildBeastEnemy(root, new Vector3(224f, 7.0f, 0f), EnemyArchetype.WolfArcher, mats);
-            Boat(236f, 1f, 1.2f); Boat(245f, 3.3f, 1.2f);
-            PierAt(258f, 14f); LanternRow(252f, 264f, 8.2f, 8.4f, 2.2f, 7, 5); BuildSpiritSaveWell(root, new Vector3(254.5f, 3.2f, 0f), "KoiPierWell", "Koi Pier Spirit Well", false, crystalMesh, mats);
+            BuildTower(root, crystalMesh, mats);
+            PierAt(258f, 14f); LanternRow(252f, 264f, 8.2f, 8.4f, 2.2f, 7, 5); BuildSpiritSaveWell(root, new Vector3(254.5f, 3.2f, 0f), "KoiPierWell", "Koi Pier Spirit Spring", false, crystalMesh, mats);
             Land(K, false, 1f, P(284f, 9.6f), P(292f, 10.0f), P(302f, 10.4f), P(312f, 11.0f));
-            var koi = Place(ValleyMeshes.Koi, _vm["Koi"], new Vector3(268f, -12f, 0f)); koi.name = "GiantKoi"; var seat = new GameObject("Seat").transform; seat.SetParent(koi.transform, false); seat.localPosition = new Vector3(0.6f, 0.15f, 0f);
+            var koi = Place(ValleyMeshes.Koi, _vm["Koi"], new Vector3(268f, -12f, 0f)); koi.name = "GiantKoi"; var seat = new GameObject("Seat").transform; seat.SetParent(koi.transform, false); seat.localPosition = new Vector3(0.6f, -0.12f, 0f);
             Lamp(new Vector3(1f, 1.5f, -3f), C(1f, 0.70f, 0.50f), 11f, 4f, koi.transform);
-            var ferry = Solid("KoiFerry", new Vector3(263.6f, 5.5f, 0f), new Vector3(2.4f, 5f, 4f)); ferry.isTrigger = true; ferry.gameObject.AddComponent<KoiFerry>().Configure(koi.transform, seat, new Vector3(289f, 10.4f, 0f), 7.5f);
+            var ferry = Solid("KoiFerry", new Vector3(263.6f, 5.5f, 0f), new Vector3(2.4f, 5f, 4f)); ferry.isTrigger = true; ferry.gameObject.AddComponent<KoiFerry>().Configure(koi.transform, seat, new Vector3(289f, 10.4f, 0f), 268f, 280.6f, KoiWaterY, 7.5f);
             Voice(NoteId.Re, 296f, 10.2f, false, "");
             Distance(K, 88f, 280f, _ => 3f, 21);
 
             // ---- 3. Waterfall Temple: three golden bells, climbing
             const SanctuaryZone W = SanctuaryZone.WaterfallTemple;
-            Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(304.5f, 10.4f, 2.4f)); BuildSpiritSaveWell(root, new Vector3(308.5f, 10.8f, 0f), "TempleGateWell", "Temple Gate Spirit Well", false, crystalMesh, mats);
+            Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(304.5f, 10.4f, 2.4f)); BuildSpiritSaveWell(root, new Vector3(308.5f, 10.8f, 0f), "TempleGateWell", "Temple Gate Spirit Spring", false, crystalMesh, mats);
             Land(W, true, 0.8f, P(316.5f, 13.0f), P(324f, 13.3f)); Land(W, true, 0.8f, P(328.5f, 15.4f), P(336f, 15.7f));
             Land(W, false, 1f, P(340f, 16.6f), P(350f, 16.9f), P(359f, 17.0f));
             var b1 = GoldenBell(349.5f, 18.9f, true, "bell_1", "Golden Bell 1/3. The water draws back.", 16.9f); Curtain(357.4f, 17f, b1); StoneLamp(W, 344f, 16.8f);
             Land(W, true, 0.8f, P(363f, 19.4f), P(370f, 19.6f)); Land(W, true, 0.8f, P(374.5f, 21.8f), P(381.5f, 22.0f));
-            Land(W, false, 1f, P(386f, 23.2f), P(397f, 23.4f), P(411f, 23.6f));
-            BuildSpiritSaveWell(root, new Vector3(389.5f, 23.3f, 0f), "HeartOfFallsWell", "Heart of the Falls Spirit Well", false, crystalMesh, mats);
-            BuildAbilityShrine(root, new Vector3(394.5f, 23.4f, 0f), AbilityType.SpiritArc, "[E] Learn Spirit Arc", crystalMesh, mats);
-            BuildBeastEnemy(root, new Vector3(400f, 23.5f, 0f), EnemyArchetype.FerretNinja, mats);
-            var b2 = GoldenBell(403.5f, 29.6f, false, "bell_2", "Golden Bell 2/3. The river moves again.", 23.5f); Curtain(409.4f, 23.6f, b2);
+            Land(W, false, 1f, P(386f, 23.2f), P(392f, 23.4f), P(398f, 23.5f)); Land(W, false, 1f, P(403f, 23.5f), P(411f, 23.6f)); BuildCaves(root, crystalMesh, mats);
+            BuildSpiritSaveWell(root, new Vector3(389.5f, 23.3f, 0f), "HeartOfFallsWell", "Heart of the Falls Spirit Spring", false, crystalMesh, mats);
+            BuildBeastEnemy(root, new Vector3(406.4f, 23.5f, 0f), EnemyArchetype.FerretNinja, mats);
+            var b2 = GoldenBell(405.6f, 29.6f, false, "bell_2", "Golden Bell 2/3. The river moves again.", 23.5f); Curtain(409.4f, 23.6f, b2);
             WindChime(416.8f, 26.4f, 1); WindChime(424.6f, 28.2f, 3);
             Land(W, false, 1f, P(432f, 28.0f), P(442f, 28.3f), P(451f, 28.4f));
             BuildBeastEnemy(root, new Vector3(446f, 28.4f, 0f), EnemyArchetype.WolfArcher, mats);
@@ -481,10 +492,10 @@ namespace Arpeggio.Editor
 
             // ---- 4. Bamboo Pass: the hollow spirit hunts across falling rafts
             const SanctuaryZone B = SanctuaryZone.BambooPass;
-            BuildSpiritSaveWell(root, new Vector3(480f, 29.9f, 0f), "BambooGateWell", "Bamboo Gate Spirit Well", false, crystalMesh, mats); Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(486f, 29.6f, 2.4f));
+            BuildSpiritSaveWell(root, new Vector3(480f, 29.9f, 0f), "BambooGateWell", "Bamboo Gate Spirit Spring", false, crystalMesh, mats); Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(486f, 29.6f, 2.4f));
             var run1 = new[] { Raft(496.5f, 29.8f), Raft(507.5f, 31.0f), Raft(518.5f, 30.0f), Raft(538f, 32.4f), Raft(549f, 31.2f), Raft(560f, 29.8f) };
             Pad(true, 527.5f, 28.6f, 19f, 2, 0, B);
-            Land(B, false, 1f, P(567f, 28.6f), P(575f, 29.0f), P(585f, 28.6f)); BuildSpiritSaveWell(root, new Vector3(573f, 28.9f, 0f), "GroveIsletWell", "Quiet Grove Spirit Well", false, crystalMesh, mats); StoneLamp(B, 578.5f, 28.9f);
+            Land(B, false, 1f, P(567f, 28.6f), P(575f, 29.0f), P(585f, 28.6f)); BuildSpiritSaveWell(root, new Vector3(573f, 28.9f, 0f), "GroveIsletWell", "Quiet Grove Spirit Spring", false, crystalMesh, mats); StoneLamp(B, 578.5f, 28.9f);
             var run2 = new[] { Raft(592.5f, 28.6f), Raft(603.5f, 27.4f), Raft(614.5f, 28.4f), Raft(634f, 30.2f), Raft(645f, 28.8f), Raft(656f, 27.4f) };
             Pad(true, 623.5f, 26.6f, 19f, 3, 0, B);
             Land(B, false, 1f, P(663f, 26.4f), P(674f, 26.4f), P(686f, 26.0f), P(697f, 25.7f), P(710f, 25.6f));
@@ -495,17 +506,18 @@ namespace Arpeggio.Editor
             }
             Chaser(491f, 566.5f, run1); Chaser(587f, 662.5f, run2);
             BuildBeastEnemy(root, new Vector3(675f, 26.4f, 0f), EnemyArchetype.LynxRonin, mats);
-            Voice(NoteId.Sol, 684f, 26.1f, false, ""); BuildAbilityShrine(root, new Vector3(693f, 25.8f, 0f), AbilityType.ChordSmash, "[E] Learn Chord Smash", crystalMesh, mats); StoneLamp(B, 668.5f, 26.4f);
-            for (float x = 492f; x < 662f; x += 9.7f) if (x < 566f || x > 586f) { Bamboo(x, 11f, 8.5f + (x * 7f % 6f), Mathf.RoundToInt(x), 1.75f); MistSheet(_looks[B].mist, x, 27f, 6.5f, 30f, 26f); }
+            BuildCrown(root, crystalMesh, mats); BuildAbilityShrine(root, new Vector3(693f, 25.8f, 0f), AbilityType.ChordSmash, "[E] Learn Chord Smash", crystalMesh, mats); StoneLamp(B, 668.5f, 26.4f);
+            for (float x = 492f; x < 662f; x += 9.7f) if (x < 566f || x > 586f) { float bz = 8.5f + (x * 7f % 6f); Bamboo(x, 11f, bz, Mathf.RoundToInt(x), 1.75f); Crag(_looks[B], x, 11.6f, bz, new Vector3(13f, 26f, 9f), Mathf.RoundToInt(x), x * 37f); // every grove grows out of a crag
+                MistSheet(_looks[B].mist, x, 27f, 6.5f, 30f, 26f); }
             Distance(B, 480f, 700f, x => Mathf.Lerp(31f, 26f, Mathf.InverseLerp(500f, 690f, x)), 44);
             Hazard(489.5f, 566.5f, 17f, C(0.8f, 1f, 0.7f)); Hazard(585.5f, 662.5f, 14f, C(0.8f, 1f, 0.7f));
 
             // ---- 5. Pillow Town: bounce up through the clouds, wake three kittens
             const SanctuaryZone N = SanctuaryZone.PillowTown;
-            BuildSpiritSaveWell(root, new Vector3(703.5f, 25.6f, 0f), "PillowGateWell", "Pillow Gate Spirit Well", false, crystalMesh, mats);
+            BuildSpiritSaveWell(root, new Vector3(703.5f, 25.6f, 0f), "PillowGateWell", "Pillow Gate Spirit Spring", false, crystalMesh, mats);
             Pad(false, 716f, 25.0f, 20f, 0, 0, N); Land(N, true, 1f, P(721.5f, 30.0f), P(734f, 30.2f));
             Pad(false, 740f, 29.2f, 20f, 1, 1, N); Land(N, true, 1f, P(745.5f, 34.0f), P(758f, 34.2f)); BuildBeastEnemy(root, new Vector3(749f, 34.1f, 0f), EnemyArchetype.FerretNinja, mats);
-            Land(N, true, 1f, P(762.5f, 33.6f), P(777f, 33.8f)); BuildSpiritSaveWell(root, new Vector3(767f, 33.7f, 0f), "CloudSquareWell", "Cloud Square Spirit Well", false, crystalMesh, mats);
+            Land(N, true, 1f, P(762.5f, 33.6f), P(777f, 33.8f)); BuildSpiritSaveWell(root, new Vector3(767f, 33.7f, 0f), "CloudSquareWell", "Cloud Square Spirit Spring", false, crystalMesh, mats);
             Pad(false, 783f, 33.0f, 20f, 2, 2, N); Land(N, true, 1f, P(788.5f, 38.0f), P(801f, 38.2f));
             House(812.5f, 37.0f, 12f, 3, N, 31f); Place(ValleyMeshes.Cloud(1), _vm["Prop"], new Vector3(812.5f, 29.4f, -0.4f), 0f, 1.7f);
             Land(N, false, 1f, P(823f, 35.6f), P(835f, 35.4f), P(849f, 35.6f)); BuildBeastEnemy(root, new Vector3(833f, 35.4f, 0f), EnemyArchetype.BoarBrute, mats); StoneLamp(N, 826.5f, 35.6f); StoneLamp(N, 838f, 35.4f);
@@ -524,10 +536,10 @@ namespace Arpeggio.Editor
             Hint(51f, 61f, 3.5f, "Press [J] to strike. Every hit gives back *Energy*.");
             Hint(86f, 90.5f, 3f, "Jump *twice* to reach the roofs.");
             Hint(133f, 137.5f, 6f, "The boats drift. Jump when the next one comes closer.");
-            Hint(174f, 183f, 3f, "Blue shrines teach new *skills*. Press [E].", "");
+            Hint(174f, 183f, 3f, "The round moon gates keep old instruments. Each one teaches a *skill*. Press [E].", "");
             Hint(255f, 262f, 3f, "Walk to the end of the pier. Someone is waiting in the water.");
             Hint(343f, 357f, 16f, "The water blocks the way. Strike the *golden bell* with [J].", "bell_1");
-            Hint(398f, 409f, 23f, "This bell hangs too high for a sword. Send a *Spirit Arc* with [K].", "bell_2", (int)AbilityType.SpiritArc, "This bell hangs too high. Go back to the blue shrine and press [E].");
+            Hint(403f, 409f, 26f, "This bell hangs too high for a sword. Send a *Spirit Arc* with [K].", "bell_2", (int)AbilityType.SpiritArc, "This bell hangs too high. Drop into the well: something below still *sings back*.");
             Hint(409.8f, 411.8f, 23f, "Jump, then press [Space] again at each *wind chime*.");
             Hint(434f, 448f, 28f, "One more *bell*. Press [J].", "bell_3");
             Hint(484f, 490f, 29f, "The rafts fall when you stand on them. *Keep running*, and land on the drum.");
@@ -541,18 +553,20 @@ namespace Arpeggio.Editor
 
             // ---- 6. Summit Path
             const SanctuaryZone S = SanctuaryZone.SummitPath;
-            Land(S, true, 0.8f, P(853f, 37.6f), P(860f, 37.8f)); Land(S, true, 0.8f, P(864f, 39.8f), P(871f, 40.0f)); Land(S, true, 1f, P(875f, 42.0f), P(888f, 42.2f)); BuildBeastEnemy(root, new Vector3(884f, 42.2f, 0f), EnemyArchetype.WolfArcher, mats);
-            Land(S, false, 1f, P(892f, 43.4f), P(904f, 44.0f), P(916f, 44.3f), P(934f, 44.6f)); BuildSpiritSaveWell(root, new Vector3(897f, 43.7f, 0f), "SummitGateWell", "Summit Gate Spirit Well", false, crystalMesh, mats);
-            foreach (float x in new[] { 901f, 906f, 921f }) StoneLamp(S, x, ValleyMeshes.Height(new[] { P(892f, 43.4f), P(904f, 44.0f), P(916f, 44.3f), P(934f, 44.6f) }, x));
-            Distance(S, 852f, 940f, x => Mathf.Lerp(37f, 44f, Mathf.InverseLerp(850f, 900f, x)), 66); Hazard(849.5f, 891.5f, 24f, C(0.85f, 0.85f, 1f));
-            var gate = BuildSanctumGate(root, new Vector3(911f, 44.15f, 0f), mats); Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(910.8f, 44.1f, 1.2f), 62f, 1.0f);
-            BuildSanctumPortal(root, new Vector3(914.5f, 46.1f, 0f), crystalMesh, mats);
+            Land(S, true, 0.8f, P(853f, 37.6f), P(860f, 37.8f)); Land(S, true, 0.8f, P(864f, 39.8f), P(871f, 40.0f)); Land(S, false, 1f, P(875f, 42.0f), P(893f, 42.3f)); BuildMoonWall(root, crystalMesh, mats); BuildBeastEnemy(root, new Vector3(884f, 42.2f, 0f), EnemyArchetype.WolfArcher, mats);
+            _landDepth = 9f; Land(S, false, 1f, P(892f, 91.4f), P(904f, 92.0f), P(916f, 92.3f), P(934f, 92.6f)); _landDepth = 24f; BuildSpiritSaveWell(root, new Vector3(897f, 91.7f, 0f), "SummitGateWell", "Summit Gate Spirit Spring", false, crystalMesh, mats);
+            foreach (float x in new[] { 901f, 906f, 921f }) StoneLamp(S, x, ValleyMeshes.Height(new[] { P(892f, 91.4f), P(904f, 92.0f), P(916f, 92.3f), P(934f, 92.6f) }, x));
+            Distance(S, 852f, 940f, x => Mathf.Lerp(37f, 44f, Mathf.InverseLerp(850f, 900f, x)), 66); Distance(S, 840f, 950f, _ => 68f, 67); Distance(S, 846f, 950f, _ => 88f, 68); Hazard(849.5f, 875.5f, 24f, C(0.85f, 0.85f, 1f));
+            var gate = BuildSanctumGate(root, new Vector3(911f, 92.15f, 0f), mats); Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(910.8f, 92.1f, 1.2f), 62f, 1.0f);
+            BuildSanctumPortal(root, new Vector3(914.5f, 94.1f, 0f), crystalMesh, mats);
 
             Distance(A, -26f, 82f, _ => 4f, 11);
-            BuildInvisibleWall(root, "LeftBound", new Vector3(-16f, 8f, 0f)); BuildInvisibleWall(root, "RightBound", new Vector3(925f, 48f, 0f));
+            BuildInvisibleWall(root, "LeftBound", new Vector3(-16f, 8f, 0f)); BuildInvisibleWall(root, "RightBound", new Vector3(925f, 98f, 0f));
 
-            void Zone(SanctuaryZone z, float x0, float x1) => BuildZoneTrigger(root, "Zone_" + z, new Vector3((x0 + x1) * 0.5f, 25f, 0f), new Vector3(x1 - x0 - 2f, 140f, 8f), z);
-            Zone(A, -20f, 78f); Zone(K, 78f, 302f); Zone(W, 302f, 474f); Zone(B, 474f, 700f); Zone(N, 700f, 851f); Zone(S, 851f, 940f);
+            void Zone(SanctuaryZone z, float x0, float x1, float y0 = -45f, float y1 = 120f) => BuildZoneTrigger(root, "Zone_" + z, new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 0f), new Vector3(x1 - x0 - 2f, y1 - y0 - 2f, 8f), z);
+            Zone(A, -20f, 57f); Zone(A, 57f, 78f, -10f, 10f); Zone(SanctuaryZone.ElderSakura, 50f, 92f, 11f, 80f); Zone(K, 78f, 231f, -45f, 10.5f); Zone(K, 92f, 231f, 10f, 80f); Zone(SanctuaryZone.LanternPagoda, 231f, 249.5f); Zone(K, 249.5f, 302f);
+            Zone(W, 302f, 474f, -3f, 110f); Zone(SanctuaryZone.EchoCaves, 338f, 458f, -60f, -7f); Zone(B, 474f, 657f); Zone(B, 657f, 688f, -45f, 31f); Zone(B, 688f, 700f); Zone(SanctuaryZone.BambooCrown, 655f, 688f, 32f, 90f); Zone(N, 700f, 851f);
+            Zone(S, 851f, 893f, -45f, 47f); Zone(SanctuaryZone.MoonWall, 860f, 922f, 49f, 89f); Zone(S, 892f, 940f, 90f, 140f);
             Populate(root, mats);
             CollectMapData(gate);
             return gate;
@@ -575,9 +589,9 @@ namespace Arpeggio.Editor
 
         private static OriWorldMapUI BuildOriWorldMap(Transform canvasT, bool isBossScene)
         {
-            var root = MakeImage("OriWorldMapRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.022f, 0.026f, 0.070f, 1f)).gameObject;
+            var root = MakeImage("OriWorldMapRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.070f, 0.034f, 0.050f, 1f)).gameObject;
             var ui = root.AddComponent<OriWorldMapUI>();
-            ui.SetData(root, isBossScene, _mapSteps, _waters, _mapMarks);
+            ui.SetData(root, isBossScene, MapBaker.TileList(), _mapMarks, _mapSteps.ConvertAll(s => new Vector2((s.x0 + s.x1) * 0.5f, (s.y0 + s.y1) * 0.5f)));
             return ui;
         }
 
@@ -588,7 +602,6 @@ namespace Arpeggio.Editor
             var go = new GameObject("Villager_" + who); go.transform.SetParent(_valley, false); go.transform.localPosition = new Vector3(x, y, 0.9f); go.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
             CharacterFactory.Build(cast, go.transform, out _, out _);
             var t = go.AddComponent<BoxCollider>(); t.isTrigger = true; t.center = new Vector3(0f, 1.2f, 0f); t.size = new Vector3(5f, 3.2f, 4.4f);
-            var shadow = Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.03f, 0f), new Vector3(1.2f, 0.02f, 0.8f), _sceneMats["ContactShadow"], false); shadow.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             var mark = Place(NoteMesh(), Gold(), Vector3.up * 2.8f, 0f, 0.42f, go.transform, false); mark.name = "QuestMark"; Lamp(Vector3.back * 1.4f, C(1f, 0.82f, 0.40f), 6f, 3.4f, mark.transform);
             Lamp(new Vector3(-1.2f, 2.0f, 1.0f), C(1f, 0.86f, 0.68f), 5f, 2.2f, go.transform);
             go.AddComponent<Villager>().Configure(who, place, who == VillagerId.Hane ? 2.25f : who == VillagerId.Toma ? 2.1f : 1.75f);
@@ -639,11 +652,11 @@ namespace Arpeggio.Editor
 
         private static void Populate(Transform root, Dictionary<string, Material> mats)
         {
-            Person(VillagerId.Toma, 14.5f, 3.08f, 0); Person(VillagerId.Hane, 68f, 4.05f); Person(VillagerId.Ponta, 87.5f, 3.2f); Person(VillagerId.Toma, 175.5f, 3.4f, 1); Person(VillagerId.Toma, 392f, 23.32f, 2);
-            Person(VillagerId.Kame, 467.6f, 30.0f); StoneChoir(469.4f, 30.0f); Person(VillagerId.Gama, 581f, 28.75f); Person(VillagerId.Koto, 706.5f, 25.6f); Person(VillagerId.Toma, 771.5f, 33.72f, 3); Person(VillagerId.Toma, 902f, 43.92f, 4);
+            Person(VillagerId.Toma, 14.5f, 3.08f, 0); Person(VillagerId.Hane, 72.2f, 3.8f); Person(VillagerId.Ponta, 87.5f, 3.2f); Person(VillagerId.Toma, 175.5f, 3.4f, 1); Person(VillagerId.Toma, 393f, 23.38f, 2);
+            Person(VillagerId.Kame, 467.6f, 30.0f); StoneChoir(469.4f, 30.0f); Person(VillagerId.Gama, 581f, 28.75f); Person(VillagerId.Koto, 706.5f, 25.6f); Person(VillagerId.Toma, 771.5f, 33.72f, 3); Person(VillagerId.Toma, 902f, 91.92f, 4);
             DarkLantern(95.5f, 5.6f, 0, 0); DarkLantern(128f, 6.2f, 1, 1); DarkLantern(186.8f, 3.1f, 2, 3); DarkLantern(204f, 5.6f, 3, 4);
-            Letter(118f, 9.0f, 0); Letter(334f, 18.4f, 1); Letter(538f, 36.4f, 2); Letter(690f, 29.4f, 3); Letter(756f, 38.2f, 4); new GameObject("DrumRun").AddComponent<DrumRun>().Configure(586f, 663f); GameObject.Find("DrumRun").transform.SetParent(root, false);
-            (float x, float y)[] crystals = { (-14f, 3.95f), (57.5f, 3.7f), (103f, 5.6f), (134.5f, 6.2f), (168.5f, 2.8f), (226f, 7f), (288f, 9.8f), (322.8f, 13.25f), (342f, 16.65f), (380.4f, 21.95f), (407f, 23.55f), (449f, 28.4f), (483.5f, 29.8f), (583.8f, 28.65f), (679f, 26.2f), (723f, 30.05f), (747f, 34.05f), (775.8f, 33.8f), (799.6f, 38.15f), (816f, 37f), (846f, 35.55f), (870f, 39.95f), (918f, 44.3f) };
+            Letter(118f, 9.0f, 0); Letter(334f, 18.4f, 1); Letter(538f, 36.4f, 2); Letter(691f, 29.4f, 3); Letter(756f, 38.2f, 4); new GameObject("DrumRun").AddComponent<DrumRun>().Configure(586f, 663f); GameObject.Find("DrumRun").transform.SetParent(root, false);
+            (float x, float y)[] crystals = { (-14f, 3.95f), (58.5f, 14.0f), (103f, 5.6f), (134.5f, 6.2f), (168.5f, 2.8f), (226f, 7f), (288f, 9.8f), (322.8f, 13.25f), (342f, 16.65f), (380.4f, 21.95f), (407f, 23.55f), (449f, 28.4f), (483.5f, 29.8f), (583.8f, 28.65f), (679f, 26.2f), (723f, 30.05f), (747f, 34.05f), (775.8f, 33.8f), (799.6f, 38.15f), (816f, 37f), (846f, 35.55f), (870f, 39.95f), (918f, 92.4f), (63f, 40.5f), (79f, 33f), (236f, 10f), (234.6f, 24f), (409f, -22f), (347f, -23f), (395.5f, -42f), (442f, -22f), (668f, 34f), (669.5f, 61f), (911f, 55f), (909f, 72f) };
             for (int i = 0; i < crystals.Length; i++) Crystal(crystals[i].x, crystals[i].y - 0.05f, i, i % 5 == 4 ? 30 : 15);
             BuildBeastEnemy(root, new Vector3(131.5f, 6.2f, 0f), EnemyArchetype.FerretNinja, mats); BuildBeastEnemy(root, new Vector3(345f, 16.75f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(437f, 28.2f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(688f, 25.95f, 0f), EnemyArchetype.FerretNinja, mats); BuildBeastEnemy(root, new Vector3(828f, 35.5f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(867f, 39.9f, 0f), EnemyArchetype.FerretNinja, mats);
         }
@@ -662,6 +675,59 @@ namespace Arpeggio.Editor
             var koi = Place(ValleyMeshes.Koi, _vm["Koi"], new Vector3(-6f, -8f, 6f), 0f, 0.7f, null, true); koi.name = "Koi"; koi.AddComponent<TitleKoi>();
             LakeParty(finale); if (finale) hero.SetActive(false);
             var set = root.gameObject.AddComponent<CinemaSet>(); set.Configure("lake", Painting(1), C(0.78f, 0.70f, 0.98f), false, SanctuaryZone.KoiLanterns, !finale); return set;
+        }
+
+        private static void ConfigureSummitBackdrop(ParallaxBackdropRig rig)
+        {
+            var moon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Backdrops/Bg_03_MoonlitBossSummit.jpg"); float x0 = SongRoad.X(-9f);
+            rig.ConfigureRegions(new[]
+            {
+                new ParallaxBackdropRig.Region { startX = x0, endX = -170f, centerY = -4f, painting = moon, tint = C(0.90f, 0.84f, 1.02f), mirror = true },
+                new ParallaxBackdropRig.Region { startX = -170f, endX = 40f, centerY = 6.5f, painting = moon, tint = C(1f, 1f, 1f) }
+            });
+        }
+
+        /// <summary>The broken stair to the summit. Its stones come back only while the lullaby is played.</summary>
+        private static void BuildSongRoad(Transform root, Collider door, Dictionary<string, Material> mats, Mesh crystalMesh)
+        {
+            var go = new GameObject("SongRoad"); go.transform.SetParent(root, false); var road = go.AddComponent<SongRoad>(); const SanctuaryZone Z = SanctuaryZone.SummitPath;
+            float y0 = SongRoad.Base(0f), left = SongRoad.X(-9f), edge = SongRoad.X(0f) - SongRoad.HalfStone - 1.9f;
+            Land(Z, false, 0.9f, P(left, y0 + 1.6f), P(left + 14f, y0 + 0.5f), P(SongRoad.X(-5f), y0 + 0.05f), P(SongRoad.X(-3f), y0), P(edge, y0));
+            BuildInvisibleWall(root, "RoadStart", new Vector3(left + 7f, y0 + 10f, 0f));
+            Place(ValleyMeshes.Torii, _vm["Prop"], new Vector3(SongRoad.X(-4f) - 3.5f, y0, 2.6f)); var start = new Vector3(SongRoad.X(-6.6f), y0 + 0.5f, 0f);
+
+            // Four lamps count the song in
+            var lamps = new Light[4];
+            for (int i = 0; i < 4; i++) { float x = SongRoad.X(-4f + i); Place(ValleyMeshes.StoneLantern, _vm["Prop"], new Vector3(x, y0 - 0.02f, 2.1f)); lamps[i] = Lamp(new Vector3(x, y0 + 1.75f, 1.2f), C(1f, 0.74f, 0.36f), 10f, 5f); }
+
+            var notes = new List<SongRoad.Note>(); int seed = 0;
+            foreach (var n in SongRoad.Score)
+            {
+                float x = SongRoad.X(n.at), y = SongRoad.Y(n); GameObject body; seed++;
+                if (n.k == SongRoad.Kind.Stone)
+                {
+                    float w = SongRoad.HalfStone * 2f + n.len * SongRoad.Stride; body = new GameObject($"Stone_{n.at:F1}"); body.transform.SetParent(go.transform, false); body.transform.localPosition = new Vector3(x, y, 0f);
+                    Place(ValleyMeshes.SongSlab(w, seed % 3), _vm["Prop"], new Vector3(w * 0.5f - SongRoad.HalfStone, 0f, 0f), 0f, 1f, body.transform); Solid("Top", new Vector3(w * 0.5f - SongRoad.HalfStone, -0.4f, 0f), new Vector3(w, 0.8f, 3f), body.transform);
+                }
+                else if (n.k == SongRoad.Kind.Orb) { body = new GameObject($"Orb_{n.at:F1}"); body.transform.SetParent(go.transform, false); body.transform.localPosition = new Vector3(x, y, 0f); Place(NoteMesh(), Gold(), Vector3.zero, 0f, 0.95f, body.transform, false); }
+                else
+                {
+                    float ground = y - 1.15f; if (!SongRoad.InAir(n)) Place(ValleyMeshes.BellHoop, _vm["Prop"], new Vector3(x + 1.0f, ground, 1.15f), 0f, 1f, go.transform).name = "Hoop"; body = new GameObject($"Bell_{n.at:F1}"); body.transform.SetParent(go.transform, false); body.transform.localPosition = new Vector3(x + 1.0f, y, 0f); var sc = body.AddComponent<SphereCollider>(); sc.isTrigger = true; sc.radius = 0.75f;
+                    Place(ValleyMeshes.TempleBell, _vm["Prop"], new Vector3(0f, 0.30f, 1.15f), 0f, 0.58f, body.transform); body.AddComponent<SongBell>();
+                }
+                notes.Add(new SongRoad.Note { kind = n.k, at = n.at, len = n.len, pitch = n.pitch, body = body.transform });
+            }
+            road.Configure(notes, start, door, lamps);
+
+            // Broken islands, pillars and clouds along the way
+            Distance(Z, left - 10f, -16f, x => SongRoad.Base(Mathf.Clamp(SongRoad.Beats - (SongRoad.EndX - x) / SongRoad.Stride, 0f, 47f)) + 1f, 311); var g = new System.Random(12);
+            for (float x = SongRoad.X(2f); x < -26f; x += Rnd(g, 17f, 27f))
+            {
+                float b = SongRoad.Beats - (SongRoad.EndX - x) / SongRoad.Stride, y = SongRoad.Base(b) + Rnd(g, -3.5f, 1.5f), z = Rnd(g, 7f, 11f); var look = _looks[Z]; float s = Rnd(g, 3.2f, 5.4f);
+                Crag(look, x, y, z, new Vector3(s * 1.5f, s * 1.3f, s), g.Next(7), Rnd(g, 0f, 360f)); if (g.NextDouble() < 0.6) Tree(look, x, y, z, g.Next(6), Rnd(g, 0.5f, 0.8f), Rnd(g, -30f, 30f)); else StoneLamp(Z, x, y - 0.1f, z - 0.4f);
+                if (g.NextDouble() < 0.6) Place(ValleyMeshes.Cloud(g.Next(4)), _vm["Prop"], new Vector3(x + 9f, y - 7f, Rnd(g, 6f, 16f)), 0f, Rnd(g, 1.2f, 2.0f), null, false);
+            }
+            for (float x = left; x < -20f; x += 30f) MistSheet(_looks[Z].mist, x, SongRoad.Base(Mathf.Clamp(SongRoad.Beats - (SongRoad.EndX - x) / SongRoad.Stride, 0f, 47f)) - 8f, 3.5f, 64f, 11f);
         }
 
         private static void ConfigureValleyBackdrop(ParallaxBackdropRig rig)

@@ -12,48 +12,55 @@ namespace Arpeggio
     {
         private const int MaxCells = 10;
         private CanvasGroup _group, _topGroup, _zoneGroup, _questGroup;
-        private readonly Image[] _ring = new Image[4], _glyph = new Image[4], _voice = new Image[5];
+        private readonly Image[] _ring = new Image[4], _glyph = new Image[4], _voice = new Image[5]; private RectTransform _badge, _face; private KotoStrings _strings; private Image _badgeGlow; private float _hop;
         /// <summary>One bead of Life or Energy. It jumps when it fills and bursts when it is lost.</summary>
         private class Cell
         {
             public RectTransform root; private Image _fill, _flash, _burst; private Color _color; private bool _on; private float _pop, _lost, _level;
-            public Cell(string name, Transform parent, Vector2 pos, float size, Color color)
+            public Cell(string name, Transform parent, Vector2 size, Color color, Sprite full, Sprite empty)
             {
-                _color = color; Vector2 mid = new Vector2(0.5f, 0.5f), s = Vector2.one * size; root = UiKit.Box(name, parent, new Vector2(0.5f, 0f), pos, s);
-                UiKit.Picture("Glass", root, mid, Vector2.zero, s, ProceduralUiIcons.CellEmpty, new Color(0.62f, 0.70f, 0.92f, 0.85f)); _fill = UiKit.Picture("Light", root, mid, Vector2.zero, s, ProceduralUiIcons.Cell, color);
-                _flash = UiKit.Picture("Flash", root, mid, Vector2.zero, s * 1.45f, ProceduralUiIcons.SoftGlow, Color.clear); _burst = UiKit.Picture("Burst", root, mid, Vector2.zero, s, ProceduralUiIcons.SoundRing, Color.clear);
+                _color = color; Vector2 mid = new Vector2(0.5f, 0.5f), s = size, round = Vector2.one * size.y; root = UiKit.Box(name, parent, new Vector2(0f, 1f), Vector2.zero, s); root.pivot = new Vector2(0.5f, 0.94f);
+                _flash = UiKit.Picture("Flash", root, mid, Vector2.zero, round * 2.1f, ProceduralUiIcons.SoftGlow, Color.clear); UiKit.Picture("Out", root, mid, Vector2.zero, s, empty, new Color(0.66f, 0.68f, 0.86f, 0.92f)); _fill = UiKit.Picture("Light", root, mid, Vector2.zero, s, full, color);
+                _burst = UiKit.Picture("Burst", root, mid, Vector2.zero, round, ProceduralUiIcons.SoundRing, Color.clear);
             }
             public void Set(bool on, bool silent) { if (on == _on) return; _on = on; if (silent) _level = on ? 1f : 0f; else if (on) _pop = 1f; else _lost = 1f; }
-            public void Tick(float dt, float beat)
+            public void Tick(float dt, float beat, Vector2 at, float swing)
             {
                 _level = Mathf.MoveTowards(_level, _on ? 1f : 0f, dt * 7f); _pop = Mathf.MoveTowards(_pop, 0f, dt * 3.2f); _lost = Mathf.MoveTowards(_lost, 0f, dt * 2.6f);
-                var c = Color.Lerp(_color, Color.white, Mathf.Max(_pop, _lost) * 0.7f); c.a = _level; _fill.color = c; _fill.rectTransform.localScale = Vector3.one * ((0.55f + 0.45f * _level) * (1f + 0.42f * _pop + 0.10f * beat));
-                c = _color; c.a = Mathf.Max(_pop * 0.55f, beat * 0.45f); _flash.color = c; c = Color.Lerp(_color, Color.white, 0.6f); c.a = _lost * 0.95f; _burst.color = c; _burst.rectTransform.localScale = Vector3.one * (0.6f + 1.7f * (1f - _lost)); root.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_lost * 30f) * _lost * 14f);
+                var c = Color.Lerp(_color, Color.white, Mathf.Max(_pop, _lost) * 0.7f); c.a = _level; _fill.color = c; _fill.rectTransform.localScale = Vector3.one * (1f + 0.30f * _pop + 0.10f * beat); root.anchoredPosition = at;
+                c = _color; c.a = Mathf.Max(0.09f * _level, Mathf.Max(_pop * 0.75f, beat * 0.6f)); _flash.color = c; c = Color.Lerp(_color, Color.white, 0.6f); c.a = _lost * 0.95f; _burst.color = c; _burst.rectTransform.localScale = Vector3.one * (0.6f + 1.7f * (1f - _lost)); root.localRotation = Quaternion.Euler(0f, 0f, swing + Mathf.Sin(_lost * 30f) * _lost * 22f);
             }
         }
-        private readonly Cell[] _life = new Cell[MaxCells], _energy = new Cell[MaxCells]; private Image _pain; private float _painNow, _bossShown = 1f, _bossPop, _bossHold; private int _lifeWas = -1;
+        private readonly Cell[] _life = new Cell[MaxCells], _energy = new Cell[MaxCells]; private Image _pain; private float _painNow, _bossShown = 1f, _bossPop, _bossHold; private int _lifeWas = -1, _energyWas = -1;
         private GameObject _boss; private RectTransform _bossBar; private Image _bossFill, _bossGhost, _bossTip, _bossLineBand, _toastBand; private readonly Image[] _armor = new Image[2]; private KeyLine _bossLine; private Text _toast, _echo, _zoneTitle, _zoneLine, _questKind, _questTitle, _questGoal;
         private Image _echoOrb; private KeyLine _top, _catKey; private RectTransform _catKeyRt, _questRt;
         private string _prompt = "", _hint = ""; private float _toastTime, _zoneAge = 99f, _questAge = 99f, _echoShown, _echoPulse;
 
         private static readonly NoteId[] Scale = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La };
-        private static readonly Color Life = new Color(0.52f, 1f, 0.42f), Energy = new Color(0.36f, 0.78f, 1f);
+        private static readonly Color Life = new Color(1f, 0.66f, 0.32f), Energy = new Color(0.40f, 0.86f, 1f);
 
         private void Awake()
         {
             _group = gameObject.AddComponent<CanvasGroup>(); _group.blocksRaycasts = false;
             Vector2 bot = new Vector2(0.5f, 0f), top = new Vector2(0.5f, 1f), tl = new Vector2(0f, 1f), tr = new Vector2(1f, 1f);
             var pain = UiKit.Fill("Pain", transform); pain.offsetMin = Vector2.one * -20f; pain.offsetMax = Vector2.one * 20f; _pain = pain.gameObject.AddComponent<Image>(); _pain.sprite = ProceduralUiIcons.Vignette; _pain.raycastTarget = false; _pain.color = Color.clear;
-            var shade = UiKit.Picture("Shade", transform, bot, new Vector2(0f, 44f), new Vector2(1150f, 250f), ProceduralUiIcons.SoftGlow, new Color(0f, 0f, 0.03f, 0.50f)); shade.transform.SetAsFirstSibling();
+            // The cat's crest. Two koto strings run out of it: lanterns of life hang on the first, stones of energy on the second.
+            UiKit.Picture("Shade", transform, tl, new Vector2(230f, -110f), new Vector2(1000f, 460f), ProceduralUiIcons.SoftGlow, new Color(0.01f, 0f, 0.05f, 0.62f)).transform.SetAsFirstSibling();
+            _strings = UiKit.Box("Strings", transform, tl, Vector2.zero, Vector2.zero).gameObject.AddComponent<KotoStrings>(); _strings.raycastTarget = false;
             for (int i = 0; i < MaxCells; i++)
             {
-                _life[i] = new Cell("Life", transform, new Vector2(146f + i * 40f, 56f), 58f, Life);
-                _energy[i] = new Cell("Energy", transform, new Vector2(-146f - i * 40f, 56f), 58f, Energy);
+                _energy[i] = new Cell("Energy", transform, new Vector2(44f, 58f), Energy, ProceduralUiIcons.Gem, ProceduralUiIcons.GemOut);
+                _life[i] = new Cell("Life", transform, new Vector2(66f, 76f), Life, ProceduralUiIcons.Lantern, ProceduralUiIcons.LanternOut);
             }
-            Vector2[] slot = { new Vector2(-49f, 56f), new Vector2(0f, 98f), new Vector2(49f, 56f), new Vector2(0f, 22f) };
+            Vector2 mid2 = new Vector2(0.5f, 0.5f); _badge = UiKit.Box("Crest", transform, tl, Crest, Vector2.one * 176f);
+            _badgeGlow = UiKit.Picture("Glow", _badge, mid2, Vector2.zero, Vector2.one * 300f, ProceduralUiIcons.SoftGlow, new Color(1f, 0.60f, 0.30f, 0.35f)); UiKit.Picture("Back", _badge, mid2, Vector2.zero, Vector2.one * 154f, ProceduralUiIcons.Disc, new Color(0.10f, 0.08f, 0.22f, 0.96f)); UiKit.Picture("Moon", _badge, mid2, new Vector2(16f, 14f), Vector2.one * 170f, ProceduralUiIcons.SoftGlow, new Color(0.66f, 0.56f, 1f, 0.50f));
+            UiKit.Picture("Rim", _badge, mid2, Vector2.zero, Vector2.one * 176f, ProceduralUiIcons.RingGold, new Color(1f, 0.80f, 0.42f)); var face = Resources.Load<Texture2D>("Ui/Portrait_KuroNeko"); _face = UiKit.Fill("Face", _badge); var raw = _face.gameObject.AddComponent<RawImage>(); raw.texture = face; raw.raycastTarget = false; raw.enabled = face != null;
+            for (int i = 0; i < 5; i++) { float a = (212f + i * 29f) * Mathf.Deg2Rad; Vector2 at = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 82f; UiKit.Picture("VoiceBack", _badge, mid2, at, Vector2.one * 33f, ProceduralUiIcons.Disc, new Color(0.10f, 0.07f, 0.18f, 0.98f)); UiKit.Picture("VoiceRim", _badge, mid2, at, Vector2.one * 37f, ProceduralUiIcons.RingGold, new Color(0.96f, 0.76f, 0.42f)); _voice[i] = UiKit.Picture("Voice", _badge, mid2, at, new Vector2(21f, 22f), ProceduralUiIcons.NoteGlyph, UiKit.Gold); }
             Sprite[] g = { ProceduralUiIcons.SlashGlyph, ProceduralUiIcons.DashGlyph, ProceduralUiIcons.ArcGlyph, ProceduralUiIcons.SmashGlyph };
-            for (int i = 0; i < 4; i++) { _ring[i] = UiKit.Picture("Skill", transform, bot, slot[i], Vector2.one * 58f, ProceduralUiIcons.SoftRing, Color.white); _glyph[i] = UiKit.Picture("Glyph", _ring[i].transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 34f, g[i], Color.white); }
-            for (int i = 0; i < 5; i++) _voice[i] = UiKit.Picture("Voice", transform, tl, new Vector2(52f + i * 42f, -50f), new Vector2(34f, 36f), ProceduralUiIcons.NoteGlyph, UiKit.Gold);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 at = new Vector2(226f + i * 56f, -212f); UiKit.Picture("SkillBack", transform, tl, at, Vector2.one * 46f, ProceduralUiIcons.Disc, new Color(0.09f, 0.08f, 0.20f, 0.90f)); _ring[i] = UiKit.Picture("Skill", transform, tl, at, Vector2.one * 52f, ProceduralUiIcons.RingGold, Color.white); _glyph[i] = UiKit.Picture("Glyph", _ring[i].transform, mid2, Vector2.zero, Vector2.one * 28f, g[i], Color.white);
+            }
 
             UiKit.Picture("EchoGlow", transform, tr, new Vector2(-84f, -58f), Vector2.one * 128f, ProceduralUiIcons.SoftGlow, new Color(1f, 0.52f, 0.12f, 0.55f));
             _echoOrb = UiKit.Picture("EchoOrb", transform, tr, new Vector2(-84f, -58f), Vector2.one * 54f, ProceduralUiIcons.EchoGlyph, new Color(1f, 0.74f, 0.30f));
@@ -95,6 +102,35 @@ namespace Arpeggio
             _bossLine = UiKit.Box("Line", boss, new Vector2(0.5f, 0.5f), new Vector2(0f, -44f), Vector2.zero).gameObject.AddComponent<KeyLine>(); _boss.SetActive(false);
         }
 
+        private static readonly Vector2 Crest = new Vector2(122f, -122f); private const float LifeY = -58f, EnergyY = -146f;
+
+        /// <summary>Two strings that really swing: a blow plucks the upper one, spending energy the lower one.</summary>
+        public class KotoStrings : MaskableGraphic
+        {
+            public float LifeEnd = 480f, EnergyEnd = 430f; private float _a, _b;
+            public void Pluck(bool life, float how) { if (life) _a = Mathf.Max(_a, how); else _b = Mathf.Max(_b, how); }
+            private float Sway(float u, float amp, float speed) => Mathf.Sin(u * Mathf.PI) * (amp * 11f * Mathf.Sin(Time.unscaledTime * speed) + 1.2f * Mathf.Sin(Time.unscaledTime * 1.6f + u * 5f)) - Mathf.Sin(u * Mathf.PI) * 7f;
+            public Vector2 At(bool life, float x) { float x0 = 186f, x1 = life ? LifeEnd : EnergyEnd, u = Mathf.InverseLerp(x0, x1, x); return new Vector2(x, (life ? LifeY + 14f : EnergyY + 12f) + Sway(u, life ? _a : _b, life ? 46f : 60f)); }
+            private void Update() { _a = Mathf.MoveTowards(_a, 0f, Time.unscaledDeltaTime * 1.5f); _b = Mathf.MoveTowards(_b, 0f, Time.unscaledDeltaTime * 2.2f); SetVerticesDirty(); }
+            protected override void OnPopulateMesh(VertexHelper vh)
+            {
+                vh.Clear(); foreach (bool life in new[] { true, false }) for (int pass = 0; pass < 2; pass++)
+                {
+                    float x0 = 186f, x1 = life ? LifeEnd : EnergyEnd, w = pass == 0 ? 3.4f : 1.1f; Color c = pass == 0 ? new Color(0.05f, 0.02f, 0.08f, 0.55f) : life ? new Color(1f, 0.84f, 0.56f) : new Color(0.74f, 0.94f, 1f); const int n = 26; int s = vh.currentVertCount;
+                    for (int i = 0; i <= n; i++) { float u = i / (float)n; var p = At(life, Mathf.Lerp(x0, x1, u)); c.a = (pass == 0 ? 0.55f : 1f) * Mathf.Clamp01((1f - u) * 7f); vh.AddVert(p + Vector2.up * w, c, Vector2.zero); vh.AddVert(p + Vector2.down * w, c, Vector2.zero); if (i > 0) { int k = s + i * 2; vh.AddTriangle(k - 2, k, k + 1); vh.AddTriangle(k - 2, k + 1, k - 1); } }
+                }
+            }
+        }
+
+        /// <summary>Hangs every lantern and stone on its string.</summary>
+        private void Hang(float dt, float beat)
+        {
+            var cat = GameManager.Instance.Player; int lives = cat != null ? cat.MaxLifeCells : 5, stones = cat != null ? cat.MaxEnergyCells : 5; float ls = Mathf.Min(56f, 420f / Mathf.Max(1, lives - 1)), es = Mathf.Min(44f, 370f / Mathf.Max(1, stones - 1)), t = Time.unscaledTime;
+            _strings.LifeEnd = 236f + (lives - 1) * ls + 54f; _strings.EnergyEnd = 226f + (stones - 1) * es + 46f;
+            for (int i = 0; i < MaxCells; i++) { _life[i].Tick(dt, i == 0 ? beat : 0f, _strings.At(true, 236f + i * ls), Mathf.Sin(t * 1.5f + i * 0.9f) * 3.2f); _energy[i].Tick(dt, 0f, _strings.At(false, 226f + i * es), Mathf.Sin(t * 1.9f + i * 1.3f) * 2.6f); }
+            _hop = Mathf.MoveTowards(_hop, 0f, dt * 2.2f); _badge.anchoredPosition = Crest + new Vector2(Mathf.Sin(t * 58f), Mathf.Cos(t * 47f)) * (_hop * 8f); _face.localScale = Vector3.one * (1f + 0.05f * beat + 0.06f * _hop); _badgeGlow.color = new Color(1f, Mathf.Lerp(0.60f, 0.16f, Mathf.Max(beat, _hop)), 0.26f, 0.30f + 0.55f * Mathf.Max(beat, _hop));
+        }
+
         private Image BossFill(string n, Color c) { var i = UiKit.Picture(n, _bossBar, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(692f, 12f), ProceduralUiIcons.Pill(692, 12, false), c); i.type = Image.Type.Filled; i.fillMethod = Image.FillMethod.Horizontal; return i; }
 
         private void Start()
@@ -112,7 +148,7 @@ namespace Arpeggio
 
         private void Prompt(string s) { _prompt = s ?? ""; Guide(); }
         private void Hint(string s) { _hint = s ?? ""; Guide(); }
-        private void Guide() { string s = _prompt.Length > 0 ? _prompt : _hint; if (s.Length > 0) _top.Set(s, 36, UiKit.Ivory); _catKey.Set(_prompt, 24, UiKit.Ivory); }
+        private void Guide() { string s = _prompt.Length > 0 ? _prompt : _hint; if (s.Length > 0) { _top.Set(s, 36, UiKit.Ivory); _top.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(Mathf.Max(0f, 560f - (960f - _top.Width * 0.5f)), -92f); } _catKey.Set(_prompt, 24, UiKit.Ivory); }
         private void Toast(string s, float t) { _toast.text = UiKit.Shine(s); _toastTime = t; _toastBand.rectTransform.sizeDelta = new Vector2(_toast.preferredWidth * 1.5f + 200f, 120f); }
         private void Zone(string a, string b) { _zoneTitle.text = a; _zoneLine.text = b; _zoneAge = 0f; }
 
@@ -132,8 +168,8 @@ namespace Arpeggio
             if (_toastTime > 0f) _toastTime -= dt; var c = _toast.color; c.a = Mathf.Clamp01(_toastTime / 0.5f); _toast.color = c; _toastBand.color = new Color(0f, 0f, 0.03f, 0.80f * c.a);
             // Down to the last bead: it beats like a heart, and so does the edge of the screen.
             var cat = gm.Player; bool last = cat != null && cat.LifeCells == 1 && cat.MaxLifeCells > 1; float h = Time.unscaledTime % 0.75f, beat = last ? Mathf.Exp(-h * 9f) + 0.6f * (h > 0.19f ? Mathf.Exp(-(h - 0.19f) * 9f) : 0f) : 0f;
-            for (int i = 0; i < MaxCells; i++) { _life[i].Tick(dt, i == 0 ? beat : 0f); _energy[i].Tick(dt, 0f); }
-            _painNow = Mathf.MoveTowards(_painNow, 0f, dt * 2.2f); _pain.color = new Color(0.96f, 0.10f, 0.24f, Mathf.Max(_painNow * 0.34f, last ? 0.14f + 0.16f * beat : 0f)); _pain.enabled = _pain.color.a > 0.004f;
+            Hang(dt, beat);
+            _painNow = Mathf.MoveTowards(_painNow, 0f, dt * 2.2f); _pain.color = new Color(0.96f, 0.10f, 0.24f, Mathf.Max(_painNow * 0.34f, last ? 0.05f + 0.10f * beat : 0f)); _pain.enabled = _pain.color.a > 0.004f;
             if (_boss.activeSelf && gm.Boss != null)
             {
                 float want = (float)gm.Boss.CurrentHp / Mathf.Max(1, gm.Boss.MaxHp); if (want < _bossShown - 0.0005f && _bossPop <= 0.4f) { _bossPop = 1f; _bossHold = 0.35f; } if (want > _bossShown) _bossGhost.fillAmount = want;
@@ -162,8 +198,8 @@ namespace Arpeggio
             {
                 _life[i].root.gameObject.SetActive(i < cat.MaxLifeCells); _energy[i].root.gameObject.SetActive(i < cat.MaxEnergyCells); bool first = _lifeWas < 0; _life[i].Set(i < cat.LifeCells, first); _energy[i].Set(i < cat.EnergyCells, first);
             }
-            if (cat != null) { if (_lifeWas >= 0 && cat.LifeCells < _lifeWas) _painNow = 1f; _lifeWas = cat.LifeCells; }
-            for (int i = 0; i < 4; i++) { bool on = gm.IsAbilityUnlocked((AbilityType)i); _ring[i].color = on ? new Color(0.55f, 0.84f, 1f, 0.95f) : new Color(0.4f, 0.44f, 0.58f, 0.32f); _glyph[i].color = on ? Color.white : new Color(0.6f, 0.64f, 0.74f, 0.22f); }
+            if (cat != null) { if (_lifeWas >= 0 && cat.LifeCells < _lifeWas) { _painNow = 1f; _hop = 1f; } if (cat.LifeCells != _lifeWas) _strings.Pluck(true, cat.LifeCells < _lifeWas ? 1f : 0.35f); if (cat.EnergyCells != _energyWas) _strings.Pluck(false, 0.6f); _lifeWas = cat.LifeCells; _energyWas = cat.EnergyCells; }
+            for (int i = 0; i < 4; i++) { bool on = gm.IsAbilityUnlocked((AbilityType)i); _ring[i].color = on ? new Color(1f, 0.80f, 0.44f) : new Color(0.44f, 0.44f, 0.58f, 0.55f); _glyph[i].color = on ? Color.white : new Color(0.6f, 0.64f, 0.74f, 0.22f); }
             for (int i = 0; i < 5; i++) _voice[i].color = gm.HasNote(Scale[i]) ? UiKit.Gold : new Color(0.86f, 0.88f, 1f, 0.24f);
             var b = gm.Boss; bool show = b != null && b.IsActive && !b.IsDead; _boss.SetActive(show); if (!show) return;
             _bossFill.color = b.HasShield ? new Color(0.52f, 0.42f, 0.74f) : b.SecondMovement ? new Color(1f, 0.30f, 0.52f) : new Color(0.86f, 0.42f, 0.98f); for (int i = 0; i < 2; i++) _armor[i].gameObject.SetActive(b.ShieldHp > i * 2); _bossLine.Set(b.CurrentDeckStatus ?? "", 27, UiKit.Ivory); _bossLineBand.enabled = !string.IsNullOrEmpty(b.CurrentDeckStatus); _bossLineBand.rectTransform.sizeDelta = new Vector2(_bossLine.Width * 1.9f + 240f, 130f);

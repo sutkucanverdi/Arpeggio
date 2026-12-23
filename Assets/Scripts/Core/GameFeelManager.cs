@@ -142,6 +142,13 @@ namespace Arpeggio
             }
         }
 
+        /// <summary>One petal or leaf that a steady wind carries along.</summary>
+        public void Drift(Vector3 pos, Vector3 vel, Color tint)
+        {
+            Emit(_petals, pos, vel * Random.Range(0.7f, 1.1f) + new Vector3(Random.Range(-0.6f, 0.6f), 0f, 0f), Random.Range(0.14f, 0.28f), Random.Range(0.8f, 1.5f), Color.Lerp(tint, Color.white, Random.Range(0f, 0.4f)), Random.Range(0f, 6.28f));
+            if (Random.value < 0.35f) Emit(_sparks, pos + Vector3.forward * 0.4f, vel * 1.6f, 0.10f, 0.35f, Fade(tint, 0.35f));
+        }
+
         /// <summary>Dust that rolls along the ground. side 0 = both ways.</summary>
         public void Dust(Vector3 pos, float side, int count = 6, float size = 0.55f, float speed = 2.2f)
         {

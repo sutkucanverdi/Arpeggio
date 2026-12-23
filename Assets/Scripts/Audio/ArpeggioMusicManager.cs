@@ -101,6 +101,9 @@ namespace Arpeggio
             return src;
         }
 
+        /// <summary>Where the song is now. Below zero while it waits to begin.</summary>
+        public float SongSeconds => (float)(AudioSettings.dspTime - _songStartDsp);
+
         /// <summary>Seconds until the next beat of the lullaby (80 beats per minute).</summary>
         public float SecondsToNextBeat()
         {
@@ -222,7 +225,7 @@ namespace Arpeggio
         {
             if (_bossDefeated || _victoryPlayed) return 0f;
             var gm = GameManager.Instance;
-            if (gm == null || gm.SceneRole == ArpeggioSceneRole.MainMenu || gm.IsRhythmOpen) return 0f;
+            if (gm == null || gm.SceneRole == ArpeggioSceneRole.MainMenu) return 0f;
 
             if (gm.Boss != null && !gm.Boss.IsDead)
             {
@@ -281,6 +284,12 @@ namespace Arpeggio
             if (clip != null) (stepIndex >= 5 ? _highSource : _sfxSource).PlayOneShot(clip, SfxLevel * ToneGain);
         }
 
+        /// <summary>One metre of climbing plucks the next note of the scale, quietly.</summary>
+        public void PlayRung(int stepIndex)
+        {
+            int step = stepIndex % 5; var clip = _tones[step == 0 ? (int)NoteId.Do : step - 1]; if (clip != null) (stepIndex >= 5 ? _highSource : _sfxSource).PlayOneShot(clip, SfxLevel * ToneGain * 0.42f);
+        }
+
         // ==================== EFFECTS ====================
         // Made by Tools/make_sfx.py and tuned to the lullaby. Every effect gets its own voice, so its pitch can vary a little.
         private readonly AudioSource[] _voices = new AudioSource[14];
@@ -310,6 +319,8 @@ namespace Arpeggio
         public void PlayLand(float force) => Sfx("land", Mathf.Lerp(0.35f, 1.1f, force), 0.05f);
         public void PlayStep() => Sfx("step_" + Next(4), 0.85f, 0.06f);
         public void PlayKatanaSlash(int comboStep) => Sfx("slash_" + (comboStep == 0 ? 0 : comboStep), 0.80f, 0.04f);
+        public void PlayGrab() => Sfx("land", 0.45f, 0.10f);
+        public void PlayGust() => Sfx("dash", 0.34f, 0.16f);
         public void PlayWindDash() => Sfx("dash", 1f, 0.02f);
         public void PlaySpiritArc() => Sfx("arc", 0.95f);
         public void PlayChordSmash() => Sfx("smash", 1.25f);

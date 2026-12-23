@@ -27,7 +27,7 @@ namespace Arpeggio
 
         private void BuildConfirm(Transform p)
         {
-            MenuUI.Heading(p, "Begin again?", "Your saved journey stays until you light the first Spirit Well of the new one."); var m = MenuList.Make(p, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), 40, 74f, false); m.Back = ClosePage; m.Add(() => "Keep my journey", _ => ClosePage()).Add(() => "Start a new one", _ => { ClosePage(); Leave(true); });
+            MenuUI.Heading(p, "Begin again?", "Your saved journey stays until you light the first Spirit Spring of the new one."); var m = MenuList.Make(p, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), 40, 74f, false); m.Back = ClosePage; m.Add(() => "Keep my journey", _ => ClosePage()).Add(() => "Start a new one", _ => { ClosePage(); Leave(true); });
         }
 
         private void Page(System.Action<Transform> build) { _menu.Live = false; _page = UiKit.Fill("Page", transform); var v = _page.gameObject.AddComponent<Image>(); v.color = new Color(UiKit.Night.r, UiKit.Night.g, UiKit.Night.b, 0.955f); build(_page); }

@@ -117,6 +117,37 @@ namespace Arpeggio
             float r = Mathf.Sqrt(x * x + y * y), ring = Mathf.Exp(-(r - 0.56f) * (r - 0.56f) * 520f), inside = Soft(r - 0.58f, 26f); return (Mathf.Max(ring * 0.75f, inside * 0.50f), Mathf.Lerp(0.10f, 0.85f, ring), 0f);
         }));
 
+        private static Sprite _lantern, _lanternOut, _gem, _gemOut, _ringGold, _disc, _seal, _drop, _roller;
+        private static (float a, float l, float gloss) LanternAt(float x, float y, bool lit)
+        {
+            float bx = x / 0.60f, by = (y + 0.04f) / 0.66f, d = Mathf.Sqrt(bx * bx + by * by) - 1f, body = Soft(d * 0.6f, 40f), cap = Mathf.Max(Soft(BoxD(x, y - 0.70f, 0.27f, 0.07f, 0.03f), 40f), Soft(BoxD(x, y + 0.76f, 0.25f, 0.06f, 0.03f), 40f)), hook = Soft(Mathf.Abs(x) - 0.035f, 40f) * (y > 0.74f ? 1f : 0f), rib = 0.5f + 0.5f * Mathf.Cos(y * 27f), curve = Mathf.Sqrt(Mathf.Max(0f, 1f - bx * bx));
+            if (cap > 0.5f || hook > 0.5f && body < 0.5f) return (Mathf.Max(cap, hook), lit ? 0.30f : 0.42f, 0f);
+            float core = Mathf.Exp(-(x * x * 5f + (y + 0.08f) * (y + 0.08f) * 3.2f)); return lit ? (body, 0.56f + 0.30f * curve - 0.15f * rib + 0.10f * core, 0.72f * core) : (Mathf.Max(body * 0.42f, Mathf.Exp(-d * d * 260f) * 0.8f), Mathf.Lerp(0.16f + 0.10f * rib, 0.75f, Mathf.Exp(-d * d * 260f)), 0f);
+        }
+        /// <summary>Life: a paper lantern, lit or gone out.</summary>
+        public static Sprite Lantern => _lantern != null ? _lantern : (_lantern = Painted(112, 128, (x, y) => LanternAt(x, y, true)));
+        public static Sprite LanternOut => _lanternOut != null ? _lanternOut : (_lanternOut = Painted(112, 128, (x, y) => LanternAt(x, y, false)));
+        private static (float a, float l, float gloss) GemAt(float x, float y, bool lit)
+        {
+            float ax = Mathf.Abs(x), d = Mathf.Max(ax * 0.62f + Mathf.Abs(y) * 0.60f - 0.54f, ax * 0.9f - 0.60f), body = Soft(d, 40f), line = Mathf.Exp(-d * d * 900f), facet = Mathf.Abs(x) < 0.24f ? 0.95f : x < 0f ? 0.72f : 0.50f; facet *= y > 0.42f ? 1.12f : y < -0.42f ? 0.72f : 0.94f;
+            return lit ? (Mathf.Max(body, Mathf.Exp(-Mathf.Max(0f, d) * 11f) * 0.30f), Mathf.Clamp01(facet), ax < 0.10f && y > -0.1f && y < 0.5f ? 0.35f * body : 0f) : (Mathf.Max(body * 0.45f, line * 0.8f), Mathf.Lerp(0.14f, 0.75f, line), 0f);
+        }
+        /// <summary>Energy: a cut stone of sound.</summary>
+        public static Sprite Gem => _gem != null ? _gem : (_gem = Painted(80, 112, (x, y) => GemAt(x, y, true)));
+        public static Sprite GemOut => _gemOut != null ? _gemOut : (_gemOut = Painted(80, 112, (x, y) => GemAt(x, y, false)));
+        /// <summary>A gold rim with a worked edge, for portraits and crests.</summary>
+        public static Sprite RingGold => _ringGold != null ? _ringGold : (_ringGold = Painted(256, 256, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y), a = Mathf.Atan2(y, x), band = Soft(Mathf.Abs(r - 0.885f) - 0.062f, 90f), bead = Soft(Mathf.Abs(r - 0.965f) - 0.018f - 0.010f * Mathf.Cos(a * 48f), 90f), shade = 0.62f + 0.30f * Mathf.Sin(a + 0.8f) + 0.22f * Mathf.Cos((r - 0.885f) * 26f), cut = Mathf.Exp(-(r - 0.835f) * (r - 0.835f) * 9000f) * 0.4f;
+            return (Mathf.Max(band, bead), Mathf.Clamp01(shade - cut), 0.35f * band * Mathf.Exp(-Mathf.Pow(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 118f) / 26f, 2f)));
+        }));
+        public static Sprite Disc => _disc != null ? _disc : (_disc = Shape((x, y) => Soft(Mathf.Sqrt(x * x + y * y) - 0.96f, 60f), 160));
+        /// <summary>A hand pressed seal: a round stamp with a worn edge.</summary>
+        public static Sprite Seal => _seal != null ? _seal : (_seal = Shape((x, y) => { float r = Mathf.Sqrt(x * x + y * y), a = Mathf.Atan2(y, x), edge = 0.90f + 0.022f * Mathf.Sin(a * 5f + 1f) + 0.016f * Mathf.Sin(a * 13f); return Soft(r - edge, 40f) * (r > 0.76f && r < 0.80f ? 0.35f : 1f); }, 128));
+        public static Sprite Drop => _drop != null ? _drop : (_drop = Shape((x, y) => { float t = Mathf.InverseLerp(0.86f, -0.30f, y), w = y > -0.30f ? 0.56f * Mathf.Pow(t, 1.35f) : Mathf.Sqrt(Mathf.Max(0f, 0.3136f - (y + 0.30f) * (y + 0.30f))); float shine = (x + 0.20f) * (x + 0.20f) * 40f + (y + 0.34f) * (y + 0.34f) * 14f; return Mathf.Abs(x) < w && shine > 1f ? 1f : 0f; }));
+        /// <summary>A lacquered scroll rod seen from the side.</summary>
+        public static Sprite Roller => _roller != null ? _roller : (_roller = Painted(64, 512, (x, y) => { float ay = Mathf.Abs(y), w = ay > 0.965f ? 0.40f : ay > 0.93f ? 0.62f : ay > 0.90f ? 0.44f : 0.80f, l = Mathf.Sqrt(Mathf.Max(0f, 1f - x * x / (w * w))); return (Soft(Mathf.Abs(x) - w, 14f), 0.22f + 0.62f * l * (ay > 0.90f ? 1.2f : 0.85f), 0.40f * Mathf.Exp(-(x + 0.25f) * (x + 0.25f) * 40f)); }));
+
         private static readonly System.Collections.Generic.Dictionary<int, Sprite> _pills = new System.Collections.Generic.Dictionary<int, Sprite>();
         /// <summary>Rounded bar drawn for its exact size. frame: dark glass with a fine rim and a soft shadow. Otherwise a lit filling to tint.</summary>
         public static Sprite Pill(int w, int h, bool frame)

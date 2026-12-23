@@ -168,6 +168,21 @@ namespace Arpeggio
                     sunCol = new Color(0.80f, 0.76f, 1.00f);
                     sunInt = 1.15f;
                     break;
+                case SanctuaryZone.ElderSakura:
+                    fog = new Color(0.80f, 0.50f, 0.56f); amb = new Color(0.40f, 0.30f, 0.38f); sunCol = new Color(1.00f, 0.84f, 0.74f); sunInt = 1.38f;
+                    break;
+                case SanctuaryZone.LanternPagoda:
+                    fog = new Color(0.40f, 0.30f, 0.46f); amb = new Color(0.32f, 0.26f, 0.38f); sunCol = new Color(1.00f, 0.74f, 0.58f); sunInt = 1.0f;
+                    break;
+                case SanctuaryZone.EchoCaves:
+                    fog = new Color(0.07f, 0.09f, 0.22f); amb = new Color(0.17f, 0.19f, 0.36f); sunCol = new Color(0.56f, 0.66f, 1.00f); sunInt = 0.34f;
+                    break;
+                case SanctuaryZone.BambooCrown:
+                    fog = new Color(0.46f, 0.62f, 0.44f); amb = new Color(0.28f, 0.38f, 0.30f); sunCol = new Color(1.00f, 0.98f, 0.72f); sunInt = 1.34f;
+                    break;
+                case SanctuaryZone.MoonWall:
+                    fog = new Color(0.28f, 0.28f, 0.54f); amb = new Color(0.27f, 0.27f, 0.48f); sunCol = new Color(0.80f, 0.84f, 1.00f); sunInt = 1.08f;
+                    break;
                 default: // Sakura Courtyard at golden hour
                     fog = new Color(0.66f, 0.44f, 0.46f);
                     amb = new Color(0.34f, 0.27f, 0.34f);

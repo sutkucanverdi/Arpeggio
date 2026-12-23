@@ -31,6 +31,8 @@ namespace Arpeggio
                 story = "The singing stones remember one melody. Listen first, then answer them.", goal = "Verses answered  {0}/{1}" },
             new Quest { id = "drum_run", title = "Faster Than Silence", giver = "Gama", count = 1, signal = "drum_run", echoes = 130, bonus = "up_wind", bonusText = "Quick Wind",
                 story = "Gama says nobody has crossed the second run of rafts without falling. Nobody he has met, anyway.", goal = "Cross the second run without falling" },
+            new Quest { id = "strings", title = "Five Golden Strings", giver = "The Valley", count = 5, signal = "string", echoes = 200, bonus = "up_life", bonusText = "+1 Life",
+                story = "The great koto lost its strings. One hides in every place a cat has to climb or dive for.", goal = "Strings found  {0}/{1}" },
             new Quest { id = "kittens", title = "Lullaby, Backwards", giver = "Mama Koto", count = 3, signal = "kitten", echoes = 120, bonus = "up_life", bonusText = "+1 Life",
                 story = "Three kittens have slept since the harp was stolen. Mama Koto has forgotten how to sing them awake.", goal = "Kittens awake  {0}/{1}" },
         };

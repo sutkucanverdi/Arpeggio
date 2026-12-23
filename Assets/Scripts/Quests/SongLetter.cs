@@ -9,7 +9,9 @@ namespace Arpeggio
     {
         [SerializeField] private string flag;
         private Vector3 _home;
+        [SerializeField] private bool golden; // a koto string instead of a letter
         public void Configure(string f) => flag = f;
+        public void ConfigureString(string f) { flag = f; golden = true; }
         private void Start() { _home = transform.position; if (ArpeggioSession.HasFlag(flag)) gameObject.SetActive(false); }
 
         private void Update()
@@ -24,6 +26,7 @@ namespace Arpeggio
             ArpeggioSession.SetFlag(flag);
             ArpeggioMusicManager.Instance?.PlayShrineChime();
             GameFeelManager.Instance?.SpawnSparkBurst(transform.position, new Color(0.62f, 0.86f, 1f), 18, 4.6f, 0.12f);
+            if (golden) { Quests.Start("strings"); GameFeelManager.Instance?.SpawnSoundRing(transform.position, new Color(1f, 0.84f, 0.42f), 5f, 0.7f); Quests.Signal("string"); gameObject.SetActive(false); return; }
             if (!Quests.IsActive("letters")) GameManager.Instance?.ShowSubtleToast("A letter that hums. Somebody must be missing it.", 3f);
             Quests.Signal("letter");
             gameObject.SetActive(false);

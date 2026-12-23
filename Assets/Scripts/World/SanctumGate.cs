@@ -8,7 +8,7 @@ namespace Arpeggio
     public class SanctumGate : MonoBehaviour
     {
         [SerializeField] private GameObject barrierObject;
-        [SerializeField] private Renderer[] socketGems = new Renderer[4];
+        [SerializeField] private Renderer[] socketGems = new Renderer[5];
 
         private bool _opened;
 
@@ -49,7 +49,7 @@ namespace Arpeggio
         {
             var gm = GameManager.Instance;
             if (gm == null || socketGems == null) return;
-            for (int i = 0; i < socketGems.Length && i < 4; i++)
+            for (int i = 0; i < socketGems.Length && i < 5; i++)
             {
                 if (socketGems[i] == null || socketGems[i].material == null) continue;
                 bool lit = gm.HasNote((NoteId)i);

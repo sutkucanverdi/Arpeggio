@@ -67,7 +67,7 @@ Shader "Arpeggio/Foliage"
                 Light sun = GetMainLight();
                 half shadow = ArpSunShadow(i.ws + N * 0.4);
                 half top = smoothstep(-0.55h, 0.75h, N.y);
-                half nl = smoothstep(0.05h, 0.9h, dot(N, sun.direction) * 0.5h + 0.5h) * lerp(0.55h, 1.0h, shadow);
+                half nl = smoothstep(0.05h, 0.9h, dot(N, sun.direction) * 0.5h + 0.5h) * lerp(0.30h, 1.0h, shadow);
                 half3 light = lerp(_ShadeColor.rgb, sun.color, nl * 0.7h + top * 0.3h);
                 half3 view = GetWorldSpaceNormalizeViewDir(i.ws);
                 half back = pow(saturate(dot(-view, sun.direction) * 0.5h + 0.5h), 3.0h) * _Translucency;

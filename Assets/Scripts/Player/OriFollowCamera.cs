@@ -29,7 +29,7 @@ namespace Arpeggio
         private Vector3 _velocity;
         private float _curLookAhead;
         private float _shakeTimer;
-        private float _shakeIntensity;
+        private float _shakeIntensity, _lookY;
 
         private void Awake() => Instance = this;
 
@@ -68,6 +68,8 @@ namespace Arpeggio
             SyncSky();
         }
 
+        /// <summary>0 = normal view, 1 = steps back and looks further ahead.</summary>
+        public float Wide { get; set; }
         private Vector3? _focus;
         /// <summary>Leans in on a conversation.</summary>
         public void Focus(Vector3 middle) => _focus = middle;
@@ -86,19 +88,22 @@ namespace Arpeggio
             if (target == null) return;
 
             float dir = _cat != null ? _cat.FacingSign : 1f;
-            _curLookAhead = Mathf.Lerp(_curLookAhead, dir * lookAheadX, Time.deltaTime * 4.2f);
+            _curLookAhead = Mathf.Lerp(_curLookAhead, dir * (lookAheadX + 4.6f * Wide), Time.deltaTime * 4.2f);
 
             // Subtle zoom-out during boss fight for full arena readability
-            float extraZ = _cat != null && _cat.IsCarried ? -5.5f : 0f;
+            float extraZ = Wide > 0f ? -6.5f * Wide : _cat != null && _cat.IsCarried ? -5.5f : 0f;
 
+            // Look where the cat is going when it climbs or falls, and keep up with long drops.
+            float vy = _cat != null ? _cat.VerticalVelocity : 0f, fall = Mathf.InverseLerp(-9f, -24f, vy); bool holds = _cat != null && _cat.IsClimbing;
+            _lookY = Mathf.Lerp(_lookY, holds ? Mathf.Sign(_cat.ClimbSpeed) * (Mathf.Abs(_cat.ClimbSpeed) > 0.5f ? 1.5f : 0f) : _cat != null && !_cat.IsGrounded && !_cat.IsCarried ? -3.6f * fall : 0f, Time.deltaTime * (fall > 0f ? 6f : 2.4f));
             Vector3 desired = new Vector3(
                 Mathf.Clamp(target.position.x + _curLookAhead, minX, maxX),
-                target.position.y + baseOffset.y,
+                target.position.y + baseOffset.y + 0.8f * Wide + _lookY,
                 baseOffset.z + extraZ);
 
             if (_focus.HasValue) desired = new Vector3(_focus.Value.x, _focus.Value.y + 3.1f, -10.2f);
             float newX = Mathf.SmoothDamp(transform.position.x, desired.x, ref _velocity.x, _focus.HasValue ? 0.45f : smoothTimeX);
-            float newY = Mathf.SmoothDamp(transform.position.y, desired.y, ref _velocity.y, smoothTimeY);
+            float newY = Mathf.SmoothDamp(transform.position.y, desired.y, ref _velocity.y, _focus.HasValue ? smoothTimeY : Mathf.Lerp(smoothTimeY, 0.10f, fall));
             float newZ = Mathf.SmoothDamp(transform.position.z, desired.z, ref _velocity.z, 0.4f);
 
             Vector3 pos = new Vector3(newX, newY, newZ);

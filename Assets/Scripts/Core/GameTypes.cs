@@ -28,7 +28,12 @@ namespace Arpeggio
         BambooPass = 3,
         PillowTown = 4,
         BossSanctum = 5,
-        SummitPath = 6
+        SummitPath = 6,
+        ElderSakura = 7,
+        LanternPagoda = 8,
+        EchoCaves = 9,
+        BambooCrown = 10,
+        MoonWall = 11
     }
 
     public enum EnemyArchetype

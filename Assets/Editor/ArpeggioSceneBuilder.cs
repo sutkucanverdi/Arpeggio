@@ -86,6 +86,7 @@ namespace Arpeggio.Editor
                 foreach (var top in opened.GetRootGameObjects())
                     foreach (var child in top.GetComponentsInChildren<Transform>(true)) lost += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject);
                 if (lost > 0) Debug.LogError($"[ArpeggioSceneBuilder] {path}: {lost} components lost their script. Each saved component needs its own file.");
+                if (path == BossScenePath) MapBaker.Paint(true); else if (path == MountainScenePath) { MapBaker.Paint(false); MapBaker.PaintPortrait(); } // the open scene is thrown away afterwards
             }
             Debug.Log("[ArpeggioSceneBuilder] Successfully built all 3 scenes (00_MainMenu, 01_MountainSanctuary, 02_BossSanctum)!");
         }
@@ -194,6 +195,8 @@ namespace Arpeggio.Editor
                 refX: 16f, refY: 6.5f, vertOffset: 1.6f,
                 enableCrossfade: false, breathingDrift: false);
 
+            ConfigureSummitBackdrop(backdrop.GetComponent<ParallaxBackdropRig>());
+
             var petalPs = BuildSakuraPetalSystem(cam.transform, mats["GlowPink"], 22f);
 
             var mgrRoot = new GameObject("_Managers");
@@ -210,14 +213,14 @@ namespace Arpeggio.Editor
             Land(SanctuaryZone.SummitPath, false, 0.75f, BossSummitProfile);
             Distance(SanctuaryZone.SummitPath, -14f, 44f, _ => 2f, 77);
 
-            BuildInvisibleWall(worldRoot.transform, "LeftBound", new Vector3(-4.2f, 10f, 0f));
+            var arenaDoor = BuildInvisibleWall(worldRoot.transform, "LeftBound", new Vector3(-4.2f, 10f, 0f));
+            BuildSongRoad(worldRoot.transform, arenaDoor, mats, crystalMesh);
             BuildInvisibleWall(worldRoot.transform, "RightBound", new Vector3(32.5f, 10f, 0f));
-            BuildZoneTrigger(worldRoot.transform, "Zone_BossSanctum", new Vector3(14f, 8f, 0f), new Vector3(46f, 24f, 8f), SanctuaryZone.BossSanctum);
 
             DecorateBossSummitWithQuaternius(worldRoot.transform, mats);
 
             // Moonlit Summit Spirit Well (Checkpoint before Shogun Kurokiba)
-            BuildSpiritSaveWell(worldRoot.transform, new Vector3(0.5f, SampleBossY(0.5f), 0f), "BossSummitWell", "Moonlit Summit Spirit Well", true, crystalMesh, mats);
+            BuildSpiritSaveWell(worldRoot.transform, new Vector3(0.5f, SampleBossY(0.5f), 0f), "BossSummitWell", "Moonlit Summit Spirit Spring", true, crystalMesh, mats);
 
             // Shogun Kurokiba + 4-Pedestal Resonance Altar beneath the moonlit Great Sakura Spirit Tree
             var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(19.5f, SampleBossY(19.5f), 0f), -1.0f, 29.5f, mats, slashMesh);
@@ -231,10 +234,10 @@ namespace Arpeggio.Editor
             BuildOriHud(canvasObj.transform, font);
             var mapUi = BuildOriWorldMap(canvasObj.transform, isBossScene: true);
             var films = BuildCinema(m => { ArenaActors(m); FourTowns(400f, m); }, mats, BuildLake(mats, 300f, true));
-            var rhythmUi = BuildBambooFluteRhythmUI(canvasObj.transform, font);
+            HarmonyLine.Build(canvasObj.transform);
             BuildVictoryOverlay(canvasObj.transform);
 
-            gm.ConfigureSceneRefs(cat, null, boss, null, films, mapUi, rhythmUi);
+            gm.ConfigureSceneRefs(cat, null, boss, null, films, mapUi);
 
             EditorSceneManager.SaveScene(scene, BossScenePath);
         }
@@ -427,11 +430,10 @@ namespace Arpeggio.Editor
             d["ChimeBell"] = MakeSoftMat("Mat_ChimeBell", soft, new Color(0.96f, 0.78f, 0.34f), new Color(0.45f, 0.32f, 0.16f), Color.white, 0.95f, 0.15f, new Color(1f, 0.78f, 0.28f) * 0.95f);
             d["ShrineCyan"] = MakeSoftMat("Mat_ShrineCyan", soft, new Color(0.35f, 0.92f, 1.0f), new Color(0.18f, 0.48f, 0.65f), Color.white, 1.1f, 0.05f, new Color(0.30f, 0.88f, 1.0f) * 1.5f);
             d["LanternGlow"] = MakeSoftMat("Mat_LanternGlow", soft, new Color(1.0f, 0.86f, 0.50f), new Color(0.8f, 0.55f, 0.25f), Color.white, 0.5f, 0.0f, new Color(1.0f, 0.78f, 0.35f) * 1.85f);
-            d["VioletBarrier"] = MakeTransparentMat("Mat_VioletBarrier", new Color(0.62f, 0.25f, 0.95f, 0.32f));
+            d["VioletBarrier"] = MakeMat("Mat_VioletBarrier", Shader.Find("Arpeggio/Veil"), new Color(0.62f, 0.34f, 1f, 1f)); d["VioletBarrier"].SetFloat("_Ball", 0f); d["VioletBarrier"].renderQueue = -1; d["VioletSeal"] = MakeMat("Mat_VioletSeal", Shader.Find("Arpeggio/Veil"), new Color(0.62f, 0.34f, 1f, 1f)); d["VioletSeal"].SetFloat("_Ball", 1f);
             d["PortalCore"] = MakeTransparentMat("Mat_PortalCore", new Color(0.42f, 0.92f, 1.0f, 0.58f));
             d["GlowCyan"] = MakeMat("Mat_GlowCyan", unlit, new Color(0.45f, 0.96f, 1.0f) * 1.7f);
             d["GlowPink"] = MakeMat("Mat_GlowPink", unlit, new Color(1.0f, 0.78f, 0.88f) * 1.3f);
-            d["ContactShadow"] = MakeTransparentMat("Mat_ContactShadow", new Color(0.05f, 0.04f, 0.08f, 0.55f));
 
             // 3D Character & Equipment Painterly Materials
             d["CatFur"] = MakeSoftMat("Mat_CatFur", soft, new Color(0.86f, 0.66f, 0.44f), new Color(0.42f, 0.30f, 0.26f), new Color(1f, 0.95f, 0.85f), 0.85f, 0.15f);
@@ -532,7 +534,7 @@ namespace Arpeggio.Editor
             sun.color = sunCol;
             sun.intensity = sunIntensity;
             sun.shadows = LightShadows.Soft;
-            lightObj.transform.rotation = Quaternion.Euler(32f, -28f, 0f);
+            lightObj.transform.rotation = Quaternion.Euler(50f, -24f, 0f); // high enough that a jumping cat keeps its shadow near its feet
 
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = ambientCol;
@@ -781,20 +783,16 @@ namespace Arpeggio.Editor
             go.transform.position = pos;
             var sc = go.AddComponent<SphereCollider>(); sc.isTrigger = true; sc.radius = 2.3f;
 
-            Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.35f, 0f), new Vector3(1.1f, 0.35f, 1.1f), mats["TempleStone"], false);
-            var crys = new GameObject("Crystal");
-            crys.transform.SetParent(go.transform, false);
-            crys.transform.localPosition = new Vector3(0f, 1.6f, 0f);
-            crys.AddComponent<MeshFilter>().sharedMesh = crystalMesh;
-            var mr = crys.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mats["ShrineCyan"];
+            Place(ValleyMeshes.MoonGate, _vm["Prop"], new Vector3(0f, -0.12f, 0.9f), 0f, 1f, go.transform);
+            var tool = Place(ValleyMeshes.Instrument((int)ability - 1), _vm["Spirit"], new Vector3(0f, 2.16f, 1.35f), 0f, 1f, go.transform);
+            tool.name = "Instrument"; var mr = tool.GetComponent<MeshRenderer>();
 
             var l = new GameObject("ShrineLight").AddComponent<Light>();
             l.transform.SetParent(go.transform, false);
-            l.transform.localPosition = new Vector3(0f, 1.6f, -0.6f);
+            l.transform.localPosition = new Vector3(0f, 2.1f, 0.1f);
             l.type = LightType.Point; l.color = new Color(0.35f, 0.92f, 1f); l.range = 8f; l.intensity = 2.8f;
 
-            go.AddComponent<AbilityShrine>().Configure(ability, prompt, mr);
+            go.AddComponent<AbilityShrine>().Configure(ability, prompt, mr, l);
         }
 
         private static SanctumGate BuildSanctumGate(Transform parent, Vector3 pos, Dictionary<string, Material> mats)
@@ -804,9 +802,9 @@ namespace Arpeggio.Editor
             go.transform.position = pos;
 
             var barrier = Prim(PrimitiveType.Cube, go.transform, new Vector3(0f, 3.0f, 0f), new Vector3(0.45f, 6.2f, 4.4f), mats["VioletBarrier"], true);
-            var gems = new Renderer[4];
-            for (int i = 0; i < 4; i++)
-                gems[i] = Prim(PrimitiveType.Sphere, go.transform, new Vector3(-0.7f, 2.0f + i * 0.9f, -1.6f), Vector3.one * 0.34f, mats["GoldNote"], false).GetComponent<Renderer>();
+            var gems = new Renderer[5]; // one note for every voice, on an arc in front of the strings
+            for (int i = 0; i < 5; i++)
+                gems[i] = GlyphNote(go.transform, new Vector3(-2.6f + i * 1.3f, 5.0f + Mathf.Sin(i / 4f * Mathf.PI) * 0.8f, -1.9f), 0.62f, mats["GoldNote"]);
 
             var comp = go.AddComponent<SanctumGate>();
             comp.Configure(barrier, gems);
@@ -823,8 +821,8 @@ namespace Arpeggio.Editor
             bc.isTrigger = true;
             bc.size = new Vector3(2.2f, 4.2f, 3.2f);
 
-            var core = Prim(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(2.1f, 0.05f, 3.1f), mats["PortalCore"], false);
-            core.transform.localRotation = Quaternion.Euler(90f, 90f, 0f);
+            var core = Prim(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(2.9f, 0.05f, 3.3f), mats["PortalCore"], false);
+            core.transform.localRotation = Quaternion.Euler(90f, 18f, 0f); core.transform.localPosition = new Vector3(0f, 0f, 0.5f);
             var coreRend = core.GetComponent<Renderer>();
             coreRend.shadowCastingMode = ShadowCastingMode.Off;
 
@@ -835,10 +833,8 @@ namespace Arpeggio.Editor
                 float a = (i / 8f) * Mathf.PI * 2f;
                 var node = new GameObject($"OrbNode_{i}");
                 node.transform.SetParent(ring, false);
-                node.transform.localPosition = new Vector3(0f, Mathf.Sin(a) * 1.6f, Mathf.Cos(a) * 1.15f);
-                node.transform.localScale = Vector3.one * 0.36f;
-                node.AddComponent<MeshFilter>().sharedMesh = crystalMesh;
-                node.AddComponent<MeshRenderer>().sharedMaterial = mats["ShrineCyan"];
+                node.transform.localPosition = new Vector3(Mathf.Cos(a) * 1.85f, Mathf.Sin(a) * 1.95f, 0.2f);
+                GlyphNote(node.transform, Vector3.zero, 0.34f, mats["GoldNote"]);
             }
 
             var l = new GameObject("PortalLight").AddComponent<Light>();
@@ -889,8 +885,6 @@ namespace Arpeggio.Editor
 
             var anim = CharacterFactory.Build(CharacterFactory.Cast.KuroNeko, go.transform, out var sackPivot, out var sackRenderer);
 
-            var shadow = Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.03f, 0f), new Vector3(1.2f, 0.02f, 0.8f), mats["ContactShadow"], false);
-            shadow.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
             var heroLight = new GameObject("HeroAuraLight").AddComponent<Light>();
             heroLight.transform.SetParent(go.transform, false);
@@ -929,7 +923,6 @@ namespace Arpeggio.Editor
             CharacterFactory.Build(cast, go.transform, out _, out _);
             var rends = go.GetComponentsInChildren<Renderer>(true);
 
-            Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.03f, 0f), new Vector3(1.3f, 0.02f, 0.8f), mats["ContactShadow"], false);
 
             go.AddComponent<BeastEnemyController>().Configure(type, rends, targetH);
         }
@@ -950,10 +943,8 @@ namespace Arpeggio.Editor
             CharacterFactory.Build(CharacterFactory.Cast.Guardian, go.transform, out _, out _);
             var rends = go.GetComponentsInChildren<Renderer>(true);
 
-            var shadow = Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2.4f, 0.02f, 1.2f), mats["ContactShadow"], false);
-            shadow.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
 
-            var shield = Prim(PrimitiveType.Sphere, go.transform, new Vector3(0f, 1.85f, 0f), Vector3.one * 4.4f, mats["VioletBarrier"], false);
+            var shield = Prim(PrimitiveType.Sphere, go.transform, new Vector3(0f, 1.85f, 0f), Vector3.one * 4.4f, mats["VioletSeal"], false);
             shield.SetActive(false);
 
             var bossLight = new GameObject("BossAuraLight").AddComponent<Light>();
@@ -967,12 +958,12 @@ namespace Arpeggio.Editor
         }
 
         // ==================== UI BUILDERS ====================
-        private static void BuildInvisibleWall(Transform parent, string name, Vector3 pos)
+        private static BoxCollider BuildInvisibleWall(Transform parent, string name, Vector3 pos)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent);
             go.transform.position = pos;
-            go.AddComponent<BoxCollider>().size = new Vector3(1f, 28f, 8f);
+            var box = go.AddComponent<BoxCollider>(); box.size = new Vector3(1f, 28f, 8f); return box;
         }
 
         private static void BuildZoneTrigger(Transform parent, string name, Vector3 pos, Vector3 size, SanctuaryZone z)
@@ -1017,125 +1008,19 @@ namespace Arpeggio.Editor
         private static void BuildTitleOverlay(Transform canvasT) =>
             MakeRect("TitleRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<TitleScreenUI>();
 
-        private static BambooFluteRhythmUI BuildBambooFluteRhythmUI(Transform canvasT, Font font)
-        {
-            // Soft moonlit translucent vignette so the painterly sakura world softly glows behind (ZERO ugly solid boxes!)
-            var rootImg = MakeImage("BambooFluteRhythmRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.05f, 0.04f, 0.10f, 0.72f));
-            var ui = rootImg.gameObject.AddComponent<BambooFluteRhythmUI>();
-
-            var branchSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/UI/Rhythm_SakuraBranch.png");
-            var fluteSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Textures/UI/Rhythm_KuroNekoFlute.png");
-
-            // 1. Hand-Painted Sakura Tree Branch overhanging across the upper frame (petals drift down from its blossoms!)
-            if (branchSprite != null)
-            {
-                var branchImg = MakeImage("SakuraBranchArt", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(40f, 255f), new Vector2(1280f, 485f), Color.white);
-                branchImg.sprite = branchSprite;
-                branchImg.preserveAspect = true;
-                branchImg.raycastTarget = false;
-            }
-
-            // 2. Hand-Painted Kuro-Neko Playing Realistic Segmented Bamboo Flute (aligned to its finger holes!)
-            if (fluteSprite != null)
-            {
-                var fluteImg = MakeImage("KuroNekoBambooFluteArt", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-40f, -210f), new Vector2(1960f, 1102f), Color.white);
-                fluteImg.sprite = fluteSprite;
-                fluteImg.preserveAspect = true;
-                fluteImg.raycastTarget = false;
-            }
-
-            // 3. Delicate silvery-pink vertical wind threads + glowing hole target rings + crisp bottom labels
-            float[] holeXs = BambooFluteRhythmUI.FluteHoleXs;
-            // The painting has four holes in this stretch, so the fifth (Do) is drawn on top of it.
-            var knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-            var holeRim = MakeImage("DoHoleRim", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[0], BambooFluteRhythmUI.FluteHitY), new Vector2(31f, 27f), new Color(0.55f, 0.36f, 0.14f));
-            holeRim.sprite = knob; holeRim.raycastTarget = false;
-            var holeDark = MakeImage("DoHole", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[0], BambooFluteRhythmUI.FluteHitY + 1f), new Vector2(26f, 23f), new Color(0.16f, 0.10f, 0.06f));
-            holeDark.sprite = knob; holeDark.raycastTarget = false;
-            string[] noteNames = { "Do", "Re", "Mi", "Sol", "La" };
-            var holeRings = new Image[5];
-
-            for (int i = 0; i < 5; i++)
-            {
-                // Subtle translucent vertical drop line from Sakura Branch (Y=+225) down to Bamboo Flute hole (Y=-190)
-                var thread = MakeImage($"WindThread_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], 18f), new Vector2(2.5f, 415f), new Color(1f, 0.88f, 0.94f, 0.28f));
-                thread.raycastTarget = false;
-
-                // Glowing circular halo centered directly over each dark circular bamboo finger hole
-                holeRings[i] = MakeImage($"FluteHoleRing_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], BambooFluteRhythmUI.FluteHitY), new Vector2(46f, 46f), new Color(1f, 0.92f, 0.72f, 0.52f));
-                holeRings[i].raycastTarget = false;
-
-                // Small pointer tick below the bamboo shaft
-                var tick = MakeImage($"HoleTick_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], -238f), new Vector2(2f, 26f), new Color(1f, 0.92f, 0.78f, 0.72f));
-                tick.raycastTarget = false;
-
-                // Crisp note + key label directly underneath each flute hole (just like Group 6's sketch!)
-                var lbl = MakeText($"HoleLabel_{i}", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(holeXs[i], -270f), new Vector2(96f, 32f),
-                    noteNames[i], font, 23, TextAnchor.MiddleCenter, new Color(1f, 0.96f, 0.88f));
-                lbl.fontStyle = FontStyle.Bold;
-                AddSoftShadow(lbl.gameObject);
-            }
-
-            // 4. Falling Sakura Petals container (sits cleanly over the wind threads & flute holes!)
-            var noteContainer = MakeRect("FallingSakuraPetals", rootImg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-
-            // 5. Sleek Top Harmony Bar (with Sprite assigned at runtime so fillAmount works 0% -> 100%!)
-            var titleTxt = MakeText("RhythmTitle", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(980f, 40f),
-                "PLAY THE BAMBOO FLUTE — SHATTER THE SILENCE ARMOR", font, 26, TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.68f));
-            titleTxt.fontStyle = FontStyle.Bold;
-            AddSoftShadow(titleTxt.gameObject);
-
-            var barBg = MakeImage("HarmonyBarBg", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(680f, 22f), new Color(0.10f, 0.08f, 0.16f, 0.85f));
-            var barFill = MakeImage("HarmonyBarFill", barBg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.96f, 0.56f, 0.76f, 1f));
-            barFill.type = Image.Type.Filled;
-            barFill.fillMethod = Image.FillMethod.Horizontal;
-            barFill.fillOrigin = 0;
-            barFill.fillAmount = 0f;
-
-            // 75% Golden Threshold vertical tick on the Harmony Bar
-            MakeImage("Threshold75Line", barBg.transform, new Vector2(0.75f, 0.5f), new Vector2(0.75f, 0.5f), Vector2.zero, new Vector2(4f, 32f), new Color(1f, 0.86f, 0.24f, 1f));
-            var headerTxt = MakeText("HarmonyHeader", rootImg.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(920f, 28f),
-                "HARMONY BAR: 0/16 (0%)  •  Reach 75% (12/16) to Shatter Silence Armor", font, 18, TextAnchor.MiddleCenter, Color.white);
-            AddSoftShadow(headerTxt.gameObject);
-
-            var fbTxt = MakeText("FeedbackText", rootImg.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(1020f, 36f),
-                "Play each petal when it touches its hole", font, 21, TextAnchor.MiddleCenter, new Color(1f, 0.94f, 0.84f));
-            AddSoftShadow(fbTxt.gameObject);
-
-            // 6. Clean End-of-Song Result Overlay
-            var resPanel = MakeImage("RhythmResultPanel", rootImg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(840f, 370f), new Color(0.06f, 0.05f, 0.12f, 0.95f)).gameObject;
-            var resTitle = MakeText("ResTitle", resPanel.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(780f, 44f), "FULL GOLDEN HARMONY!", font, 30, TextAnchor.MiddleCenter, new Color(1f, 0.86f, 0.32f));
-            var resDetail = MakeText("ResDetail", resPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(760f, 175f), "", font, 19, TextAnchor.MiddleCenter, new Color(0.95f, 0.96f, 0.98f));
-            var enterBtn = MakeButton("BtnEnterBoss", resPanel.transform, new Vector2(0.34f, 0.16f), new Vector2(240f, 50f), "Enter Boss Duel", font, new Color(0.76f, 0.30f, 0.42f, 0.95f));
-            var replayBtn = MakeButton("BtnReplaySong", resPanel.transform, new Vector2(0.66f, 0.16f), new Vector2(240f, 50f), "Replay Song [R]", font, new Color(0.22f, 0.48f, 0.62f, 0.95f));
-
-            ui.BindUI(rootImg.gameObject, noteContainer, barFill, headerTxt, fbTxt, holeRings, resPanel, resTitle, resDetail, enterBtn, replayBtn);
-            return ui;
-        }
-
         private static SpiritSaveWell BuildSpiritSaveWell(Transform parent, Vector3 groundPos, string id, string displayName, bool defaultStart, Mesh crystalMesh, Dictionary<string, Material> mats)
         {
             var go = new GameObject("SpiritSaveWell_" + id);
             go.transform.SetParent(parent, false);
             go.transform.position = groundPos;
 
-            // Stone lantern pedestal + subtle golden halo ring (Ori Spirit Well silhouette)
-            Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.24f, 0.65f), new Vector3(1.55f, 0.24f, 1.55f), mats["TempleStone"], false);
-            Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.56f, 0.65f), new Vector3(0.72f, 0.32f, 0.72f), mats["TempleStone"], false);
-            var basin = Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.92f, 0.65f), new Vector3(1.05f, 0.08f, 1.05f), mats["GoldNote"], false);
-            basin.name = "SpiritBasinRing";
-
-            var crystalObj = new GameObject("SpiritWellCrystal");
-            crystalObj.transform.SetParent(go.transform, false);
-            crystalObj.transform.localPosition = new Vector3(0f, 1.95f, 0.65f);
-            crystalObj.transform.localScale = new Vector3(0.68f, 1.05f, 0.68f);
-            crystalObj.AddComponent<MeshFilter>().sharedMesh = crystalMesh;
-            var crystalRend = crystalObj.AddComponent<MeshRenderer>();
-            crystalRend.sharedMaterial = mats["ShrineCyan"];
+            Place(ValleyMeshes.SpringBasin, _vm["Prop"], new Vector3(0f, -0.08f, 1.55f), 0f, 1f, go.transform);
+            var water = Place(ValleyMeshes.SpringWater, _vm["Spirit"], new Vector3(0f, 0.74f, 1.55f), 0f, 1f, go.transform, false).GetComponent<Renderer>();
+            var lamps = Place(ValleyMeshes.SpringLamps, _vm["Prop"], new Vector3(0f, -0.08f, 1.55f), 0f, 1f, go.transform, false).GetComponent<Renderer>();
 
             var lightObj = new GameObject("SpiritWellLight");
             lightObj.transform.SetParent(go.transform, false);
-            lightObj.transform.localPosition = new Vector3(0f, 2.2f, 0.1f);
+            lightObj.transform.localPosition = new Vector3(0f, 1.9f, 0.5f);
             var pl = lightObj.AddComponent<Light>();
             pl.type = LightType.Point;
             pl.color = new Color(1f, 0.88f, 0.48f);
@@ -1148,7 +1033,7 @@ namespace Arpeggio.Editor
             col.size = new Vector3(3.0f, 3.0f, 3.2f);
 
             var well = go.AddComponent<SpiritSaveWell>();
-            well.Configure(id, displayName, defaultStart, crystalObj.transform, crystalRend, pl);
+            well.Configure(id, displayName, defaultStart, water, lamps, pl);
             return well;
         }
 

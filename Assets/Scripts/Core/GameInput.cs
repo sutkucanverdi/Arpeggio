@@ -85,6 +85,17 @@ namespace Arpeggio
 
         public static bool JumpDown => Down(Kb?.spaceKey) || Down(Kb?.wKey) || Down(Kb?.upArrowKey) || Down(Pad?.buttonSouth);
         public static bool JumpHeld => Held(Kb?.spaceKey) || Held(Kb?.wKey) || Held(Kb?.upArrowKey) || Held(Pad?.buttonSouth);
+        /// <summary>Up and down along something the cat holds on to: -1 to 1.</summary>
+        public static float Climb
+        {
+            get
+            {
+                float y = (Held(Kb?.wKey) || Held(Kb?.upArrowKey) ? 1f : 0f) - (Held(Kb?.sKey) || Held(Kb?.downArrowKey) ? 1f : 0f); if (Pad == null || y != 0f) return y;
+                float d = Pad.dpad.ReadValue().y; if (Mathf.Abs(d) > 0.4f) return Mathf.Sign(d); float s = Pad.leftStick.ReadValue().y; return Mathf.Abs(s) < 0.42f ? 0f : Mathf.Sign(s) * Mathf.InverseLerp(0.30f, 0.80f, Mathf.Abs(s));
+            }
+        }
+        /// <summary>Letting go of a wall: only the jump button, because W climbs.</summary>
+        public static bool LeapDown => Down(Kb?.spaceKey) || Down(Pad?.buttonSouth);
         public static bool SlashDown => Down(Ms?.leftButton) || Down(Kb?.jKey) || Down(Pad?.buttonWest);
         public static bool ArcDown => Down(Ms?.rightButton) || Down(Kb?.kKey) || Down(Pad?.buttonEast);
         public static bool DashDown => Down(Kb?.leftShiftKey) || Down(Kb?.rightShiftKey) || Down(Kb?.lKey) || Down(Pad?.rightTrigger);
@@ -126,21 +137,6 @@ namespace Arpeggio
         public static bool MapTravel => Down(Kb?.eKey) || Down(Kb?.enterKey) || Down(Pad?.buttonSouth);
 
         // ==================== FLUTE ====================
-        /// <summary>The five holes from left to right lie in the same order under the thumbs: left, right, X, A, B.</summary>
-        public static bool Hole(int lane)
-        {
-            switch (lane)
-            {
-                case 0: return Down(Kb?.dKey) || Down(Kb?.digit1Key) || Down(Pad?.dpad.left) || Down(Pad?.leftStick.left);
-                case 1: return Down(Kb?.fKey) || Down(Kb?.digit2Key) || Down(Pad?.dpad.right) || Down(Pad?.leftStick.right);
-                case 2: return Down(Kb?.spaceKey) || Down(Kb?.digit3Key) || Down(Pad?.buttonWest);
-                case 3: return Down(Kb?.jKey) || Down(Kb?.digit4Key) || Down(Pad?.buttonSouth);
-                default: return Down(Kb?.kKey) || Down(Kb?.digit5Key) || Down(Pad?.buttonEast);
-            }
-        }
-        public static readonly string[] HoleKeys = { "[D|Left]", "[F|Right]", "[Space|X]", "[J|A]", "[K|B]" };
-        public static bool PlayOn => Down(Kb?.spaceKey) || Down(Kb?.enterKey) || Down(Pad?.buttonSouth);
-        public static bool PlayAgain => Down(Kb?.rKey) || Down(Pad?.buttonNorth);
         /// <summary>The old altar melody: 1 2 3 4, or the four directions of the pad.</summary>
         public static int AltarNote => Down(Kb?.digit1Key) ? 0 : Down(Kb?.digit2Key) ? 1 : Down(Kb?.digit3Key) ? 2 : Down(Kb?.digit4Key) ? 3 : -1;
 

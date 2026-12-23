@@ -136,7 +136,7 @@ namespace Arpeggio
         // ==================== 2. THE GUARDIAN ====================
         private static IEnumerator<float> AtTheSummit(CinemaDirector d)
         {
-            if (ArpeggioSession.HasFlag(SeenGuardian)) yield break; // a second try goes straight to the flute
+            if (ArpeggioSession.HasFlag(SeenGuardian)) yield break; // a second try goes straight to the duel
             ArpeggioSession.SetFlag(SeenGuardian);
             d.FadeTo(1f, 0f); var arena = d.Go("arena"); var kuro = arena.Actor("Kuro"); var guard = arena.Actor("Guardian"); var shield = arena.Part("Shield"); shield.gameObject.SetActive(false); var voices = new Transform[5]; for (int i = 0; i < 5; i++) { voices[i] = arena.Part("Voice_" + i); voices[i].localScale = Vector3.zero; }
             Vector3 g = guard.transform.localPosition, start = V(5.5f, kuro.transform.localPosition.y, 0f), stop = V(12.2f, g.y - 0.08f, 0f); kuro.transform.localPosition = start; guard.kneel = 1f; Hush.Inside = true; Hush.Gray = 0.9f; Hush.Softness = 2.2f; Hush.Center = guard.transform.position + Vector3.up * 1.5f; Hush.Radius = 5.2f;
@@ -164,7 +164,7 @@ namespace Arpeggio
 
             // No answer, only a flute
             kuro.head.Find("Flute").gameObject.SetActive(true); kuro.weapon.gameObject.SetActive(false); kuro.act = CharacterMotion.Act.Flute; Face(kuro.transform, 128f, d, 0.8f); d.Shot(5f, k0 + V(-2.6f, 1.6f, -7.6f), k0 + V(1.6f, 1.7f, 0f), k0 + V(-1.4f, 1.7f, -6.4f), k0 + V(1.7f, 1.7f, 0f), 40f, 38f); d.Focus(() => kuro.head.position, 45f);
-            yield return 0.4f; d.Say("Kuro-Neko has no answer. He has a flute.", 3.4f); Music.FilmMix(0.8f, 0.4f, 0f, 0f, 0f, 0f, 0.15f); Music.SetWind(0f); yield return 3.4f; d.FadeTo(1f, 0.7f); yield return 0.8f;
+            yield return 0.4f; d.Say("Kuro-Neko has no answer. He has a song.", 3.4f); Music.FilmMix(0.8f, 0.4f, 0f, 0f, 0f, 0f, 0.15f); Music.SetWind(0f); yield return 3.4f; d.FadeTo(1f, 0.7f); yield return 0.8f;
         }
 
         // ==================== 3. FINALE ====================
