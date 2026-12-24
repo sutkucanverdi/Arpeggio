@@ -140,6 +140,13 @@ namespace Arpeggio
         /// <summary>The old altar melody: 1 2 3 4, or the four directions of the pad.</summary>
         public static int AltarNote => Down(Kb?.digit1Key) ? 0 : Down(Kb?.digit2Key) ? 1 : Down(Kb?.digit3Key) ? 2 : Down(Kb?.digit4Key) ? 3 : -1;
 
+        // ==================== SINGING STONES ====================
+        public static bool StonePlay => Confirm || Down(Kb?.jKey) || Down(Pad?.buttonWest);
+        public static bool StoneReplay => Down(Kb?.rKey) || Down(Pad?.buttonNorth);
+        /// <summary>1 to 5 play a stone directly: 0 to 4, or -1.</summary>
+        public static int StoneNumber => AltarNote >= 0 ? AltarNote : Down(Kb?.digit5Key) ? 4 : -1;
+        public static bool Clicked(out Vector2 at) { at = Ms != null ? Ms.position.ReadValue() : Vector2.zero; return Down(Ms?.leftButton); }
+
         // ==================== FEELING IT IN THE HANDS ====================
         /// <summary>low = heavy motor, high = light motor, both 0 to 1.</summary>
         public static void Rumble(float low, float high, float seconds)

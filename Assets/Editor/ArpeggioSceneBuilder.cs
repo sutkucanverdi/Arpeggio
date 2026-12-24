@@ -214,13 +214,15 @@ namespace Arpeggio.Editor
             Distance(SanctuaryZone.SummitPath, -14f, 44f, _ => 2f, 77);
 
             var arenaDoor = BuildInvisibleWall(worldRoot.transform, "LeftBound", new Vector3(-4.2f, 10f, 0f));
-            BuildSongRoad(worldRoot.transform, arenaDoor, mats, crystalMesh);
+            BuildVoiceAscent(worldRoot.transform, arenaDoor);
             BuildInvisibleWall(worldRoot.transform, "RightBound", new Vector3(32.5f, 10f, 0f));
 
             DecorateBossSummitWithQuaternius(worldRoot.transform, mats);
 
             // Moonlit Summit Spirit Well (Checkpoint before Shogun Kurokiba)
-            BuildSpiritSaveWell(worldRoot.transform, new Vector3(0.5f, SampleBossY(0.5f), 0f), "BossSummitWell", "Moonlit Summit Spirit Spring", true, crystalMesh, mats);
+            BuildSpiritSaveWell(worldRoot.transform, new Vector3(1.4f, SampleBossY(1.4f), 0f), "BossSummitWell", "Moonlit Summit Spirit Spring", true, crystalMesh, mats);
+
+            Tidy(worldRoot.transform);
 
             // Shogun Kurokiba + 4-Pedestal Resonance Altar beneath the moonlit Great Sakura Spirit Tree
             var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(19.5f, SampleBossY(19.5f), 0f), -1.0f, 29.5f, mats, slashMesh);
@@ -234,7 +236,6 @@ namespace Arpeggio.Editor
             BuildOriHud(canvasObj.transform, font);
             var mapUi = BuildOriWorldMap(canvasObj.transform, isBossScene: true);
             var films = BuildCinema(m => { ArenaActors(m); FourTowns(400f, m); }, mats, BuildLake(mats, 300f, true));
-            HarmonyLine.Build(canvasObj.transform);
             BuildVictoryOverlay(canvasObj.transform);
 
             gm.ConfigureSceneRefs(cat, null, boss, null, films, mapUi);
@@ -657,11 +658,11 @@ namespace Arpeggio.Editor
             deco.transform.SetParent(root);
 
             // Ancient Summit Entrance Arch behind Kuro-Neko (6.6m tall)
-            var entrance = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Dungeon/Arch_Door.fbx", deco.transform, new Vector3(-2.0f, SampleBossY(-2.0f) - 0.12f, 0f), Quaternion.Euler(0f, 90f, 0f), 6.6f);
+            var entrance = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Dungeon/Arch_Door.fbx", deco.transform, new Vector3(-3.0f, SampleBossY(-3.0f) - 0.12f, 0f), Quaternion.Euler(0f, 90f, 0f), 6.6f);
             if (entrance != null) ApplyMaterialAll(entrance, mats["TempleStone"]);
 
             // Ancient Stone Columns framing the duel (6.5m tall) while keeping the central Full Moon vista clear
-            float[] colXs = { 1.0f, 6.2f, 24.5f, 30.8f };
+            float[] colXs = { 5.6f, 11.4f, 24.5f, 30.8f };
             string[] colPaths = { "Assets/ThirdParty/Quaternius/Dungeon/Column.fbx", "Assets/ThirdParty/Quaternius/Dungeon/Column2.fbx" };
             for (int i = 0; i < colXs.Length; i++)
             {
@@ -675,7 +676,7 @@ namespace Arpeggio.Editor
             Tree(summit, 27.2f, SampleBossY(27.2f) - 0.2f, 6.0f, 5, 1.45f, -18f);
             Lamp(new Vector3(27.2f, SampleBossY(27.2f) + 8f, 2.5f), new Color(1f, 0.72f, 0.86f), 20f, 5f);
 
-            foreach (float x in new[] { 7.8f, 15.5f, 23.2f, 31f }) StoneLamp(SanctuaryZone.SummitPath, x, SampleBossY(x), 2.3f);
+            foreach (float x in new[] { 8.4f, 15.5f, 22.2f, 28f }) StoneLamp(SanctuaryZone.SummitPath, x, SampleBossY(x), 2.3f);
         }
 
         private static GameObject SpawnQuaterniusAtHeight(string assetPath, Transform parent, Vector3 groundPos, Quaternion rot, float desiredHeightMeters)
@@ -792,7 +793,8 @@ namespace Arpeggio.Editor
             l.transform.localPosition = new Vector3(0f, 2.1f, 0.1f);
             l.type = LightType.Point; l.color = new Color(0.35f, 0.92f, 1f); l.range = 8f; l.intensity = 2.8f;
 
-            go.AddComponent<AbilityShrine>().Configure(ability, prompt, mr, l);
+            var ray = Prim(PrimitiveType.Quad, go.transform, new Vector3(0f, 8.5f, 1.6f), new Vector3(5.2f, 17f, 1f), _vm["ShaftCool"], false); ray.name = "Beam"; var rr = ray.GetComponent<MeshRenderer>(); rr.shadowCastingMode = ShadowCastingMode.Off; rr.receiveShadows = false;
+            Sign(go.transform, 5.3f, WorldSign.Kind.Skill, "NEW SKILL"); go.AddComponent<AbilityShrine>().Configure(ability, prompt, mr, l, ray);
         }
 
         private static SanctumGate BuildSanctumGate(Transform parent, Vector3 pos, Dictionary<string, Material> mats)
@@ -999,14 +1001,21 @@ namespace Arpeggio.Editor
         {
             RectTransform Layer(string n) { var r = MakeRect(n, canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); return r; }
             Layer("RaiderBars").gameObject.AddComponent<EnemyBars>();
-            var hud = Layer("OriHudRoot").gameObject.AddComponent<OriHudUI>();
+            var hud = Layer("OriHudRoot").gameObject.AddComponent<OriHudUI>(); var signs = MakeRect("PlaceSigns", hud.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); signs.gameObject.AddComponent<PlaceSigns>();
             Layer("DialogueRoot").gameObject.AddComponent<DialogueUI>();
+            Layer("StoneChoirRoot").gameObject.AddComponent<StoneChoirUI>();
+            Layer("SkillCardRoot").gameObject.AddComponent<SkillCard>();
             Layer("MenuRoot").gameObject.AddComponent<MenuUI>();
             return hud;
         }
 
         private static void BuildTitleOverlay(Transform canvasT) =>
             MakeRect("TitleRoot", canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<TitleScreenUI>();
+
+        private static void Sign(Transform at, float up, WorldSign.Kind kind, string label, string flag = "")
+        {
+            var s = new GameObject("Sign"); s.transform.SetParent(at, false); s.transform.localPosition = new Vector3(0f, up, 0.6f); s.AddComponent<WorldSign>().Configure(kind, label, flag);
+        }
 
         private static SpiritSaveWell BuildSpiritSaveWell(Transform parent, Vector3 groundPos, string id, string displayName, bool defaultStart, Mesh crystalMesh, Dictionary<string, Material> mats)
         {
@@ -1033,7 +1042,7 @@ namespace Arpeggio.Editor
             col.size = new Vector3(3.0f, 3.0f, 3.2f);
 
             var well = go.AddComponent<SpiritSaveWell>();
-            well.Configure(id, displayName, defaultStart, water, lamps, pl);
+            well.Configure(id, displayName, defaultStart, water, lamps, pl); Sign(go.transform, 5.4f, WorldSign.Kind.Save, "HEAL + SAVE");
             return well;
         }
 

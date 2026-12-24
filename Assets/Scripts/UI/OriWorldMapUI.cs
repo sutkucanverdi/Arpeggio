@@ -81,7 +81,7 @@ namespace Arpeggio
         {
             switch (k)
             {
-                case MarkKind.Well: return ProceduralUiIcons.Drop;
+                case MarkKind.Well: return ProceduralUiIcons.HeartGlyph; // the same sign as over the spring itself
                 case MarkKind.Voice: return ProceduralUiIcons.NoteGlyph;
                 case MarkKind.Bell: return ProceduralUiIcons.BellGlyph;
                 case MarkKind.Kitten: return ProceduralUiIcons.CatGlyph;
@@ -131,6 +131,7 @@ namespace Arpeggio
             }
             _ring = UiKit.Picture("Selection", _content, Mid, Vector2.zero, Vector2.one * 74f, ProceduralUiIcons.RingGold, new Color(1f, 0.74f, 0.30f)).rectTransform;
             _cat = UiKit.Box("Cat", _content, Mid, Vector2.zero, Vector2.one * 78f); UiKit.Picture("Glow", _cat, Mid, Vector2.zero, Vector2.one * 150f, ProceduralUiIcons.SoftGlow, new Color(1f, 0.62f, 0.20f, 0.85f)); UiKit.Picture("Back", _cat, Mid, Vector2.zero, Vector2.one * 68f, ProceduralUiIcons.Disc, new Color(0.16f, 0.12f, 0.30f)); UiKit.Picture("Rim", _cat, Mid, Vector2.zero, Vector2.one * 78f, ProceduralUiIcons.RingGold, new Color(1f, 0.80f, 0.42f));
+            var tip = UiKit.Picture("Tip", _cat, Mid, new Vector2(0f, -50f), Vector2.one * 34f, ProceduralUiIcons.StepGlyph, UiKit.Gold); tip.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
             var face = UiKit.Box("Face", _cat, Mid, Vector2.zero, Vector2.one * 78f).gameObject.AddComponent<RawImage>(); face.texture = Resources.Load<Texture2D>("Ui/Portrait_KuroNeko"); face.raycastTarget = false; face.enabled = face.texture != null;
 
             // Written on the scroll: where we are, and the five voices
@@ -147,7 +148,7 @@ namespace Arpeggio
             _rollL = UiKit.Picture("RollerLeft", root, Mid, Vector2.zero, new Vector2(66f, SheetH + 92f), ProceduralUiIcons.Roller, new Color(0.86f, 0.30f, 0.22f)).rectTransform; _rollR = UiKit.Picture("RollerRight", root, Mid, Vector2.zero, new Vector2(66f, SheetH + 92f), ProceduralUiIcons.Roller, new Color(0.86f, 0.30f, 0.22f)).rectTransform;
 
             _travelText = UiKit.Box("Travel", _sheet, bottom, new Vector2(0f, 40f), Vector2.zero).gameObject.AddComponent<KeyLine>(); UiKit.Picture("TravelBand", _sheet, bottom, new Vector2(0f, 40f), new Vector2(1150f, 110f), ProceduralUiIcons.SoftGlow, new Color(0.13f, 0.07f, 0.12f, 0.96f)).transform.SetSiblingIndex(_travelText.transform.GetSiblingIndex());
-            (MarkKind k, string s)[] legend = { (MarkKind.Well, "Spirit Spring"), (MarkKind.Voice, "Lost Voice"), (MarkKind.Shrine, "Skill Gate"), (MarkKind.Bell, "Golden Bell"), (MarkKind.Kitten, "Kitten"), (MarkKind.Gate, "Summit Gate") };
+            (MarkKind k, string s)[] legend = { (MarkKind.Well, "Heal + save"), (MarkKind.Voice, "Lost Voice"), (MarkKind.Shrine, "New skill"), (MarkKind.Bell, "Golden Bell"), (MarkKind.Kitten, "Kitten"), (MarkKind.Gate, "Summit Gate") };
             for (int i = 0; i < legend.Length; i++)
             {
                 float x = -610f + i * 218f; Stamp(root, bottom, new Vector2(x, 90f), 40f, SpriteFor(legend[i].k, (int)AbilityType.WindDash), SealOf(legend[i].k), Paper);
@@ -239,7 +240,7 @@ namespace Arpeggio
             ApplyView();
 
             float t = Time.unscaledTime;
-            _cat.anchoredPosition = CatOnMap() + Vector2.up * (Mathf.Sin(t * 3f) * 3f);
+            _cat.anchoredPosition = CatOnMap() + Vector2.up * ((92f + Mathf.Sin(t * 3f) * 3f) * _cat.localScale.x); // stands above its place, so it hides no sign
             // Icons and names keep a readable size at every zoom.
             float keep = Mathf.Lerp(1f, 1f / _zoom, 0.62f);
             _cat.localScale = Vector3.one * keep * (1f + Mathf.Sin(t * 4f) * 0.06f);

@@ -14,9 +14,10 @@ namespace Arpeggio
         private MaterialPropertyBlock _mpb;
 
         public int Step => step;
+        public float Lit => _lit;
         public void Configure(int s, Renderer r, Light l) { step = s; face = r; glow = l; }
         public void Flash() { _lit = 1f; ArpeggioMusicManager.Instance?.PlayChimeBounce(step); }
-        public void OnStruck(SamuraiCatController cat) { Flash(); SongStones.Instance?.Answer(step, transform.position); }
+        public void OnStruck(SamuraiCatController cat) { Flash(); SongStones.Instance?.Sing(1f); } // while the melody is wanted, any stone starts it
 
         private void Update()
         {

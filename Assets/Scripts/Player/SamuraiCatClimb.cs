@@ -32,7 +32,7 @@ namespace Arpeggio
                 if (Mathf.Abs(off) > (s.Side == 0 ? 0.70f : 0.40f) || s.Side != 0 && off * side < -0.35f) continue;
                 if (inputX * -side < 0.3f && up < 0.5f && !(s.Side == 0 && _leapTime > 0f)) continue;
                 if (GroundBelow(0f, out var hit) && hit.distance < 1.28f && up < 0.5f) continue; // feet still on the ground
-                _climb = s; _climbSide = side; _climbed = 0f; _verticalVel = 0f; _leapTime = 0f; _hop = 0f; _jumpBufferTimer = 0f; _coyoteTimer = 0f; _launched = false; _shaped = 0f; _platform = null;
+                _climb = s; _climbSide = side; _climbed = 0f; _verticalVel = 0f; _leapTime = 0f; _hop = 0f; _jumpBufferTimer = 0f; _coyoteTimer = 0f; _launched = false; _platform = null;
                 _canDoubleJump = true; _thirdStep = ArpeggioSession.Count("up_step") > 0; _wasGrounded = false;
                 ArpeggioMusicManager.Instance?.PlayGrab(); GameFeelManager.Instance?.Dust(p + new Vector3(-side * 0.4f, 0.9f, 0f), side, 4, 0.34f, 1.4f);
                 return true;
@@ -89,7 +89,7 @@ namespace Arpeggio
 
         private void Leap(float dir)
         {
-            _left = _climb; _climbLock = 0.42f; EndClimb(); _verticalVel = 12.4f; _leapTime = 0.17f; _leapX = dir; _facingSign = dir; _launched = true; _jumpBufferTimer = 0f; _coyoteTimer = 0f; Jumped?.Invoke(false);
+            _left = _climb; _climbLock = 0.42f; EndClimb(); _verticalVel = 12.4f; _leapTime = 0.17f; _leapX = dir; _facingSign = dir; _launched = true; _jumpBufferTimer = 0f; _coyoteTimer = 0f;
             ArpeggioMusicManager.Instance?.PlayHarmonicJump(false); GameFeelManager.Instance?.Dust(transform.position + Vector3.up * 0.4f, dir, 5, 0.40f, 2f);
         }
 

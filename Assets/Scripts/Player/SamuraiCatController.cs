@@ -58,15 +58,7 @@ namespace Arpeggio
             if (refill) { LifeCells = MaxLifeCells; EnergyCells = MaxEnergyCells; }
             GameManager.Instance?.NotifyStateChanged();
         }
-        /// <summary>Wind at the back on the song road; 1 everywhere else.</summary>
-        public float Pace { get; set; } = 1f;
-        /// <summary>Raised when the cat leaves the ground (false) or jumps again in the air (true).</summary>
-        public event System.Action<bool> Jumped;
-        /// <summary>True while a press in the air should wait for the ground instead of becoming a second jump.</summary>
-        public System.Func<bool> LandFirst;
         private const float FallLimit = 25f;
-        private float _shaped; // gravity of this one jump, when something needs it to land at an exact moment
-        public void Shape(float pull) => _shaped = Mathf.Clamp(pull, 12f, 90f);
         public float FacingSign => _facingSign;
         public bool IsDashing => _isDashing;
         public float CurrentSpeedX => _currentHorizVel;
@@ -205,7 +197,6 @@ namespace Arpeggio
 
             bool jumpDown = GameInput.JumpDown, jumpHeld = GameInput.JumpHeld;
             if (jumpDown) _jumpBufferTimer = jumpBufferTime;
-            if (jumpDown && !_cc.isGrounded && LandFirst != null && LandFirst()) { jumpDown = false; _jumpBufferTimer = 0.34f; }
 
             // Arpeggio Bounce off nearby Chime Bell!
             if (jumpDown && _nearbyBounceBell != null && !_cc.isGrounded)
@@ -230,7 +221,7 @@ namespace Arpeggio
                 _facingSign = Mathf.Sign(inputX);
 
             // Instant crisp horizontal response (NO sluggish ramp-up!)
-            _currentHorizVel = inputX * runSpeed * Pace;
+            _currentHorizVel = inputX * runSpeed;
             // Smoothly rotate 3D Samurai Cat (+Z local forward) between East (+90 Y) and West (-90 Y)
             Quaternion targetRot = Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 18f);
@@ -238,7 +229,6 @@ namespace Arpeggio
             bool grounded = _cc.isGrounded;
             if (grounded)
             {
-                _shaped = 0f;
                 if (!_wasGrounded)
                 {
                     float force = Mathf.InverseLerp(-4f, -22f, _verticalVel); // soft steps down stay quiet
@@ -258,7 +248,7 @@ namespace Arpeggio
                 _platform = null;
                 if (_verticalVel <= 0f) _launched = false;
                 float gMult = _verticalVel < 0f ? fallGravityMultiplier : (!jumpHeld && !_launched ? 1.85f : 1f);
-                _verticalVel = Mathf.Max(_verticalVel - (_shaped > 0f ? _shaped : -gravity * gMult) * dt, -FallLimit);
+                _verticalVel = Mathf.Max(_verticalVel - -gravity * gMult * dt, -FallLimit);
             }
             _wasGrounded = grounded;
 
@@ -275,7 +265,6 @@ namespace Arpeggio
                 _verticalVel = jumpVelocity;
                 _jumpBufferTimer = 0f;
                 _coyoteTimer = 0f;
-                _shaped = 0f; Jumped?.Invoke(false);
                 ArpeggioMusicManager.Instance?.PlayHarmonicJump(false);
                 GameFeelManager.Instance?.Dust(transform.position, 0f, 5, 0.42f, 1.9f);
             }
@@ -286,7 +275,6 @@ namespace Arpeggio
                 _jumpBufferTimer = 0f;
                 _verticalVel = doubleJumpVelocity;
                 _launched = false;
-                _shaped = 0f; Jumped?.Invoke(true);
                 catAnimator?.Flip();
                 ArpeggioMusicManager.Instance?.PlayHarmonicJump(true);
                 GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 0.2f, new Color(0.55f, 0.95f, 1f), 1.45f, 0.30f);
@@ -296,6 +284,16 @@ namespace Arpeggio
             _cc.Move(new Vector3(_currentHorizVel, _verticalVel, 0f) * dt);
             LockZ();
         }
+
+        /// <summary>While the game itself waits, the cat runs to a spot on its own. True when it is there.</summary>
+        public bool StrollTo(float x)
+        {
+            float d = x - transform.position.x, step = runSpeed * Time.deltaTime; bool there = Mathf.Abs(d) < 0.04f; _currentHorizVel = 0f; _verticalVel = -5.5f;
+            _facingSign = there ? 1f : Mathf.Sign(d); transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _facingSign * 90f, 0f), Time.deltaTime * 18f);
+            _cc.Move(new Vector3(Mathf.Clamp(d, -step, step), _verticalVel * Time.deltaTime, 0f)); LockZ(); return there;
+        }
+        /// <summary>A stroke with the sword that hits nothing.</summary>
+        public void Gesture() => catAnimator?.Strike(0, 0.24f);
 
         /// <summary>Finds what the cat stands on. Only solid, still ground well inside its edges becomes a respawn point.</summary>
         private void ReadGround()
@@ -359,10 +357,10 @@ namespace Arpeggio
         }
 
         /// <summary>Costs one Life and returns the cat to the last solid ground.</summary>
-        public void HazardRespawn()
+        public void HazardRespawn(bool gentle = false)
         {
             if (_carrier != null) return;
-            TakeDamage(1, true);
+            if (gentle) ArpeggioMusicManager.Instance?.PlayGust(); else TakeDamage(1, true);
             if (LifeCells <= 0) return;
             TeleportAndRestore(_lastSafePos, LifeCells, EnergyCells);
             HazardRespawned?.Invoke();
@@ -520,7 +518,7 @@ namespace Arpeggio
             }
             SpendEnergy(1);
             _dashCd = dashCooldown * (1f - 0.24f * ArpeggioSession.Count("up_wind"));
-            _shaped = 0f; if (_climb != null) { _facingSign = _climbSide; _left = _climb; _climbLock = 0.4f; EndClimb(); }
+            if (_climb != null) { _facingSign = _climbSide; _left = _climb; _climbLock = 0.4f; EndClimb(); }
             _isDashing = true;
             _dashTimer = dashDuration;
             _verticalVel = 0f;

@@ -17,7 +17,7 @@ namespace Arpeggio
         [SerializeField] private Light wellLight;
 
         private bool _isActiveCheckpoint;
-        private MaterialPropertyBlock _mpb; private ParticleSystem _motes; private LineRenderer _spout; private float _glow, _drop;
+        private MaterialPropertyBlock _mpb; private ParticleSystem _motes; private LineRenderer _spout; private float _glow, _heal; private int _beat; private SamuraiCatController _heals;
 
         public string WellId => wellId;
         public string WellDisplayName => wellDisplayName;
@@ -72,13 +72,24 @@ namespace Arpeggio
 
         private void Update()
         {
-            _glow = Mathf.MoveTowards(_glow, _isActiveCheckpoint ? 1f : 0f, Time.deltaTime * 1.4f); float breath = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.4f); _mpb ??= new MaterialPropertyBlock();
-            Color cool = new Color(0.16f, 0.34f, 0.46f), warm = new Color(1f, 0.78f, 0.36f) * (0.95f + 0.25f * breath), now = Color.Lerp(cool, warm, _glow);
+            Heal(); _glow = Mathf.MoveTowards(_glow, _isActiveCheckpoint ? 1f : 0f, Time.deltaTime * 1.4f); float breath = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.4f); _mpb ??= new MaterialPropertyBlock();
+            Color cool = new Color(0.30f, 0.56f, 0.74f), warm = new Color(1f, 0.78f, 0.36f) * (0.95f + 0.25f * breath), now = Color.Lerp(cool, warm, _glow);
             if (water != null) { _mpb.SetColor("_BaseColor", now); water.SetPropertyBlock(_mpb); }
             if (lamps != null) { _mpb.SetColor("_BaseColor", Color.Lerp(new Color(0.34f, 0.32f, 0.42f), Color.white * (1.05f + 0.10f * breath), _glow)); lamps.SetPropertyBlock(_mpb); }
             if (_spout != null) { Color w = Color.Lerp(new Color(0.60f, 0.84f, 1f, 0.55f), new Color(1f, 0.88f, 0.60f, 0.8f), _glow); _spout.startColor = _spout.endColor = w; _spout.widthMultiplier = 1f + 0.12f * Mathf.Sin(Time.time * 17f); }
             if (_motes != null && _motes.isPlaying != _isActiveCheckpoint) { if (_isActiveCheckpoint) _motes.Play(); else _motes.Stop(); }
-            if (wellLight != null) { wellLight.color = Color.Lerp(new Color(0.45f, 0.80f, 1f), new Color(1f, 0.78f, 0.42f), _glow); wellLight.intensity = Mathf.Lerp(1.1f, 3.4f + 0.4f * breath, _glow); wellLight.range = Mathf.Lerp(6f, 11f, _glow); }
+            if (wellLight != null) { wellLight.color = Color.Lerp(new Color(0.45f, 0.80f, 1f), new Color(1f, 0.78f, 0.42f), _glow); wellLight.intensity = Mathf.Lerp(2.2f, 3.4f + 0.4f * breath, _glow); wellLight.range = Mathf.Lerp(8f, 11f, _glow); }
+        }
+
+        private string Prompt => _isActiveCheckpoint ? "Press [E] to *heal and save* again" : "Press [E] to *heal and save*";
+
+        /// <summary>The water climbs around the cat: three rings of light, one for each breath.</summary>
+        private void Heal()
+        {
+            if (_heals == null) return; _heal += Time.deltaTime; var fx = GameFeelManager.Instance; Vector3 at = _heals.transform.position;
+            if (_heal > _beat * 0.22f && _beat < 3) { fx?.SpawnSoundRing(at + Vector3.up * (0.3f + _beat * 0.7f), _beat == 1 ? new Color(1f, 0.52f, 0.56f) : new Color(1f, 0.86f, 0.48f), 2.6f + _beat * 0.7f, 0.7f); _beat++; }
+            for (int i = 0; i < 2; i++) { float a = _heal * 9f + i * Mathf.PI; fx?.Drift(at + new Vector3(Mathf.Cos(a) * 0.9f, _heal * 1.6f, Mathf.Sin(a) * 0.6f), Vector3.up * 2.4f, i == 0 ? new Color(1f, 0.60f, 0.62f) : new Color(1f, 0.90f, 0.56f)); }
+            if (_heal > 1.1f) _heals = null;
         }
 
         public void SetVisualActive(bool active) => _isActiveCheckpoint = active;
@@ -87,10 +98,7 @@ namespace Arpeggio
         {
             if (other.TryGetComponent<SamuraiCatController>(out var cat))
             {
-                string prompt = _isActiveCheckpoint
-                    ? "Press [E] to *rest and save*"
-                    : "Press [E] to wake the *Spirit Spring* and save";
-                cat.SetNearbyInteractable(this, prompt);
+                cat.SetNearbyInteractable(this, Prompt);
             }
         }
 
@@ -107,7 +115,7 @@ namespace Arpeggio
             GameManager.Instance?.ActivateSpiritWell(this);
             if (player != null)
             {
-                player.SetNearbyInteractable(this, "Press [E] to *rest and save*");
+                player.SetNearbyInteractable(this, Prompt); _heals = player; _heal = 0f; _beat = 0;
             }
         }
     }

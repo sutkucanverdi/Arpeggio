@@ -11,18 +11,19 @@ namespace Arpeggio
         [SerializeField] private string promptLabel = "[E] Attune Wind Dash Shrine";
         [SerializeField] private Renderer instrument;
         [SerializeField] private Light glow;
+        [SerializeField] private GameObject beam; // light over the gate, seen from far away
 
         private bool _claimed;
         private float _given; private Vector3 _home; private SamuraiCatController _to; private float _note;
         public AbilityType GrantsAbility => grantsAbility;
         public bool IsClaimed => _claimed;
 
-        public void Configure(AbilityType ability, string prompt, Renderer tool, Light lamp)
+        public void Configure(AbilityType ability, string prompt, Renderer tool, Light lamp, GameObject ray)
         {
             grantsAbility = ability;
             promptLabel = prompt;
             instrument = tool;
-            glow = lamp;
+            glow = lamp; beam = ray;
         }
 
         private void Start()
@@ -32,7 +33,7 @@ namespace Arpeggio
                 (grantsAbility == AbilityType.WindDash && ArpeggioSession.WindDashUnlocked) ||
                 (grantsAbility == AbilityType.SpiritArc && ArpeggioSession.SpiritArcUnlocked) ||
                 (grantsAbility == AbilityType.ChordSmash && ArpeggioSession.ChordSmashUnlocked);
-            if (alreadyUnlocked) { _claimed = true; _given = 1f; instrument.gameObject.SetActive(false); glow.intensity = 0.5f; }
+            if (alreadyUnlocked) { _claimed = true; _given = 1f; instrument.gameObject.SetActive(false); glow.intensity = 0.5f; beam.SetActive(false); }
         }
 
         private void Update()
@@ -46,7 +47,7 @@ namespace Arpeggio
             }
             // The instrument flies into the cat's pack.
             _given = Mathf.Min(1f, _given + Time.deltaTime / 0.9f); float e = UiKit.Ease(_given); Vector3 from = transform.TransformPoint(_home); t.position = Vector3.Lerp(from, _to.GetSackWorldPosition(), e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 1.2f; t.localScale = Vector3.one * Mathf.Lerp(1f, 0.05f, e * e); t.Rotate(0f, 0f, Time.deltaTime * 520f);
-            glow.intensity = Mathf.Lerp(6f, 0.5f, _given); if (_given >= 1f) { instrument.gameObject.SetActive(false); _to.PulseBackpackSack(); GameFeelManager.Instance?.SpawnSparkBurst(_to.GetSackWorldPosition(), new Color(0.62f, 0.94f, 1f), 18, 4.6f, 0.13f); }
+            glow.intensity = Mathf.Lerp(6f, 0.5f, _given); if (_given >= 1f) { instrument.gameObject.SetActive(false); _to.PulseBackpackSack(); GameFeelManager.Instance?.SpawnSparkBurst(_to.GetSackWorldPosition(), new Color(0.62f, 0.94f, 1f), 18, 4.6f, 0.13f); SkillCard.Instance?.Show(grantsAbility); }
         }
 
         private void OnTriggerEnter(Collider other)
@@ -69,7 +70,7 @@ namespace Arpeggio
         public void Interact(SamuraiCatController player)
         {
             if (_claimed) return;
-            _claimed = true;
+            _claimed = true; beam.SetActive(false);
             player.ClearNearbyInteractable(this);
             GameManager.Instance?.UnlockAbility(grantsAbility);
             GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.3f, new Color(0.45f, 0.95f, 1f), 3.6f, 0.5f);

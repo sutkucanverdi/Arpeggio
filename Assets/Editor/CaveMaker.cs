@@ -35,6 +35,9 @@ namespace Arpeggio.Editor
             float d = Vector2.Max(q, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - s.r; return s.slope != 0f ? d / Mathf.Sqrt(1f + s.slope * s.slope) : d;
         }
 
+        /// <summary>On the outer skin of the rock, where nobody ever looks: nothing grows there.</summary>
+        public bool Skin(Vector2 p) { if (_hull.Count == 0) return false; float d = float.MaxValue; foreach (var h in _hull) d = Mathf.Min(d, Dist(h, p)); return d > -0.9f; }
+
         private float Wild(Vector2 p) { foreach (var r in _calm) if (r.Contains(p)) return 0f; return MeshPen.Noise(new Vector3(p.x * 0.42f, p.y * 0.42f, 3.1f)) * 0.7f + MeshPen.Noise(new Vector3(p.x * 1.1f, p.y * 1.1f, 9.4f)) * 0.3f; }
 
         /// <summary>Metres to the nearest rock: above zero in the open, below zero inside the rock.</summary>

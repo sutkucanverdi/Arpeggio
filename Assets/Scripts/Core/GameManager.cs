@@ -184,13 +184,13 @@ namespace Arpeggio
             }
             else if (sceneRole == ArpeggioSceneRole.BossSanctum)
             {
-                var road = SongRoad.Instance;
-                if (road != null && player != null && !ArpeggioSession.HasFlag(SongRoad.DoneFlag))
+                var road = VoiceAscent.Instance;
+                if (road != null && player != null && !ArpeggioSession.HasFlag(VoiceAscent.DoneFlag))
                 {
-                    // The steps to the summit are broken. First the song, then the Guardian.
+                    // The stair to the summit is broken. First the five voices, then the Guardian.
                     ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
                     player.TeleportAndRestore(road.StartPoint, player.LifeCells, player.EnergyCells); player.ShowSteady(); OriFollowCamera.Instance?.SnapImmediate();
-                    road.Open(player); ShowTitle("THE SONG ROAD", "The steps to the summit are gone. Your flute still knows them.");
+                    road.Open(); if (road.Rung == 0) ShowTitle("THE FIVE VOICES", "The stair is broken. Five sleeping bells still know the way up.");
                     NotifyStateChanged(); return;
                 }
                 road?.Skip();
@@ -253,16 +253,17 @@ namespace Arpeggio
             worldMapUI = mapUi;
         }
 
-        /// <summary>The cat reached the arena. A song played well breaks the Guardian's armor before the duel begins.</summary>
-        public void SongRoadFinished(int hits, bool gold)
+        /// <summary>The cat stands in the arena. All five golden notes together break the Guardian's armor before the duel begins.</summary>
+        public void AscentFinished(int hits, bool gold)
         {
-            ArpeggioSession.LastHarmonyHits = hits; ArpeggioSession.GoldHarmonyAchieved = gold; ArpeggioSession.SetFlag(SongRoad.DoneFlag);
+            ArpeggioSession.LastHarmonyHits = hits; ArpeggioSession.GoldHarmonyAchieved = gold; ArpeggioSession.SetFlag(VoiceAscent.DoneFlag);
             ArpeggioSession.DiscoverZone(SanctuaryZone.BossSanctum); if (gold) player.RestoreFullVitals();
             foreach (var well in FindObjectsByType<SpiritSaveWell>()) if (well.WellId == "BossSummitWell") ArpeggioSession.SaveCheckpointToDisk(SceneBossSanctum, well.WellId, well.WellDisplayName, well.RespawnPosition, player.LifeCells, player.EnergyCells);
-            int all = SongRoad.Instance != null ? SongRoad.Instance.Total : hits;
-            ShowTitle(gold ? "GOLDEN HARMONY" : "THE SONG HELD", gold ? $"{hits} of {all} notes. Silence has no armor against this." : $"{hits} of {all} notes. It carried you here."); NotifyStateChanged();
+            ShowTitle(gold ? "GOLDEN HARMONY" : "THE SUMMIT", gold ? "Five voices, five golden notes. Silence has no armor against this." : "Five voices sing together. Something here wants them quiet."); NotifyStateChanged();
             StartCoroutine(MeetGuardian());
         }
+
+        private const float ArenaLeft = -4f;
 
         private System.Collections.IEnumerator MeetGuardian()
         {
@@ -272,6 +273,12 @@ namespace Arpeggio
 
         public void BeginDuel()
         {
+            // Whatever happened on the way, nobody may ever stand outside the closed arena.
+            if (player != null && boss != null && (player.transform.position.x < ArenaLeft || !SamuraiCatController.HasGroundAt(player.transform.position)))
+            {
+                Vector3 inside = new Vector3(3.5f, 5.2f, 0f); foreach (var well in FindObjectsByType<SpiritSaveWell>()) if (well.WellId == "BossSummitWell") inside = well.RespawnPosition + Vector3.right * 2.5f;
+                player.TeleportAndRestore(inside, player.LifeCells, player.EnergyCells); OriFollowCamera.Instance?.SnapImmediate();
+            }
             if (ArpeggioSession.ReachedSecondMovement) ShowSubtleToast("The voices remember how far you came", 3f);
             else if (ArpeggioSession.GoldHarmonyAchieved) ShowSubtleToast("*Golden Harmony!*   His armor is broken, and your blade sings twice as often", 4.2f);
             boss?.ActivateBoss(ArpeggioSession.GoldHarmonyAchieved); NotifyStateChanged();
@@ -354,7 +361,7 @@ namespace Arpeggio
             ArpeggioMusicManager.Instance?.PlayShrineChime();
             GameFeelManager.Instance?.SpawnSoundRing(well.transform.position + Vector3.up * 1.4f, new Color(1f, 0.88f, 0.36f), 4.4f, 0.55f);
             GameFeelManager.Instance?.SpawnSparkBurst(well.transform.position + Vector3.up * 1.5f, new Color(1f, 0.92f, 0.55f), 22, 5.4f, 0.14f);
-            ShowSubtleToast($"Progress Saved — {well.WellDisplayName} (Life & Energy Restored)", 3.2f);
+            ShowSubtleToast(ArpeggioSession.HasFlag("knows_spring") ? "*Saved.*   Life and Energy are full" : "*Saved.*   Life and Energy are full. If you fall, you wake up here", ArpeggioSession.HasFlag("knows_spring") ? 3f : 5f); ArpeggioSession.SetFlag("knows_spring");
             NotifyStateChanged();
         }
 
@@ -526,7 +533,6 @@ namespace Arpeggio
                     player.transform.position + Vector3.up * 1.1f,
                     new Color(0.45f, 0.92f, 1f), 18, 5.2f);
             }
-            ShowSubtleToast($"Learned {FormatAbility(ability)}", 2.8f);
             NotifyStateChanged();
         }
 
@@ -668,17 +674,6 @@ namespace Arpeggio
 
             // [R] in the valley: back to the last Spirit Well. A new game starts only from the title screen.
             HandlePlayerDeath();
-        }
-
-        private static string FormatAbility(AbilityType ability)
-        {
-            switch (ability)
-            {
-                case AbilityType.WindDash: return "Wind Dash [Shift / L]";
-                case AbilityType.SpiritArc: return "Spirit Arc [RMB / K]";
-                case AbilityType.ChordSmash: return "Chord Smash [Q]";
-                default: return "Spirit Slash [LMB / J]";
-            }
         }
     }
 }

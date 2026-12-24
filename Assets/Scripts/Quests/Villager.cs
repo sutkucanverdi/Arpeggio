@@ -181,7 +181,7 @@ namespace Arpeggio
                 case VillagerId.Kame: return Say(() => { Quests.Start(q); SongStones.Instance?.Sing(1.2f); },
                     "Sit. Or stand. I have been standing for ninety years, and I recommend it.",
                     "These five stones once sang the temple awake. They know *one melody*, but they will not start alone.",
-                    "They will sing to you. *Listen* until they finish, then strike them in the same order. Hurry, and they will sulk.");
+                    "They will sing to you. *Listen* until they finish, then play them in the same order. Take your time. Stones do.");
                 case VillagerId.Gama: return Say(go,
                     "DUM-ka-ka-DUM! Ha! Did you hear that? *Nothing* chased it! Oh, how I have missed noise!",
                     "The hollow spirit eats rhythm. But a rhythm that *never stops*? That one it cannot swallow.",

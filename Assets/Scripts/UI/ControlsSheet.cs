@@ -25,7 +25,7 @@ namespace Arpeggio
 
         private void Keyboard()
         {
-            (string k, string t)[] left = { ("[A] [D]", "Walk"), ("[W]", "Climb golden rungs"), ("[Space]", "Jump, and again in the air"), ("[L]", "Wind Dash"), ("[E]", "Talk, use, save"), ("[M]", "Map and travel") }, right = { ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[Q]", "Chord Smash, 2 Energy"), ("[Esc]", "Rest"), ("[Space] [J]", "The Song Road, on the beat"), ("[N]", "Notebook") };
+            (string k, string t)[] left = { ("[A] [D]", "Walk"), ("[W]", "Climb golden rungs"), ("[Space]", "Jump, and again in the air"), ("[L]", "Wind Dash"), ("[E]", "Talk, use, save"), ("[M]", "Map and travel") }, right = { ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[Q]", "Chord Smash, 2 Energy"), ("[Esc]", "Rest"), ("[H]", "This page"), ("[N]", "Notebook") };
             for (int i = 0; i < 6; i++) { Row(left[i].k, left[i].t, -460f, 170f - i * 72f); Row(right[i].k, right[i].t, 330f, 170f - i * 72f); }
             // The last line needs more room.
             var five = _all.GetComponentsInChildren<KeyLine>(); foreach (var k in five) if (k.Width > 200f) ((RectTransform)k.transform).anchoredPosition += Vector2.left * 60f;
@@ -46,7 +46,7 @@ namespace Arpeggio
             (string k, string t)[] left = { ("[|LS]", "Walk. Push fully to run"), ("[M]", "Map and travel"), ("[N]", "Notebook"), ("[Esc]", "Rest"), ("[|LS]", "Up on golden rungs: climb") }, right = { ("[Space]", "Jump, and again in the air"), ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[E]", "Talk, use, save"), ("[L]", "Wind Dash"), ("[Q]", "Chord Smash, 2 Energy") };
             for (int i = 0; i < left.Length; i++) Row(left[i].k, left[i].t, -800f, 112f - i * 72f, 290f);
             for (int i = 0; i < right.Length; i++) Row(right[i].k, right[i].t, 420f, 184f - i * 72f, 290f);
-            UiKit.Box("Flute", _all, Mid, new Vector2(0f, -274f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set("The Song Road to the summit: [Space] over every gap on the beat, [J] at the bells. Steps are notes.", 26, UiKit.Ivory);
+            UiKit.Box("Flute", _all, Mid, new Vector2(0f, -274f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set("Hits that land on the beat of the song give back more Energy.", 26, UiKit.Ivory);
         }
     }
 }

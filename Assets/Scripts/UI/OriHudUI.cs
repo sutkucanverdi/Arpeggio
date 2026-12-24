@@ -34,7 +34,7 @@ namespace Arpeggio
         private readonly Cell[] _life = new Cell[MaxCells], _energy = new Cell[MaxCells]; private Image _pain; private float _painNow, _bossShown = 1f, _bossPop, _bossHold; private int _lifeWas = -1, _energyWas = -1;
         private GameObject _boss; private RectTransform _bossBar; private Image _bossFill, _bossGhost, _bossTip, _bossLineBand, _toastBand; private readonly Image[] _armor = new Image[2]; private KeyLine _bossLine; private Text _toast, _echo, _zoneTitle, _zoneLine, _questKind, _questTitle, _questGoal;
         private Image _echoOrb; private KeyLine _top, _catKey; private RectTransform _catKeyRt, _questRt;
-        private string _prompt = "", _hint = ""; private float _toastTime, _zoneAge = 99f, _questAge = 99f, _echoShown, _echoPulse;
+        private string _prompt = "", _hint = ""; private CanvasGroup _toastFade; private float _toastTime, _zoneAge = 99f, _questAge = 99f, _echoShown, _echoPulse;
 
         private static readonly NoteId[] Scale = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La };
         private static readonly Color Life = new Color(1f, 0.66f, 0.32f), Energy = new Color(0.40f, 0.86f, 1f);
@@ -72,7 +72,7 @@ namespace Arpeggio
             _top = UiKit.Box("Line", line, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject.AddComponent<KeyLine>();
             _catKeyRt = UiKit.Box("CatKey", transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero); _catKey = _catKeyRt.gameObject.AddComponent<KeyLine>(); _catKey.KeysOnly = true;
             _toastBand = UiKit.Picture("ToastBand", transform, top, new Vector2(0f, -176f), new Vector2(1300f, 120f), ProceduralUiIcons.SoftGlow, Color.clear);
-            _toast = UiKit.Label("Toast", transform, top, new Vector2(0f, -176f), new Vector2(1300f, 46f), "", 28, new Color(1f, 0.93f, 0.78f));
+            _toast = UiKit.Label("Toast", transform, top, new Vector2(0f, -176f), new Vector2(1300f, 46f), "", 28, new Color(1f, 0.93f, 0.78f)); _toastFade = _toast.gameObject.AddComponent<CanvasGroup>(); _toastFade.alpha = 0f;
 
             // Region title
             var z = UiKit.Box("ZoneTitle", transform, new Vector2(0.5f, 0.66f), Vector2.zero, new Vector2(1400f, 200f)); _zoneGroup = z.gameObject.AddComponent<CanvasGroup>(); _zoneGroup.alpha = 0f;
@@ -150,6 +150,8 @@ namespace Arpeggio
         private void Hint(string s) { _hint = s ?? ""; Guide(); }
         private void Guide() { string s = _prompt.Length > 0 ? _prompt : _hint; if (s.Length > 0) { _top.Set(s, 36, UiKit.Ivory); _top.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(Mathf.Max(0f, 560f - (960f - _top.Width * 0.5f)), -92f); } _catKey.Set(_prompt, 24, UiKit.Ivory); }
         private void Toast(string s, float t) { _toast.text = UiKit.Shine(s); _toastTime = t; _toastBand.rectTransform.sizeDelta = new Vector2(_toast.preferredWidth * 1.5f + 200f, 120f); }
+        /// <summary>How much of a region's name is on screen right now.</summary>
+        public float TitleShown => _zoneGroup.alpha;
         private void Zone(string a, string b) { _zoneTitle.text = a; _zoneLine.text = b; _zoneAge = 0f; }
 
         private void QuestNews(Quest q, string kind)
@@ -165,7 +167,7 @@ namespace Arpeggio
             var gm = GameManager.Instance; if (gm == null) return; float dt = Time.unscaledDeltaTime;
             _group.alpha = Mathf.MoveTowards(_group.alpha, gm.IsGameplayActive ? 1f : 0f, dt * 5f);
             _topGroup.alpha = Mathf.MoveTowards(_topGroup.alpha, (_prompt.Length > 0 || _hint.Length > 0) && !_boss.activeSelf ? 1f : 0f, dt * 6f);
-            if (_toastTime > 0f) _toastTime -= dt; var c = _toast.color; c.a = Mathf.Clamp01(_toastTime / 0.5f); _toast.color = c; _toastBand.color = new Color(0f, 0f, 0.03f, 0.80f * c.a);
+            if (_toastTime > 0f) _toastTime -= dt; float ta = Mathf.Clamp01(_toastTime / 0.5f); _toastFade.alpha = ta; _toastBand.color = new Color(0f, 0f, 0.03f, 0.80f * ta); // the group also fades the gold words
             // Down to the last bead: it beats like a heart, and so does the edge of the screen.
             var cat = gm.Player; bool last = cat != null && cat.LifeCells == 1 && cat.MaxLifeCells > 1; float h = Time.unscaledTime % 0.75f, beat = last ? Mathf.Exp(-h * 9f) + 0.6f * (h > 0.19f ? Mathf.Exp(-(h - 0.19f) * 9f) : 0f) : 0f;
             Hang(dt, beat);

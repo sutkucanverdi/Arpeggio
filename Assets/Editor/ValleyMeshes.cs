@@ -409,7 +409,7 @@ namespace Arpeggio.Editor
             TiledRoof(pen, width, 3.35f, roofDrop, tile, tile * 0.62f);
             pen.Ink(Plaster * 0.92f); pen.Box(new Vector3(0f, (wallTop - height) * 0.5f, 0.2f), new Vector3(wallW, height + wallTop, wallZ * 2f));
             pen.Ink(Plaster); // gable triangles
-            foreach (float sx in new[] { -1f, 1f }) pen.Box(new Vector3(sx * (wallW * 0.5f - 0.1f), -1.05f, 0f), new Vector3(0.2f, 1.3f, 2.4f));
+            foreach (float sx in new[] { -1f, 1f }) pen.Box(new Vector3(sx * (wallW * 0.5f - 0.1f), -1.36f, 0f), new Vector3(0.2f, 0.7f, 2.2f));
             float zf = -wallZ + 0.2f;
             pen.Ink(DarkWood);
             for (float x = -wallW * 0.5f; x <= wallW * 0.5f + 0.01f; x += wallW / Mathf.Round(wallW / 2.4f)) pen.Box(new Vector3(x, (wallTop - height) * 0.5f, zf - 0.04f), new Vector3(0.22f, height + wallTop, 0.22f), 0.03f);

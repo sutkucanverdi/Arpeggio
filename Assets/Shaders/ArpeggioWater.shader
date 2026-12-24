@@ -52,7 +52,7 @@ Shader "Arpeggio/Water"
                     col += _Sky.rgb * line_ * 0.45 * _Sparkle;
                     half3 pts = ArpPointLights(i.ws + float3(slope.x * 3, 0, slope.y * 5), i.cs, N, 0.7h);
                     col += pts * 0.55h * (0.5h + h2);
-                    a = lerp(_Shallow.a, 0.97, fres);
+                    a = lerp(_Shallow.a, 0.97, fres) * smoothstep(0.0, 1.0, i.uv.x);
                 }
                 else
                 {
@@ -60,7 +60,6 @@ Shader "Arpeggio/Water"
                     half d = saturate(1.0 - i.uv.y);
                     half ray = ArpNoise(float3(i.ws.x * 0.8 + i.ws.y * 0.3, i.ws.y * 0.15, t * 0.2));
                     col = lerp(_Shallow.rgb * (0.8 + ray * 0.5), _Deep.rgb * 0.6, smoothstep(0.0, 0.55, d));
-                    col += _Sky.rgb * smoothstep(0.018, 0.0, d) * 0.7;
                     a = lerp(0.90, 1.0, smoothstep(0, 0.2, d));
                 }
                 col = MixFog(col, i.fog);

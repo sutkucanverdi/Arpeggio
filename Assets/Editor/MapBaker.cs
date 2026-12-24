@@ -43,7 +43,7 @@ namespace Arpeggio.Editor
         {
             foreach (var r in Object.FindObjectsByType<Renderer>())
             {
-                string m = r.sharedMaterial != null ? r.sharedMaterial.name : ""; bool lead = r.GetComponentInParent<SamuraiCatController>() || r.GetComponentInParent<BeastEnemyController>() || r.GetComponentInParent<WarlordBossController>() || r.GetComponentInParent<SacredNotePickup>() || r.GetComponentInParent<Villager>() || r.GetComponentInParent<SongRoad>() || r.GetComponentInParent<ParallaxBackdropRig>() || r.GetComponentInParent<HintSpot>() || r.GetComponentInParent<Camera>();
+                string m = r.sharedMaterial != null ? r.sharedMaterial.name : ""; bool lead = r.GetComponentInParent<SamuraiCatController>() || r.GetComponentInParent<BeastEnemyController>() || r.GetComponentInParent<WarlordBossController>() || r.GetComponentInParent<SacredNotePickup>() || r.GetComponentInParent<Villager>() || r.GetComponentInParent<VoiceAscent>() || r.GetComponentInParent<ParallaxBackdropRig>() || r.GetComponentInParent<HintSpot>() || r.GetComponentInParent<Camera>();
                 if (lead || !(r is MeshRenderer) || m.Contains("Mist") || m.Contains("Shaft") || m.Contains("Dread") || m.Contains("Glow") || m.Contains("Barrier") || m.Contains("Gold")) r.enabled = false;
             }
             RenderSettings.fog = false; var route = Object.FindAnyObjectByType<ValleyRoute>();
