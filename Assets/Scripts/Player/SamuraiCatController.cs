@@ -292,6 +292,12 @@ namespace Arpeggio
             _facingSign = there ? 1f : Mathf.Sign(d); transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _facingSign * 90f, 0f), Time.deltaTime * 18f);
             _cc.Move(new Vector3(Mathf.Clamp(d, -step, step), _verticalVel * Time.deltaTime, 0f)); LockZ(); return there;
         }
+        /// <summary>Steps out of a big body without being stopped by it: running or dashing past still works.</summary>
+        public void StepClear(float bodyX, float room, float dt)
+        {
+            float d = transform.position.x - bodyX, deep = room - Mathf.Abs(d); if (deep <= 0.01f || _isDashing || _carrier != null || _cc == null || !_cc.enabled) return;
+            float side = Mathf.Abs(d) > 0.05f ? Mathf.Sign(d) : -_facingSign; bool through = _currentHorizVel * side < -1f; _cc.Move(new Vector3(side * Mathf.Min(deep, (through ? 1.5f : 3f + deep * 9f) * dt), 0f, 0f)); LockZ();
+        }
         /// <summary>A stroke with the sword that hits nothing.</summary>
         public void Gesture() => catAnimator?.Strike(0, 0.24f);
 

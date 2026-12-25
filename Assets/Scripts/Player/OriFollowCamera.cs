@@ -44,6 +44,22 @@ namespace Arpeggio
         /// <summary>Keeps the edges of the world out of the picture.</summary>
         public void SetLimits(float left, float right) { minX = left; maxX = right; }
 
+        // Closed places: the picture stops where the rock begins, so half a screen of bare stone is never shown.
+        [SerializeField] private Rect[] rooms = System.Array.Empty<Rect>();
+        [SerializeField] private Vector2[] roomLimits = System.Array.Empty<Vector2>();
+        public void SetRooms(params object[] list)
+        {
+            int n = list.Length / 3; rooms = new Rect[n]; roomLimits = new Vector2[n];
+            for (int i = 0; i < n; i++) { rooms[i] = (Rect)list[i * 3]; roomLimits[i] = new Vector2((float)list[i * 3 + 1], (float)list[i * 3 + 2]); }
+        }
+
+        private float Kept(float x)
+        {
+            float lo = minX, hi = maxX; Vector2 p = target.position;
+            for (int i = 0; i < rooms.Length; i++) if (rooms[i].Contains(p)) { lo = Mathf.Max(lo, roomLimits[i].x); hi = Mathf.Min(hi, roomLimits[i].y); }
+            return Mathf.Clamp(x, lo, hi);
+        }
+
         private void Start()
         {
             if (target == null)
@@ -62,7 +78,7 @@ namespace Arpeggio
         {
             if (target == null) return;
             Vector3 p = target.position + baseOffset;
-            transform.position = new Vector3(Mathf.Clamp(p.x, minX, maxX), p.y, p.z);
+            transform.position = new Vector3(Kept(p.x), p.y, p.z);
             _velocity = Vector3.zero;
             transform.rotation = Quaternion.Euler(fixedPitchDegrees, 0f, 0f);
             SyncSky();
@@ -95,7 +111,7 @@ namespace Arpeggio
             float vy = _cat != null ? _cat.VerticalVelocity : 0f, fall = Mathf.InverseLerp(-9f, -24f, vy); bool holds = _cat != null && _cat.IsClimbing;
             _lookY = Mathf.Lerp(_lookY, holds ? Mathf.Sign(_cat.ClimbSpeed) * (Mathf.Abs(_cat.ClimbSpeed) > 0.5f ? 1.5f : 0f) : _cat != null && !_cat.IsGrounded && !_cat.IsCarried ? -3.6f * fall : 0f, Time.deltaTime * (fall > 0f ? 6f : 2.4f));
             Vector3 desired = new Vector3(
-                Mathf.Clamp(target.position.x + _curLookAhead, minX, maxX),
+                Kept(target.position.x + _curLookAhead),
                 target.position.y + baseOffset.y + _lookY,
                 baseOffset.z + extraZ);
 

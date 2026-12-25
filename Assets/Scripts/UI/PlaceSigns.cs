@@ -31,11 +31,11 @@ namespace Arpeggio
                 Vector3 p = cam.WorldToViewportPoint(v.of.transform.position); bool on = v.of.isActiveAndEnabled && Near(v.of, cat) && p.x > 0.07f && p.x < 0.93f; v.show = Mathf.MoveTowards(v.show, on ? 1f : 0f, dt * 3f); if (!on && v.show <= 0f) { v.of = null; continue; }
                 var area = _rt.rect; float breath = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3f), down = v.of.What == WorldSign.Kind.Down ? 7f * Mathf.Sin(Time.unscaledTime * 4f) : 0f;
                 v.root.anchoredPosition = new Vector2((p.x - 0.5f) * area.width, Mathf.Min((p.y - 0.5f) * area.height, area.height * 0.5f - 190f) + 3f * Mathf.Sin(Time.unscaledTime * 1.7f)); v.glyph.rectTransform.anchoredPosition = new Vector2(0f, down);
-                bool under = Mathf.Abs(v.root.anchoredPosition.x) < 520f && _hud.TitleShown > 0.05f; v.quiet = Mathf.MoveTowards(v.quiet, under ? 1f : 0f, dt * 3f); v.group.alpha = UiKit.Ease(v.show) * (1f - v.quiet); // a region's name goes first v.root.localScale = Vector3.one * (0.85f + 0.35f * UiKit.Ease(v.show)); Paint(v, breath);
+                bool under = Mathf.Abs(v.root.anchoredPosition.x) < 520f && _hud.TitleShown > 0.05f; v.quiet = Mathf.MoveTowards(v.quiet, under ? 1f : 0f, dt * 3f); v.group.alpha = UiKit.Ease(v.show) * (1f - v.quiet); /* a region's name goes first */ v.root.localScale = Vector3.one * (0.85f + 0.35f * UiKit.Ease(v.show)); Paint(v, breath);
             }
         }
 
-        private static bool Near(WorldSign s, Vector3 cat) => s.Wanted && Mathf.Abs(s.transform.position.x - cat.x) < 15f && Mathf.Abs(s.transform.position.y - 3f - cat.y) < 8f;
+        private static bool Near(WorldSign s, Vector3 cat) => s.Wanted && !(GameManager.Instance.Boss != null && GameManager.Instance.Boss.IsActive) && Mathf.Abs(s.transform.position.x - cat.x) < 15f && Mathf.Abs(s.transform.position.y - 3f - cat.y) < 8f;
 
         private static void Dress(View v, WorldSign s)
         {

@@ -92,6 +92,7 @@ namespace Arpeggio
         public static (string title, string goal, string story) Main()
         {
             string story = "The Guardian of Silence stole a voice from each of four towns. Bring them home, then play the lullaby at the summit.";
+            if (ArpeggioSession.HasFlag(ArpeggioSession.FinishedFlag)) return ("The Song the Valley Remembers", "The valley is yours. Look for what you missed, or meet the Guardian again at the *summit*", "Five voices came home and the Guardian laid down his silence. People still have wishes, and the letters and golden strings still hide.");
             bool N(NoteId n) => ArpeggioSession.NotesInSack[(int)n];
             if (!ArpeggioSession.HasFlag(DoStoneBridge.Flag)) return ("The Song the Valley Forgot", "Cross the water with *Do*", story);
             if (!N(NoteId.Re)) return ("The Song the Valley Forgot", "Find *Re*, the flute, beyond the Koi Lanterns", story);

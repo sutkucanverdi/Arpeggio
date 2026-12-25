@@ -114,6 +114,7 @@ namespace Arpeggio
         public static bool Confirm => Down(Kb?.enterKey) || Down(Kb?.spaceKey) || Down(Kb?.eKey) || Down(Pad?.buttonSouth);
         public static bool ConfirmHeld => Held(Kb?.enterKey) || Held(Kb?.eKey) || Held(Pad?.buttonSouth);
         public static bool Back => Down(Kb?.escapeKey) || Down(Pad?.buttonEast) || Down(Pad?.startButton);
+        public static bool Erase => Down(Kb?.deleteKey) || Down(Kb?.xKey) || Down(Pad?.buttonWest);
         public static bool NextLine => Confirm || UseDown || Down(Ms?.leftButton);
         public static bool SkipTalk => Down(Kb?.escapeKey) || Down(Pad?.buttonEast);
 

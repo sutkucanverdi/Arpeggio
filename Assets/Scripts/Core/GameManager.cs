@@ -172,7 +172,7 @@ namespace Arpeggio
                     // The valley may have grown since the save was made: go to where that spring stands now.
                     Vector3 at = ArpeggioSession.CheckpointPos; foreach (var w in FindObjectsByType<SpiritSaveWell>()) if (w.WellId == ArpeggioSession.CheckpointWellId) at = w.RespawnPosition;
                     player.TeleportAndRestore(at, ArpeggioSession.SavedLifeCells, ArpeggioSession.SavedEnergyCells);
-                    ShowSubtleToast($"Loaded Save — {ArpeggioSession.CheckpointWellName}", 3.2f);
+                    ShowSubtleToast($"Welcome back.   *{ArpeggioSession.CheckpointWellName}*", 3.2f);
                 }
                 else
                 {
@@ -213,10 +213,14 @@ namespace Arpeggio
             NotifyStateChanged();
         }
 
+        private float _autoSave;
+        private void OnApplicationQuit() { if (sceneRole != ArpeggioSceneRole.MainMenu && !IsVictory) ArpeggioSession.AutoSave(); }
+
         private void Update()
         {
+            if (sceneRole != ArpeggioSceneRole.MainMenu && !IsVictory && !IsMenuOpen) ArpeggioSession.Minutes += Mathf.Min(Time.unscaledDeltaTime, 0.1f) / 60f; // talks, films and falls are part of the journey
             if (IsTransitioning) return;
-            if (IsGameplayActive) ArpeggioSession.Minutes += Time.deltaTime / 60f;
+            if (IsGameplayActive && (_autoSave += Time.deltaTime) > 60f) { _autoSave = 0f; ArpeggioSession.AutoSave(); }
             if (IsDialogueOpen || IsMenuOpen) return;
 
             if (sceneRole != ArpeggioSceneRole.MainMenu && !IsTitleOpen && !IsCutsceneOpen && !IsVictory)
@@ -284,9 +288,9 @@ namespace Arpeggio
             boss?.ActivateBoss(ArpeggioSession.GoldHarmonyAchieved); NotifyStateChanged();
         }
 
-        public void BeginStoryFromTitle(bool playIntroCutscene = true)
+        public void BeginStoryFromTitle(bool playIntroCutscene = true, int slot = -1)
         {
-            ArpeggioSession.ResetNewRun();
+            ArpeggioSession.ResetNewRun(); if (slot < 0) slot = Mathf.Max(0, ArpeggioSession.FirstFree()); ArpeggioSession.PlayIn(slot);
             PullFromSession();
             ArpeggioMusicManager.Instance?.SyncWithSession();
 
@@ -319,9 +323,10 @@ namespace Arpeggio
             }
         }
 
-        public void ContinueSavedGame()
+        /// <summary>-1 = the journey that was played last.</summary>
+        public void ContinueSavedGame(int slot = -1)
         {
-            if (!ArpeggioSession.TryLoadFromDisk(out string targetScene))
+            if (!ArpeggioSession.TryLoadFromDisk(out string targetScene, slot))
             {
                 BeginStoryFromTitle(true);
                 return;
@@ -356,7 +361,7 @@ namespace Arpeggio
                 well.WellDisplayName,
                 well.RespawnPosition,
                 player.LifeCells,
-                player.EnergyCells);
+                player.EnergyCells); SavePicture.Take(ArpeggioSession.Slot);
 
             ArpeggioMusicManager.Instance?.PlayShrineChime();
             GameFeelManager.Instance?.SpawnSoundRing(well.transform.position + Vector3.up * 1.4f, new Color(1f, 0.88f, 0.36f), 4.4f, 0.55f);
@@ -441,7 +446,7 @@ namespace Arpeggio
 
         public void ReturnToMainMenu()
         {
-            Time.timeScale = 1f;
+            Time.timeScale = 1f; if (!IsVictory) ArpeggioSession.AutoSave();
             ArpeggioSession.ResetNewRun();
             ArpeggioMusicManager.Instance?.SyncWithSession();
             LoadSceneWithFade(SceneMainMenu);
@@ -524,7 +529,7 @@ namespace Arpeggio
                 case AbilityType.SpiritArc: _spiritArcUnlocked = true; break;
                 case AbilityType.ChordSmash: _chordSmashUnlocked = true; break;
             }
-            ArpeggioSession.UnlockAbility(ability);
+            ArpeggioSession.UnlockAbility(ability); ArpeggioSession.AutoSave();
 
             ArpeggioMusicManager.Instance?.PlayShrineChime();
             if (player != null)
@@ -542,7 +547,7 @@ namespace Arpeggio
             if (idx < 0 || idx >= _notesInSack.Length || _notesInSack[idx]) return;
 
             _notesInSack[idx] = true;
-            ArpeggioSession.SetNoteCollected(note);
+            ArpeggioSession.SetNoteCollected(note); ArpeggioSession.AutoSave();
 
             ArpeggioMusicManager.Instance?.PlayNoteTone(note, 0.9f);
             ArpeggioMusicManager.Instance?.UnlockNoteLayer(idx);
@@ -613,6 +618,9 @@ namespace Arpeggio
         {
             if (IsVictory) return;
             IsVictory = true;
+            // The story is told, the valley stays open: this journey goes on at the summit gate.
+            ArpeggioSession.SetFlag(ArpeggioSession.FinishedFlag); ArpeggioSession.ReachedSecondMovement = false; ArpeggioSession.ResetVitalsForBossRetry();
+            ArpeggioSession.SaveCheckpointToDisk(SceneMountainSanctuary, "SummitGateWell", "Summit Gate Spirit Spring", new Vector3(897f, 92.4f, 0f), ArpeggioSession.SavedLifeCells, ArpeggioSession.SavedEnergyCells);
             AtmosphereManager.Instance?.TriggerFullBloom();
             NotifyStateChanged();
 

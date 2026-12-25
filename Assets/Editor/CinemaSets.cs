@@ -101,14 +101,14 @@ namespace Arpeggio.Editor
 
             // Bamboo pass: Gama and the strings
             FilmSet("bamboo", x + 200f, 2, C(0.92f, 1.04f, 0.78f), true, SanctuaryZone.BambooPass, mats); const SanctuaryZone B = SanctuaryZone.BambooPass;
-            Land(B, false, 0.9f, P(-11f, 0f), P(0f, 0.1f), P(11f, 0f)); for (int i = 0; i < 9; i++) Bamboo(-10f + i * 2.6f, -1f, 8f + (i * 7 % 5) * 2.2f, i, 1.1f + 0.12f * (i % 3)); foreach (float dx in new[] { -2.7f, 3.1f }) Place(ValleyMeshes.Drum, _vm["Prop"], new Vector3(dx, 1.05f, 1.9f), dx * 8f, 0.7f); StoneLamp(B, 1.7f, 0.1f, 2.2f); MistSheet(_looks[B].mist, 0f, 1.5f, 8f, 34f, 9f); MistSheet(_vm["ShaftWarm"], 2f, 6f, 6f, 9f, 16f, 24f);
+            Land(B, false, 0.9f, P(-11f, 0f), P(0f, 0.1f), P(11f, 0f)); for (int i = 0; i < 9; i++) Bamboo(-10f + i * 2.6f, -1f, 8f + (i * 7 % 5) * 2.2f, i, 1.1f + 0.12f * (i % 3)); foreach (float dx in new[] { -2.7f, 4.4f }) Place(ValleyMeshes.Drum, _vm["Prop"], new Vector3(dx, 1.05f, 1.9f), dx * 8f, 0.7f); StoneLamp(B, 1.7f, 0.1f, 2.5f); MistSheet(_looks[B].mist, 0f, 1.5f, 8f, 34f, 9f); MistSheet(_vm["ShaftWarm"], 2f, 6f, 6f, 9f, 16f, 24f);
             var gama = Actor("Player", CharacterFactory.Cast.Drummer, new Vector3(0f, 0.1f, 0f), 190f); GiveStrings(gama); gama.act = CharacterMotion.Act.Pluck; VoiceGlyph("Voice", new Vector3(-0.8f, 2.3f, 0f));
 
             // Pillow town: Koto and the harp
             FilmSet("pillow", x + 300f, 3, C(1.06f, 0.98f, 1.10f), false, SanctuaryZone.PillowTown, mats); const SanctuaryZone L = SanctuaryZone.PillowTown;
             Land(L, false, 0.7f, P(-11f, 0f), P(0f, 0.1f), P(11f, 0.2f)); for (int i = 0; i < 7; i++) Place(ValleyMeshes.Cloud(i % 4), _vm["Prop"], new Vector3(-15f + i * 5f, -2.5f + (i * 5 % 3), 11f + (i * 3 % 4) * 3f), i * 17f, 1.5f, null, false); Place(ValleyMeshes.House(12f, 7f, 3), _vm["Prop"], new Vector3(-8f, 6.4f, 15f), 14f, 0.95f); StoneLamp(L, 2.6f, 0.1f, 1.7f); MistSheet(_looks[L].mist, 0f, 1f, 9f, 34f, 9f);
             var koto = Actor("Player", CharacterFactory.Cast.MotherCat, new Vector3(0f, 0.1f, 0.35f), 176f); koto.seat = 1f; koto.act = CharacterMotion.Act.Harp; PlaceHarp(new Vector3(0f, 0.08f, -0.42f), 0f); VoiceGlyph("Voice", new Vector3(0.8f, 2.0f, 0f));
-            foreach (var (kx, kz, n) in new[] { (-1.9f, 0.5f, 0), (1.9f, 0.1f, 1), (-2.9f, -0.2f, 2) }) { Place(ValleyMeshes.Cushion, _vm["Prop"], new Vector3(kx, 0.12f, kz), 0f, 0.62f); Place(ValleyMeshes.Kitten(n, false), _vm["Prop"], new Vector3(kx, 0.24f, kz), kx > 0f ? 160f : 10f, 0.72f).name = "Kitten" + n; }
+            foreach (var (kx, kz, n) in new[] { (-1.9f, 0.5f, 0), (1.9f, 0.1f, 1), (-3.5f, -0.1f, 2) }) { Place(ValleyMeshes.Cushion, _vm["Prop"], new Vector3(kx, 0.12f, kz), 0f, 0.62f); Place(ValleyMeshes.Kitten(n, false), _vm["Prop"], new Vector3(kx, 0.24f, kz), kx > 0f ? 160f : 10f, 0.72f).name = "Kitten" + n; }
         }
 
         private static void SummitSet(float x, Dictionary<string, Material> mats)
@@ -141,9 +141,9 @@ namespace Arpeggio.Editor
             }
             else
             {
-                Actor("Toma", CharacterFactory.Cast.Master, new Vector3(13.4f, 1.3f, 0.5f), 210f); Actor("Hane", CharacterFactory.Cast.Courier, new Vector3(1.5f, 0.75f, 0.9f), 150f);
+                Actor("Toma", CharacterFactory.Cast.Master, new Vector3(13.2f, 1.3f, 0.3f), 210f); Actor("Hane", CharacterFactory.Cast.Courier, new Vector3(1.5f, 0.75f, 0.9f), 150f);
                 var g = Actor("Guardian", CharacterFactory.Cast.Guardian, new Vector3(8.0f, 1.25f, 1.5f), 186f); g.seat = 1f; g.weapon.gameObject.SetActive(false);
-                foreach (var (kx, kz, n) in new[] { (5.55f, -1.5f, 0), (3.9f, -1.5f, 1), (12.6f, -0.9f, 2) }) Place(ValleyMeshes.Kitten(n, true), _vm["Prop"], new Vector3(kx, 1.16f + (kx - 5f) * 0.03f, kz), n * 20f - 10f, 0.62f).name = "Kitten" + n;
+                foreach (var (kx, kz, n) in new[] { (5.6f, -1.5f, 0), (4.26f, -1.5f, 1), (14.5f, -0.2f, 2) }) Place(ValleyMeshes.Kitten(n, true), _vm["Prop"], new Vector3(kx, 1.16f + (kx - 5f) * 0.03f, kz), n * 20f - 10f, 0.62f).name = "Kitten" + n;
             }
             party.gameObject.SetActive(false); _valley = home;
         }
@@ -180,7 +180,7 @@ namespace Arpeggio.Editor
         {
             _films.Clear(); _films.AddRange(already); locations?.Invoke(mats);
             var d = new GameObject("_Cinema").AddComponent<CinemaDirector>(); var home = _valley; _valley = d.transform; var note = VoiceGlyph("Voice", Vector3.zero, 0.34f); _valley = home; note.gameObject.SetActive(false); d.Configure(_films.ToArray(), LensProfile(), note);
-            foreach (var s in _films) if (!s.AlwaysOn) s.gameObject.SetActive(false);
+            foreach (var s in _films) { Untangle(s.transform); if (!s.AlwaysOn) s.gameObject.SetActive(false); }
             return d;
         }
     }

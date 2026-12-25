@@ -68,7 +68,7 @@ namespace Arpeggio
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => Instance = null;
 
-        public enum Page { None, Pause, Journal, Controls, Settings, Dojo }
+        public enum Page { None, Pause, Journal, Controls, Settings, Dojo, Copy }
         public Page Current { get; private set; }
         private CanvasGroup _group; private RectTransform _page; private float _open; private int _frame; private Page _parent; private Image _veil;
         // dojo
@@ -93,7 +93,7 @@ namespace Arpeggio
             GameManager.Instance?.SetMenuOpen(p != Page.None); Time.timeScale = p == Page.None ? 1f : 0f; _group.blocksRaycasts = p != Page.None;
             if (p == Page.None) return;
             _page = UiKit.Fill("Page", transform);
-            switch (p) { case Page.Pause: BuildPause(); break; case Page.Journal: BuildJournal(); break; case Page.Controls: BuildControls(_page, Back); break; case Page.Settings: BuildSettings(_page, Back); break; case Page.Dojo: BuildDojo(); break; }
+            switch (p) { case Page.Pause: BuildPause(); break; case Page.Journal: BuildJournal(); break; case Page.Controls: BuildControls(_page, Back); break; case Page.Settings: BuildSettings(_page, Back); break; case Page.Dojo: BuildDojo(); break; case Page.Copy: SaveSlotsUI.Build(_page, SaveSlotsUI.Mode.Copy, 0, slot => { bool ok = ArpeggioSession.CopyTo(slot); Back(); GameManager.Instance?.ShowSubtleToast(ok ? $"*Saved* as journey {slot + 1}" : "The journey could not be saved", 3f); }, Back); break; }
         }
 
         private void Back() => Show(_parent, Page.None);
@@ -121,17 +121,39 @@ namespace Arpeggio
         private void BuildPause()
         {
             Heading(_page, "Rest", "A rest is also music."); var gm = GameManager.Instance;
-            var m = MenuList.Make(_page, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), 40, 70f, false); m.Back = () => Show(Page.None, Page.None);
+            var m = MenuList.Make(_page, new Vector2(0.5f, 0.5f), new Vector2(0f, 186f), 38, 66f, false); m.Back = () => Show(Page.None, Page.None);
             m.Add(() => "Continue", _ => Show(Page.None, Page.None)).Add(() => "Notebook", _ => Show(Page.Journal, Page.Pause));
             if (gm.SceneRole == ArpeggioSceneRole.MountainSanctuary) m.Add(() => "Map", _ => { Show(Page.None, Page.None); gm.SetMapOpen(true); });
-            m.Add(() => "Controls", _ => Show(Page.Controls, Page.Pause)).Add(() => "Settings", _ => Show(Page.Settings, Page.Pause)).Add(() => "Return to the last Spirit Spring", _ => { Show(Page.None, Page.None); gm.ResetRun(); }).Add(() => "Title Screen", _ => { Show(Page.None, Page.None); gm.ReturnToMainMenu(); });
-            UiKit.Label("Note", _page, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1200f, 34f), "Progress is saved at Spirit Springs.", 22, UiKit.Soft);
+            m.Add(() => "Controls", _ => Show(Page.Controls, Page.Pause)).Add(() => "Settings", _ => Show(Page.Settings, Page.Pause)).Add(() => "Save to another place", _ => Show(Page.Copy, Page.Pause)).Add(() => "Return to the last Spirit Spring", _ => { Show(Page.None, Page.None); gm.ResetRun(); }).Add(() => "Title Screen", _ => { Show(Page.None, Page.None); gm.ReturnToMainMenu(); });
+            UiKit.Label("Note", _page, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1200f, 34f), "What you find is saved by itself. You wake up at the last Spirit Spring you lit.", 22, UiKit.Soft);
         }
+
+        /// <summary>Buttons under a page that can also be clicked.</summary>
+        public static bool Hit(RectTransform r, Vector2 at) => r != null && RectTransformUtility.RectangleContainsScreenPoint(r, at);
 
         public static void BuildControls(Transform page, Action back)
         {
             Heading(page, "Controls", "Everything a flute, a sword and four paws can do.");
             UiKit.Fill("Sheet", page).gameObject.AddComponent<ControlsSheet>();
+            var m = MenuList.Make(page, new Vector2(0.5f, 0f), new Vector2(0f, 96f), 34, 60f, false); m.Add(() => "Back", _ => back()); m.Back = back;
+        }
+
+        public static void BuildCredits(Transform page, Action back)
+        {
+            Heading(page, "Credits", "Everyone who lent the valley a voice.");
+            (string what, string who)[] lines =
+            {
+                ("A game by", "Group 6, SENG216"),
+                ("Lullaby, \"Valley Nocturne\"", "Elif Beliz Özçimen, made with OpenAI Codex.  Rendered with FluidSynth and the TimGM6mb soundfont"),
+                ("Region themes and sound effects", "Composed in code for this game with a generative AI tool"),
+                ("3D nature models", "Quaternius, CC0"),
+                ("Engine", "Unity 6")
+            };
+            for (int i = 0; i < lines.Length; i++)
+            {
+                float y = 215f - i * 104f; UiKit.Label("What", page, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(1500f, 32f), lines[i].what, 24, UiKit.Gold);
+                UiKit.Label("Who", page, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 38f), new Vector2(1500f, 42f), lines[i].who, 31, UiKit.Ivory);
+            }
             var m = MenuList.Make(page, new Vector2(0.5f, 0f), new Vector2(0f, 96f), 34, 60f, false); m.Add(() => "Back", _ => back()); m.Back = back;
         }
 
@@ -208,7 +230,7 @@ namespace Arpeggio
         {
             var t = Technique.All[_pick]; if (t.Maxed) _message = "There is nothing more to teach here";
             else if (!ArpeggioSession.SpendEchoes(t.NextCost)) { _message = "Not enough echoes yet"; ArpeggioMusicManager.Instance?.PlayMiss(); }
-            else { ArpeggioSession.Add(t.id, 1); GameManager.Instance?.Player?.RefreshLimits(true); ArpeggioMusicManager.Instance?.PlayGateUnseal(); _message = "Learned"; GameInput.Rumble(0.2f, 0.6f, 0.25f); }
+            else { ArpeggioSession.Add(t.id, 1); ArpeggioSession.AutoSave(); GameManager.Instance?.Player?.RefreshLimits(true); ArpeggioMusicManager.Instance?.PlayGateUnseal(); _message = "Learned"; GameInput.Rumble(0.2f, 0.6f, 0.25f); }
             ShowTechnique();
         }
     }

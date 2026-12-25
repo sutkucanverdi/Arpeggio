@@ -20,6 +20,9 @@ namespace Arpeggio
         private float _x, _y, _fade;
 
         public bool IsHunting => _hunting;
+        private static SpiritChaser _current;
+        /// <summary>Is a hollow spirit after the cat right now?</summary>
+        public static bool Hunting => _current != null && _current._hunting;
 
         public void Configure(Transform vis, float fromX, float toX, CollapsingPlatform[] raftList)
         {
@@ -52,7 +55,7 @@ namespace Arpeggio
 
             if (!_hunting && inside)
             {
-                _hunting = true;
+                _hunting = true; _current = this;
                 _x = cx - headStart;
                 _y = _cat.transform.position.y;
                 body.gameObject.SetActive(true);
@@ -79,7 +82,7 @@ namespace Arpeggio
             }
             else _x -= Time.deltaTime * 5f;
 
-            body.position = new Vector3(_x, _y + 1.6f + Mathf.Sin(Time.time * 2.1f) * 0.5f, 0.6f);
+            body.position = new Vector3(_x, _y + 4.2f + Mathf.Sin(Time.time * 2.1f) * 0.4f, -1.5f); // above the ground and in front of the springs
             body.localScale = Vector3.one * Mathf.Lerp(0.5f, 1f, _fade) * (1f + Mathf.Sin(Time.time * 5f) * 0.03f);
         }
     }

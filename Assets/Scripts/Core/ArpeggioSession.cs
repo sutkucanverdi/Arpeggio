@@ -33,12 +33,59 @@ namespace Arpeggio
             public bool chordSmash;
             public int lifeCells = 5;
             public int energyCells = 5;
+            public long savedAt; // UTC ticks
         }
 
         public const int ZoneCount = 12;
 
         // v2: the valley was rebuilt, so positions in older saves no longer exist. Old files are left alone.
-        private static string SaveFilePath => Path.Combine(Application.persistentDataPath, "arpeggio_save_v2.json");
+        // The first place keeps the name from the time when there was only one.
+        public const int SlotCount = 4;
+        /// <summary>The journey being played.</summary>
+        public static int Slot { get; private set; }
+        /// <summary>True once a journey was opened from the title screen. Without it nothing is saved by itself.</summary>
+        public static bool Playing { get; private set; }
+        private static string PathOf(int slot) => Path.Combine(Application.persistentDataPath, slot == 0 ? "arpeggio_save_v2.json" : $"arpeggio_save_v2_{slot + 1}.json");
+        public static string PictureOf(int slot) => Path.Combine(Application.persistentDataPath, $"arpeggio_picture_{slot + 1}.jpg");
+
+        /// <summary>What a save card shows.</summary>
+        public class SlotInfo { public int slot, voices, echoes; public string wellId, wellName; public float minutes; public DateTime when; public bool finished; public bool[] notes; }
+
+        public static void PlayIn(int slot) { Slot = Mathf.Clamp(slot, 0, SlotCount - 1); Playing = true; }
+        /// <summary>A place counts as taken only if its journey can really be opened.</summary>
+        public static bool HasSlot(int slot) => Read(slot) != null;
+
+        /// <summary>Reads a file, and its safety copy if the file is damaged.</summary>
+        private static SavePayload Read(int slot)
+        {
+            foreach (string path in new[] { PathOf(slot), PathOf(slot) + ".bak" })
+            {
+                try { if (File.Exists(path)) { var p = JsonUtility.FromJson<SavePayload>(File.ReadAllText(path)); if (p != null && !string.IsNullOrEmpty(p.wellId)) return p; } }
+                catch (Exception ex) { Debug.LogWarning($"[ArpeggioSession] Could not read {Path.GetFileName(path)}: {ex.Message}"); }
+            }
+            return null;
+        }
+
+        /// <summary>Null if this place is empty.</summary>
+        public static SlotInfo Look(int slot)
+        {
+            var p = Read(slot); if (p == null) return null; int v = 1; foreach (bool n in p.notes) if (n) v++; DateTime when;
+            try { when = p.savedAt > 0 ? new DateTime(p.savedAt, DateTimeKind.Utc).ToLocalTime() : File.GetLastWriteTime(PathOf(slot)); } catch { when = DateTime.MinValue; }
+            return new SlotInfo { slot = slot, voices = v, echoes = p.echoes, wellId = p.wellId, wellName = p.wellName, minutes = p.minutes, when = when, notes = p.notes, finished = p.flags != null && p.flags.Contains(FinishedFlag) };
+        }
+
+        /// <summary>The journey that was played last, or -1.</summary>
+        public static int LastPlayed() { int best = -1; var t = DateTime.MinValue; for (int i = 0; i < SlotCount; i++) { var s = Look(i); if (s != null && (best < 0 || s.when > t)) { best = i; t = s.when; } } return best; }
+        public static int FirstFree() { for (int i = 0; i < SlotCount; i++) if (!HasSlot(i)) return i; return -1; }
+
+        /// <summary>Empties a place. The file is only renamed, so a mistake can still be undone by hand.</summary>
+        public static void Clear(int slot)
+        {
+            try { string f = PathOf(slot), gone = f + ".deleted"; if (File.Exists(f)) { if (File.Exists(gone)) File.Delete(gone); File.Move(f, gone); } if (File.Exists(f + ".bak")) File.Delete(f + ".bak"); if (File.Exists(PictureOf(slot))) File.Delete(PictureOf(slot)); }
+            catch (Exception ex) { Debug.LogWarning($"[ArpeggioSession] Could not clear a save: {ex.Message}"); }
+        }
+
+        public const string FinishedFlag = "song_whole";
 
         public static bool HasActiveSession { get; private set; }
         public static readonly bool[] NotesInSack = new bool[4];
@@ -105,6 +152,7 @@ namespace Arpeggio
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticStateOnPlay()
         {
+            Slot = 0; Playing = false;
             HasActiveSession = false;
             ClearJourney();
             for (int i = 0; i < NotesInSack.Length; i++) NotesInSack[i] = false;
@@ -173,13 +221,29 @@ namespace Arpeggio
             SavedLifeCells = Mathf.Max(1, life);
             SavedEnergyCells = Mathf.Max(0, energy);
 
+            Write(Slot);
+        }
+
+        /// <summary>Quests, voices and echoes are kept as soon as they are won. Waking up still happens at the last spring.</summary>
+        public static void AutoSave() { if (Playing && HasCheckpoint) Write(Slot); }
+
+        /// <summary>Puts a copy of the running journey into another place.</summary>
+        public static bool CopyTo(int slot)
+        {
+            if (!HasCheckpoint || !Write(slot)) return false; if (slot == Slot) return true;
+            try { if (File.Exists(PictureOf(Slot))) File.Copy(PictureOf(Slot), PictureOf(slot), true); else if (File.Exists(PictureOf(slot))) File.Delete(PictureOf(slot)); } catch { } return true;
+        }
+
+        private static bool Write(int slot)
+        {
             try
             {
                 var payload = new SavePayload
                 {
-                    sceneName = sceneName,
-                    wellId = wellId,
-                    wellName = wellName,
+                    savedAt = DateTime.UtcNow.Ticks,
+                    sceneName = CheckpointSceneName,
+                    wellId = CheckpointWellId,
+                    wellName = CheckpointWellName,
                     posX = CheckpointPos.x,
                     posY = CheckpointPos.y,
                     windDash = WindDashUnlocked,
@@ -198,41 +262,28 @@ namespace Arpeggio
                 payload.seen = seen.ToString();
 
                 string json = JsonUtility.ToJson(payload, true);
-                File.WriteAllText(SaveFilePath, json);
+                // Never half a file: write beside it, then swap, and keep the one before as a safety copy.
+                string path = PathOf(slot), fresh = path + ".new"; File.WriteAllText(fresh, json);
+                if (File.Exists(path)) File.Replace(fresh, path, path + ".bak"); else File.Move(fresh, path); return true;
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[ArpeggioSession] Could not write save file: {ex.Message}");
+                Debug.LogWarning($"[ArpeggioSession] Could not write save file: {ex.Message}"); return false;
             }
         }
 
-        public static bool HasDiskSave()
-        {
-            try { return File.Exists(SaveFilePath); }
-            catch { return false; }
-        }
+        public static bool HasDiskSave() => LastPlayed() >= 0;
 
-        /// <summary>One line for the title screen.</summary>
-        public static string DescribeSave()
+        /// <summary>Opens a journey. -1 = the one that was played last.</summary>
+        public static bool TryLoadFromDisk(out string targetScene, int slot = -1)
         {
-            try
-            {
-                var p = JsonUtility.FromJson<SavePayload>(File.ReadAllText(SaveFilePath)); int v = 1; foreach (bool n in p.notes) if (n) v++;
-                return $"{p.wellName}     {v}/5 voices     {Mathf.FloorToInt(p.minutes / 60f)}h {Mathf.FloorToInt(p.minutes % 60f)}m";
-            }
-            catch { return string.Empty; }
-        }
-
-        public static bool TryLoadFromDisk(out string targetScene)
-        {
-            targetScene = GameManager.SceneMountainSanctuary;
-            if (!HasDiskSave()) return false;
+            targetScene = GameManager.SceneMountainSanctuary; if (slot < 0) slot = LastPlayed(); if (slot < 0) return false;
 
             try
             {
-                string json = File.ReadAllText(SaveFilePath);
-                var payload = JsonUtility.FromJson<SavePayload>(json);
+                var payload = Read(slot);
                 if (payload == null) return false;
+                PlayIn(slot); ReachedSecondMovement = false; LastHarmonyHits = 0;
 
                 HasActiveSession = true;
                 for (int i = 0; i < 4; i++) NotesInSack[i] = payload.notes != null && i < payload.notes.Length && payload.notes[i];

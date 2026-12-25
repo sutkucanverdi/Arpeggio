@@ -1,46 +1,60 @@
-# Arpeggio — SENG216 Milestone 2 (Group 6)
+# Arpeggio: The Song the Valley Forgot
 
-Arpeggio is a 2.5D side-scrolling action platformer made in Unity 6. You play Kuro-Neko, a samurai cat who recovers the lost notes of a silenced sakura valley. Each note adds an instrument to the music. At the summit you perform the song on a bamboo flute, and how well you play decides how strong the final boss, the Guardian of Silence, will be.
+A 2.5D action platformer about harmony, made in Unity 6 by Group 6 for SENG216.
 
-## Play the game (Windows)
+The Guardian of Silence has stolen a voice from each town in a sakura valley. You are Kuro-Neko, a samurai cat with a flute and one note left. Every voice you bring home adds its instrument to the music for good, until the whole valley plays again.
 
-1. Download `Arpeggio_Playtest_Windows.zip` from the [Milestone 2 release](https://github.com/sutkucanverdi/Arpeggio/releases/tag/milestone2-playtest).
+![Title screen](Docs/Screenshots/v1/title.jpg)
+
+| | |
+|---|---|
+| ![Koi Lanterns](Docs/Screenshots/v1/koi.jpg) | ![Waterfall Temple](Docs/Screenshots/v1/falls.jpg) |
+| ![Pillow Town](Docs/Screenshots/v1/pillow.jpg) | ![The Guardian of Silence](Docs/Screenshots/v1/guardian.jpg) |
+
+## Play (Windows)
+
+1. Download `Arpeggio_v1.0_Windows.zip` from the [latest release](https://github.com/sutkucanverdi/Arpeggio/releases/latest).
 2. Extract the whole ZIP.
 3. Open `Arpeggio.exe`. Unity is not needed.
 
-| Action | Keys |
-|---|---|
-| Move | A / D or arrow keys |
-| Jump | Space, W or Up |
-| Spirit Slash | Left Click or J |
-| Spirit Arc (rings the Golden Bell) | Right Click or K |
-| Wind Dash | Shift or L |
-| Chord Smash | Q |
-| Interact / Spirit Well | E |
-| Bamboo flute | D, F, J, K or 1–4 |
+Windows may show a SmartScreen warning because the game is not signed.
 
-## Two versions
-
-| | Windows build (playtested) | Paper prototype (next iteration) |
+| Action | Keyboard and mouse | Xbox controller |
 |---|---|---|
-| Notes | Do, Mi, Sol, Si | Do, Re, Mi, Sol, La |
-| Flute keys | D, F, J, K | D, F, Space, J, K |
+| Move | A / D | Left stick |
+| Climb golden rungs | W / S | Left stick |
+| Jump, and again in the air | Space | A |
+| Spirit Slash | J or left click | X |
+| Spirit Arc | K or right click | B |
+| Wind Dash | L or Shift | RT |
+| Chord Smash | Q | RB |
+| Talk, use, save | E | Y |
+| Map and travel | M | View |
+| Notebook | N | LB |
+| Pause | Esc | Menu |
 
-Section 3.2 of the report submitted through the LMS lists all the differences.
+## What is in version 1.0
 
-## Paper prototype
-
-- [Paper prototype kit](Docs/Arpeggio_Chapter9_Paper_Prototype.pdf): 3 printable pages with the setup board, gameplay sequence, cut-out cards and tokens, and quick rules. The report calls this file `Arpeggio_Paper_Prototype_REVISED.pdf`.
-
-The separate `PaperProto_*` images and the screenshots in `Docs/` come from earlier drafts. The kit above is the current version.
+- One connected valley with twelve named places, climbs upwards and caves below, side quests, hidden letters and golden strings.
+- Music in every region. Each place has its own theme on the same clock as the lullaby, and the voices you have found sing over it. Drums join when raiders are after you.
+- Blows that land on the beat give back more energy, and the Guardian fights on the beat of the duel.
+- Four save places, shown with a picture on the title screen. The game also saves by itself.
+- A Guardian fight in two movements, and free roaming after the ending.
 
 ## Open the Unity project
 
 1. Open this folder in Unity Hub with Unity `6000.6.6f1`.
 2. Open `Assets/Scenes/00_MainMenu.unity` and press Play.
 
-The game uses three scenes: `00_MainMenu`, `01_MountainSanctuary` and `02_BossSanctum`.
+The three scenes are generated. Change the code in `Assets/Editor` and rebuild them from the `Arpeggio` menu instead of editing them by hand. `Tools/make_music.py` and `Tools/make_sfx.py` generate the region themes and the sound effects.
+
+## Milestone 2
+
+The playtested Milestone 2 build stays available as its own release: [milestone2-playtest](https://github.com/sutkucanverdi/Arpeggio/releases/tag/milestone2-playtest). It is an earlier design with a bamboo flute performance before the boss. The printable [paper prototype kit](Docs/Arpeggio_Chapter9_Paper_Prototype.pdf) belongs to the same milestone; the report calls this file `Arpeggio_Paper_Prototype_REVISED.pdf`. The `PaperProto_*` images and the older screenshots in `Docs/` come from earlier drafts.
 
 ## Credits
 
-3D environment models: Quaternius (CC0), see `Assets/ThirdParty/Quaternius/License_CC0.txt`. Inspirations, references and the generative AI disclosure are in Section 7 of the report.
+- Lullaby "Valley Nocturne": Elif Beliz Özçimen, made with OpenAI Codex, rendered with FluidSynth and the TimGM6mb soundfont.
+- Region themes and sound effects: computed in code, written with a generative AI tool. Details are in [CREDITS.txt](Assets/Resources/Music/CREDITS.txt).
+- 3D nature models: Quaternius (CC0), see [the licence](Assets/ThirdParty/Quaternius/License_CC0.txt).
+- Generative AI tools were used for code and art during development.

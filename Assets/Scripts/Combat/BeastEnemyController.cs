@@ -58,6 +58,9 @@ namespace Arpeggio
         }
 
         private void Awake() { _motion = GetComponent<CharacterMotion>(); _body = GetComponent<Collider>(); _home = transform.position; _scale = transform.localScale; }
+        /// <summary>He has seen the cat and is after it.</summary>
+        public bool IsHunting => !IsDead && _state != State.Idle && _state != State.Dying;
+
         private void OnEnable() { if (!All.Contains(this)) All.Add(this); }
         private void OnDisable() { All.Remove(this); DropAttack(); }
         private void OnDestroy() { if (_mats != null) foreach (var m in _mats) if (m != null) Destroy(m); }

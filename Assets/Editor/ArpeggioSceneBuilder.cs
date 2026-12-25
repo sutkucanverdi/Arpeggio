@@ -162,7 +162,7 @@ namespace Arpeggio.Editor
             rig.SyncImmediate(cam);
 
             var cat = BuildSamuraiCat(new Vector3(2f, 3.3f, 0f), mats);
-            followCam.SetLimits(-6f, 915f);
+            followCam.SetLimits(-6f, 915f); followCam.SetRooms(new Rect(344f, -60f, 57f, 53f), 353f, 9999f, new Rect(401f, -60f, 25f, 21.5f), -9999f, 416f, new Rect(401f, -38.5f, 27f, 8.5f), -9999f, 421f, new Rect(401f, -30f, 48f, 23f), -9999f, 436.5f, new Rect(892f, 50f, 30f, 32f), -9999f, 910.5f);
             followCam.Configure(cat.transform, backdrop.transform);
 
             BuildEventSystem();
@@ -222,7 +222,7 @@ namespace Arpeggio.Editor
             // Moonlit Summit Spirit Well (Checkpoint before Shogun Kurokiba)
             BuildSpiritSaveWell(worldRoot.transform, new Vector3(1.4f, SampleBossY(1.4f), 0f), "BossSummitWell", "Moonlit Summit Spirit Spring", true, crystalMesh, mats);
 
-            Tidy(worldRoot.transform);
+            Tidy(worldRoot.transform); Untangle(worldRoot.transform);
 
             // Shogun Kurokiba + 4-Pedestal Resonance Altar beneath the moonlit Great Sakura Spirit Tree
             var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(19.5f, SampleBossY(19.5f), 0f), -1.0f, 29.5f, mats, slashMesh);
@@ -784,8 +784,8 @@ namespace Arpeggio.Editor
             go.transform.position = pos;
             var sc = go.AddComponent<SphereCollider>(); sc.isTrigger = true; sc.radius = 2.3f;
 
-            Place(ValleyMeshes.MoonGate, _vm["Prop"], new Vector3(0f, -0.12f, 0.9f), 0f, 1f, go.transform);
-            var tool = Place(ValleyMeshes.Instrument((int)ability - 1), _vm["Spirit"], new Vector3(0f, 2.16f, 1.35f), 0f, 1f, go.transform);
+            Place(ValleyMeshes.MoonGate, _vm["Prop"], new Vector3(0f, -0.12f, 1.55f), 0f, 1f, go.transform);
+            var tool = Place(ValleyMeshes.Instrument((int)ability - 1), _vm["Spirit"], new Vector3(0f, 2.16f, 2.0f), 0f, 1f, go.transform);
             tool.name = "Instrument"; var mr = tool.GetComponent<MeshRenderer>();
 
             var l = new GameObject("ShrineLight").AddComponent<Light>();
@@ -793,7 +793,7 @@ namespace Arpeggio.Editor
             l.transform.localPosition = new Vector3(0f, 2.1f, 0.1f);
             l.type = LightType.Point; l.color = new Color(0.35f, 0.92f, 1f); l.range = 8f; l.intensity = 2.8f;
 
-            var ray = Prim(PrimitiveType.Quad, go.transform, new Vector3(0f, 8.5f, 1.6f), new Vector3(5.2f, 17f, 1f), _vm["ShaftCool"], false); ray.name = "Beam"; var rr = ray.GetComponent<MeshRenderer>(); rr.shadowCastingMode = ShadowCastingMode.Off; rr.receiveShadows = false;
+            var ray = Prim(PrimitiveType.Quad, go.transform, new Vector3(0f, 8.5f, 2.3f), new Vector3(5.2f, 17f, 1f), _vm["ShaftCool"], false); ray.name = "Beam"; var rr = ray.GetComponent<MeshRenderer>(); rr.shadowCastingMode = ShadowCastingMode.Off; rr.receiveShadows = false;
             Sign(go.transform, 5.3f, WorldSign.Kind.Skill, "NEW SKILL"); go.AddComponent<AbilityShrine>().Configure(ability, prompt, mr, l, ray);
         }
 
@@ -1021,15 +1021,15 @@ namespace Arpeggio.Editor
         {
             var go = new GameObject("SpiritSaveWell_" + id);
             go.transform.SetParent(parent, false);
-            go.transform.position = groundPos;
+            go.transform.position = groundPos; float back = id == "EchoHallWell" || id == "DeepStageWell" || id == "MoonLedgeWell" ? 1.55f : 2.0f; // caves are shallow
 
-            Place(ValleyMeshes.SpringBasin, _vm["Prop"], new Vector3(0f, -0.08f, 1.55f), 0f, 1f, go.transform);
-            var water = Place(ValleyMeshes.SpringWater, _vm["Spirit"], new Vector3(0f, 0.74f, 1.55f), 0f, 1f, go.transform, false).GetComponent<Renderer>();
-            var lamps = Place(ValleyMeshes.SpringLamps, _vm["Prop"], new Vector3(0f, -0.08f, 1.55f), 0f, 1f, go.transform, false).GetComponent<Renderer>();
+            Place(ValleyMeshes.SpringBasin, _vm["Prop"], new Vector3(0f, -0.08f, back), 0f, 1f, go.transform);
+            var water = Place(ValleyMeshes.SpringWater, _vm["Spirit"], new Vector3(0f, 0.74f, back), 0f, 1f, go.transform, false).GetComponent<Renderer>();
+            var lamps = Place(ValleyMeshes.SpringLamps, _vm["Prop"], new Vector3(0f, -0.08f, back), 0f, 1f, go.transform, false).GetComponent<Renderer>();
 
             var lightObj = new GameObject("SpiritWellLight");
             lightObj.transform.SetParent(go.transform, false);
-            lightObj.transform.localPosition = new Vector3(0f, 1.9f, 0.5f);
+            lightObj.transform.localPosition = new Vector3(0f, 1.9f, 0.9f);
             var pl = lightObj.AddComponent<Light>();
             pl.type = LightType.Point;
             pl.color = new Color(1f, 0.88f, 0.48f);

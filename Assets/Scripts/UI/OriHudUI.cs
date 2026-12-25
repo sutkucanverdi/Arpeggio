@@ -154,6 +154,17 @@ namespace Arpeggio
         public float TitleShown => _zoneGroup.alpha;
         private void Zone(string a, string b) { _zoneTitle.text = a; _zoneLine.text = b; _zoneAge = 0f; }
 
+        // The road's next step: when it changes, after coming back to a saved journey, and for whoever stands still and wonders.
+        private string _road = ""; private float _roadCheck, _still, _sinceRoad = 99f; private Vector3 _stood;
+        private void Road(GameManager gm, float dt)
+        {
+            if (!gm.IsGameplayActive || gm.SceneRole != ArpeggioSceneRole.MountainSanctuary || gm.Player == null) return;
+            _sinceRoad += dt; var at = gm.Player.transform.position; if ((at - _stood).sqrMagnitude > 0.25f) { _stood = at; _still = 0f; } else _still += dt;
+            if ((_roadCheck -= dt) > 0f || _questAge < 6.5f || _zoneAge < 5f || _prompt.Length > 0) return; _roadCheck = 0.5f;
+            var m = Quests.Main(); bool news = m.goal != _road; if (!news && !(_still > 12f && _sinceRoad > 40f)) return;
+            _road = m.goal; _sinceRoad = 0f; _questKind.text = "THE ROAD"; _questTitle.text = m.title; _questGoal.text = UiKit.Shine(m.goal); _questAge = 0f;
+        }
+
         private void QuestNews(Quest q, string kind)
         {
             bool done = kind == "Quest complete", fresh = kind == "New quest";
@@ -179,7 +190,7 @@ namespace Arpeggio
                 _bossBar.localScale = new Vector3(1f + _bossPop * 0.012f, 1f + _bossPop * 0.22f, 1f); _bossTip.rectTransform.anchoredPosition = new Vector2(-346f + 692f * _bossShown, 0f); var tip = Color.Lerp(_bossFill.color, Color.white, 0.6f); tip.a = _bossShown > 0.01f && _bossShown < 0.995f ? 0.55f + 0.45f * _bossPop : 0f; _bossTip.color = tip;
             }
             _zoneAge += dt; _zoneGroup.alpha = UiKit.Ease(_zoneAge / 0.9f) * UiKit.Ease((5f - _zoneAge) / 1.2f);
-            _questAge += dt; float qa = UiKit.Ease(_questAge / 0.4f) * UiKit.Ease((5.4f - _questAge) / 0.7f); _questGroup.alpha = qa; _questRt.anchoredPosition = new Vector2(-300f + (1f - qa) * 90f, 0f);
+            Road(gm, dt); _questAge += dt; float qa = UiKit.Ease(_questAge / 0.4f) * UiKit.Ease((5.4f - _questAge) / 0.7f); _questGroup.alpha = qa; _questRt.anchoredPosition = new Vector2(-300f + (1f - qa) * 90f, 0f);
 
             if (!Mathf.Approximately(_echoShown, ArpeggioSession.Echoes)) { _echoShown = Mathf.MoveTowards(_echoShown, ArpeggioSession.Echoes, dt * Mathf.Max(30f, Mathf.Abs(ArpeggioSession.Echoes - _echoShown) * 5f)); _echoPulse = 1f; }
             _echoPulse = Mathf.MoveTowards(_echoPulse, 0f, dt * 2.5f); _echo.text = Mathf.RoundToInt(_echoShown).ToString();

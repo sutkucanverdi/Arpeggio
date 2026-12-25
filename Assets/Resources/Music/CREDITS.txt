@@ -5,3 +5,7 @@ Only the rendered audio is included; the soundfont itself is not distributed.
 
 Combat and movement effects (Assets/Resources/Sfx)
 Synthesized for this project by Tools/make_sfx.py, written with a generative AI tool. No samples are used.
+
+Region themes and battle drums (Region_*.ogg, Layer_Battle.ogg)
+Composed and synthesized for this project by Tools/make_music.py, written with a generative AI tool. No samples are used.
+The second half of every theme follows the chords of Valley Nocturne, so that its stems can play above it.

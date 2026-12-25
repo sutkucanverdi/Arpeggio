@@ -43,11 +43,15 @@ namespace Arpeggio.Editor
 
             PlayerSettings.companyName = "SENG216_Group6";
             PlayerSettings.productName = "Arpeggio";
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.fullScreenMode = folder == "Arpeggio_Playtest" ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow; PlayerSettings.defaultIsNativeResolution = true;
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.runInBackground = true;
+
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/UI/AppIcon.png");
+            if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
 
             EditorBuildSettings.scenes = BuildScenes
                 .Select(path => new EditorBuildSettingsScene(path, true))

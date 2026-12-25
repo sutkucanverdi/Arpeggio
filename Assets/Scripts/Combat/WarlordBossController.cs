@@ -177,6 +177,16 @@ namespace Arpeggio
             }
         }
 
+        /// <summary>Nobody stands inside him: the cat steps out, and at the end of the ground he makes room himself.</summary>
+        private void LateUpdate()
+        {
+            float dt = Time.deltaTime; if (!IsActive || IsDead || IsChanging || dt <= 0f || _player == null || GameManager.Instance != null && !GameManager.Instance.IsGameplayActive) return;
+            Vector3 cat = _player.transform.position; if (Mathf.Abs(cat.y - transform.position.y) > 2.2f) return;
+            _player.StepClear(X, Room, dt); float left = Room - Mathf.Abs(_player.transform.position.x - X);
+            if (left > 0.15f && (cat.x < arenaMinX + 0.6f || cat.x > arenaMaxX - 0.6f)) Place(X - Side * Mathf.Min(left, 4f * dt), Mathf.Max(0f, transform.position.y - DangerMark.Ground(X, FloorY)));
+        }
+        private const float Room = 1.45f;
+
         private static IEnumerator For(float seconds, Action<float> tick = null)
         {
             for (float t = 0f; t < seconds;) { t += Time.deltaTime; tick?.Invoke(Mathf.Clamp01(t / seconds)); yield return null; }

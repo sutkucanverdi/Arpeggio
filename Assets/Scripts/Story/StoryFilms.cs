@@ -202,7 +202,7 @@ namespace Arpeggio
             yield return 0.6f; d.Say("Nobody asked the Guardian to leave. He laughed first.", 4.4f); yield return 5.6f;
 
             d.Shot(32f, V(7.6f, 2.9f, -10.8f), V(7.4f, 2.5f, 0f), V(-3f, 13f, -17f), V(-4f, 15f, 24f), 42f, 50f); yield return 3.4f; d.Over(3f, k => d.SetGrade(-0.95f * k, 0f));
-            d.Credits("<size=84>ARPEGGIO</size>\n*The Song the Valley Forgot*\n\n\n*A game by*\nGroup 6, SENG216\n\n*Lullaby*\nValley Nocturne\nElif Beliz Özçimen, made with OpenAI Codex\n\n*Instruments*\nFluidSynth and the TimGM6mb soundfont\n\n*Made in*\nUnity 6\n\n\n\nThank you for listening.\n*Wrong notes included.*", 25f);
+            d.Credits("<size=84>ARPEGGIO</size>\n*The Song the Valley Forgot*\n\n\n*A game by*\nGroup 6, SENG216\n\n*Lullaby*\nValley Nocturne\nElif Beliz Özçimen, made with OpenAI Codex\n\n*Instruments*\nFluidSynth and the TimGM6mb soundfont\n\n*Region themes and effects*\nComposed in code with a generative AI tool\n\n*Nature models*\nQuaternius\n\n*Made in*\nUnity 6\n\n\n\nThank you for listening.\n*Wrong notes included.*", 25f);
             yield return 24.2f; d.FadeTo(1f, 2f); Music.FilmMix(0.4f, 0.5f, 0f, 0f, 0f, 0f); yield return 2.1f;
         }
 
