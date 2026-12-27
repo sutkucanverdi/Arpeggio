@@ -461,6 +461,7 @@ namespace Arpeggio
                 return;
             }
             SetMapOpen(false);
+            if (player != null) player.ShowSteady();
             IsCutsceneOpen = true;
             NotifyStateChanged();
 

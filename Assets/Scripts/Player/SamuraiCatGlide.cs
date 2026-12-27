@@ -11,8 +11,9 @@ namespace Arpeggio
         public const float GlideFall = 3.4f;
         private float _airborne, _windTime, _glideTime, _glideGust;
 
-        /// <summary>The hat is off and open.</summary>
-        public bool IsGliding { get; private set; }
+        private bool _gliding;
+        /// <summary>The hat is off and open. Talking, films, the map and a voice that is listened to put it back on the head.</summary>
+        public bool IsGliding { get => _gliding && !Listening && (GameManager.Instance == null || GameManager.Instance.IsGameplayActive); private set => _gliding = value; }
         /// <summary>A rising wind holds the cat right now.</summary>
         public bool InWind => _windTime > 0f;
         /// <summary>Seconds since the feet left the ground or a wall.</summary>

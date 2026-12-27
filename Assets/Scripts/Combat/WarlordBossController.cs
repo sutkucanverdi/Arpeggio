@@ -396,7 +396,11 @@ namespace Arpeggio
         {
             IsDead = true; ClearAttacks(); _run.Clear(); var feel = GameFeelManager.Instance; Vector3 chest = transform.position + Vector3.up * 1.4f; if (silenceShieldVisual != null) silenceShieldVisual.SetActive(false);
             GameManager.Instance?.NotifyStateChanged(); feel?.SlowMotion(0.22f, 1.5f); feel?.SpawnSoundRing(chest, Gold, 8.0f, 0.7f); feel?.SpawnSparkBurst(chest, Gold, 36, 8f, 0.18f); OriFollowCamera.Instance?.Shake(0.34f, 0.3f); ArpeggioMusicManager.Instance?.PlayGateUnseal();
-            for (float t = 0f; t < 1.7f; t += Time.unscaledDeltaTime) { if (_motion != null) _motion.kneel = Mathf.MoveTowards(_motion.kneel, 1f, Time.unscaledDeltaTime * 1.6f); yield return null; }
+            for (float t = 0f; t < 1.7f;)
+            {
+                float dt = GameManager.Instance != null && !GameManager.Instance.IsGameplayActive ? 0f : Time.unscaledDeltaTime; t += dt; // the last film never begins under a pause menu
+                if (_motion != null) _motion.kneel = Mathf.MoveTowards(_motion.kneel, 1f, dt * 1.6f); yield return null;
+            }
             IsActive = false; GameManager.Instance?.HandleBossDefeated(); gameObject.SetActive(false);
         }
 

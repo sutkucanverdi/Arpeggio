@@ -134,10 +134,14 @@ namespace Arpeggio
         {
             TickVisualPulses();
             if (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive)
+            {
+                if (_flicker) Flicker(false); // the hurt flicker never stops on an invisible cat
+                if (GameManager.Instance.IsDialogueOpen) SettleDown();
                 return;
+            }
 
             TickTimers();
-            if (Listening) { _verticalVel = _currentHorizVel = 0f; return; }
+            if (Listening) { _verticalVel = _currentHorizVel = 0f; IsGliding = false; LowerShield(); if (!_cc.isGrounded) { _cc.Move(Vector3.down * 6f * Time.deltaTime); LockZ(); } return; }
             if (_carrier != null)
             {
                 transform.position = _carrier.position;
@@ -184,12 +188,21 @@ namespace Arpeggio
                 if (_comboResetTimer <= 0f) _comboStep = 0;
             }
 
-            if (_allRenderers != null)
-            {
-                bool show = _invulnTimer <= 0f || Mathf.FloorToInt(_invulnTimer * 20f) % 2 == 0;
-                for (int i = 0; i < _allRenderers.Length; i++)
-                    if (_allRenderers[i] != null) _allRenderers[i].enabled = show;
-            }
+            Flicker(_invulnTimer > 0f && Mathf.FloorToInt(Time.unscaledTime * 20f) % 2 != 0); // real time: slow motion must not hide the cat
+        }
+
+        /// <summary>A card or a talk that opens in the middle of a jump: the cat comes down first instead of hanging in the air.</summary>
+        private void SettleDown()
+        {
+            if (_cc.isGrounded || _carrier != null || IsClimbing || !_cc.enabled || !FarDown(out _)) return;
+            _currentHorizVel = 0f; _verticalVel = Mathf.Max(Mathf.Min(_verticalVel, 0f) + gravity * Time.deltaTime, -14f); _cc.Move(Vector3.up * _verticalVel * Time.deltaTime); LockZ(); _fallTop = transform.position.y;
+        }
+
+        private bool _flicker;
+        private void Flicker(bool hidden)
+        {
+            _flicker = hidden; if (_allRenderers == null) return;
+            foreach (var r in _allRenderers) if (r != null) r.enabled = !hidden;
         }
 
         private void HandleMovementAndJump()
@@ -611,7 +624,7 @@ namespace Arpeggio
         private void HandleInteractions()
         {
             if (_inReach.Count > 1) ChooseNearest();
-            if (GameInput.UseDown && _nearbyInteractable != null)
+            if (GameInput.UseDown && _nearbyInteractable != null && (_cc.isGrounded || _coyoteTimer > 0f)) // nobody talks while hanging in the air
             {
                 _nearbyInteractable.Interact(this);
             }
@@ -761,13 +774,13 @@ namespace Arpeggio
         /// <summary>Stops the hurt flicker, so a film never starts on an invisible cat.</summary>
         public void ShowSteady()
         {
-            _invulnTimer = 0f; if (_allRenderers == null) return;
-            foreach (var r in _allRenderers) if (r != null) r.enabled = true;
+            _invulnTimer = 0f; Flicker(false);
         }
 
         public void TakeDamage(int amount, bool bypassInvuln = false)
         {
             if (!bypassInvuln && (_invulnTimer > 0f || Time.time < _safeUntil) || Listening) return;
+            if (GameManager.Instance != null && GameManager.Instance.Boss != null && GameManager.Instance.Boss.IsDead) return; // a won duel cannot be lost any more
 
             LifeCells = Mathf.Max(0, LifeCells - amount);
             _invulnTimer = invulnDuration;

@@ -31,7 +31,7 @@ namespace Arpeggio
         private int _strikeKind;
         private bool _grounded = true;
         private Vector2 _drag;                // smoothed velocity that cloth and tail react to
-        private float _guardK, _clang; private float _scale = 1f, _reach, _hold, _open; private Vector3 _hatHome; private LineRenderer[] _cords;
+        private float _guardK, _clang; private float _scale = 1f, _reach, _hold, _open; private Vector3 _hatHome; private Quaternion _hatTilt = Quaternion.identity; private LineRenderer[] _cords;
 
         /// <summary>What the hands and head do in films.</summary>
         public enum Act { None, Flute, Bow, Pluck, Harp, Sleep, Reach }
@@ -130,7 +130,8 @@ namespace Arpeggio
             }
             if (sleep) nod = 6f + breathe * 3f; else if (act == Act.Reach) nod -= 16f;
             Pose(head, E(nod + sway * Mathf.Abs(Mathf.Sin(beat * 0.5f)) * 5f, look, _talk * Mathf.Sin(Time.time * 4.3f) * 4f + rock * 0.9f + (sleep ? 17f : 0f)), soft);
-            Pose(hat, E(Mathf.Clamp(-_drag.y * 0.8f, -9f, 9f) - run * 3f + (sleep ? -7f : 0f), 0f, Mathf.Sin(_breath * 0.8f) * 1.4f), soft);
+            // Every frame begins with the hat on the head. Parachute and shield take it from there, so it can never be left behind in the paws.
+            _hatTilt = Quaternion.Slerp(_hatTilt, E(Mathf.Clamp(-_drag.y * 0.8f, -9f, 9f) - run * 3f + (sleep ? -7f : 0f), 0f, Mathf.Sin(_breath * 0.8f) * 1.4f), soft); if (hat != null) { hat.localPosition = _hatHome; hat.localRotation = _hatTilt; hat.localScale = Vector3.one; }
 
             // --- legs
             if (sitting || seat > 0.45f)
@@ -215,7 +216,6 @@ namespace Arpeggio
         {
             float t = _guardK * _guardK * (3f - 2f * _guardK), size = body.lossyScale.y; Vector3 hand = foreL.TransformPoint(0f, -0.24f, 0.01f), at = hand + body.forward * (0.12f - 0.16f * _clang) * size;
             hat.position = Vector3.Lerp(hat.position, at, t); hat.rotation = Quaternion.Slerp(hat.rotation, body.rotation * E(82f + _clang * 14f, 0f, 0f), t); hat.localScale = Vector3.one * Mathf.Lerp(1f, 1.22f + 0.12f * _clang, t);
-            if (_guardK < 0.02f) hat.localPosition = _hatHome;
         }
 
         /// <summary>The straw hat leaves the head and opens above it, held by its two cords.</summary>
@@ -227,7 +227,7 @@ namespace Arpeggio
                 if (t <= 0f) return; _cords = new LineRenderer[4]; var straw = GameFeelManager.FxMaterial(null, 1f, 0f);
                 for (int i = 0; i < _cords.Length; i++) { var g = new GameObject("HatCord"); g.transform.SetParent(transform, false); var l = _cords[i] = g.AddComponent<LineRenderer>(); l.sharedMaterial = straw; l.positionCount = 2; l.startWidth = l.endWidth = 0.034f; l.startColor = l.endColor = new Color(0.62f, 0.40f, 0.18f); l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             }
-            var own = hat.GetComponentInChildren<Renderer>(); bool seen = own == null || own.enabled; foreach (var l in _cords) l.enabled = t > 0.25f && seen; if (t <= 0f) { hat.localPosition = _hatHome; hat.localScale = Vector3.one; return; }
+            var own = hat.GetComponentInChildren<Renderer>(); bool seen = own == null || own.enabled; foreach (var l in _cords) l.enabled = t > 0.25f && seen; if (t <= 0f) return;
             float size = body.lossyScale.y; Vector3 r = foreR.TransformPoint(0f, -0.24f, 0.01f), l2 = foreL.TransformPoint(0f, -0.24f, 0.01f), up = body.up, top = (r + l2) * 0.5f + up * (0.40f * size); float puff = 1f + 0.03f * Mathf.Sin(Time.time * 9f);
             hat.position = Vector3.Lerp(head.TransformPoint(_hatHome), top, t); hat.rotation = Quaternion.Slerp(hat.rotation, body.rotation * E(-hang * 4f), t); hat.localScale = new Vector3(puff, 1.08f / puff, puff) * Mathf.Lerp(1f, 1.55f, t);
             for (int i = 0; i < 4; i++) { float s = i < 2 ? 1f : -1f, f = i % 2 == 0 ? 0.62f : -0.62f; _cords[i].SetPosition(0, i < 2 ? r : l2); _cords[i].SetPosition(1, hat.TransformPoint(s * 0.40f, -0.03f, f * 0.50f)); }
