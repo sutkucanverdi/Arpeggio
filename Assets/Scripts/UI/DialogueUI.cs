@@ -29,6 +29,11 @@ namespace Arpeggio
             _next = UiKit.Box("Next", transform, top, new Vector2(0f, -338f), Vector2.zero).gameObject.AddComponent<KeyLine>(); _next.Set("[E|A]", 24, UiKit.Ivory);
         }
 
+        public bool IsPlaying => _playing;
+        /// <summary>From the pause menu: straight to the end of the talk.</summary>
+        public void SkipNow() => _skip = _playing;
+        private bool _skip;
+
         public void Play(Villager who, List<string> lines, Action done)
         {
             _who = who; _lines = lines; _done = done; _at = 0; _playing = true; _frame = Time.frameCount;
@@ -45,6 +50,7 @@ namespace Arpeggio
 
         private void Update()
         {
+            if (StoryPause.Holds) return;
             float dt = Time.unscaledDeltaTime; _open = Mathf.MoveTowards(_open, _playing ? 1f : 0f, dt * 4f); _group.alpha = UiKit.Ease(_open);
             _lineL.localScale = _lineR.localScale = new Vector3(UiKit.Ease(_open), 1f, 1f);
             if (!_playing) return;
@@ -57,7 +63,7 @@ namespace Arpeggio
 
             if (Time.frameCount <= _frame) return;
             bool go = GameInput.NextLine;
-            if (GameInput.SkipTalk) { _at = _lines.Count - 1; go = full = true; }
+            if (GameInput.SkipTalk || _skip) { _skip = false; _at = _lines.Count - 1; go = full = true; }
             if (!go) return;
             if (!full) { _shown = _chars.Count; return; }
             if (++_at < _lines.Count) { Load(); return; }

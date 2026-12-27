@@ -26,6 +26,11 @@ namespace Arpeggio
         public Transform Voice => voice;
 
         public bool IsPlaying => _film != null || _closing;
+        public bool CanPause => _film != null && !_closing;
+        /// <summary>After a pause: the button that closed the menu skips nothing.</summary>
+        public void Resume() { _stale = true; _hold = 0f; }
+        /// <summary>Stops the film where it stands, because the player goes back to the title.</summary>
+        public void Halt() { if (_film == null) return; _film = null; _done = null; _tweens.Clear(); _hint.alpha = 0f; ArpeggioMusicManager.Instance?.EndFilm(); }
         public CinemaSet Set { get; private set; }
         public Camera Cam { get; private set; }
         public float Clock => _clock;
@@ -54,7 +59,7 @@ namespace Arpeggio
 
         private void Awake()
         {
-            Instance = this; BuildScreen();
+            Instance = this; BuildScreen(); StoryPause.Make(this);
             _volume = gameObject.AddComponent<Volume>(); _volume.isGlobal = true; _volume.priority = 20f; _volume.weight = 0f;
             _volume.sharedProfile = lens; _volume.profile.TryGet(out _dof); _volume.profile.TryGet(out _grade);
         }
@@ -74,8 +79,8 @@ namespace Arpeggio
             _titleSub = UiKit.Label("TitleSub", _canvas, new Vector2(0.5f, 0.5f), new Vector2(0f, 146f), new Vector2(1600f, 50f), "", 36, UiKit.Ivory, TextAnchor.MiddleCenter, true);
             _credits = UiKit.Label("Credits", _canvas, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300f, 1500f), "", 34, UiKit.Ivory); _credits.lineSpacing = 1.25f; _credits.transform.SetSiblingIndex(_top.GetSiblingIndex()); // rolls behind the bars
             _lineFade = _line.gameObject.AddComponent<CanvasGroup>(); _titleFade = _title.gameObject.AddComponent<CanvasGroup>(); _subFade = _titleSub.gameObject.AddComponent<CanvasGroup>();
-            var h = UiKit.Box("Skip", _canvas, new Vector2(1f, 0f), new Vector2(-150f, 40f), new Vector2(240f, 40f)); _hint = h.gameObject.AddComponent<CanvasGroup>(); _hint.alpha = 0f;
-            var k = UiKit.Box("Keys", h, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject.AddComponent<KeyLine>(); k.Set("Hold [E] to skip", 21, UiKit.Soft);
+            var h = UiKit.Box("Skip", _canvas, new Vector2(1f, 0f), new Vector2(-250f, 40f), new Vector2(440f, 40f)); _hint = h.gameObject.AddComponent<CanvasGroup>(); _hint.alpha = 0f;
+            var k = UiKit.Box("Keys", h, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject.AddComponent<KeyLine>(); k.Set("[Esc] Pause       Hold [E] to skip", 21, UiKit.Soft);
             _hold01 = UiKit.Picture("Hold", h, new Vector2(0.5f, 0f), new Vector2(0f, -10f), new Vector2(190f, 3f), null, UiKit.Gold).rectTransform; _hold01.localScale = new Vector3(0f, 1f, 1f);
         }
 
@@ -123,7 +128,7 @@ namespace Arpeggio
 
         private void Update()
         {
-            float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            float dt = Mathf.Min(Time.deltaTime, 0.1f); if (StoryPause.Holds) return;
             if (_film != null)
             {
                 _clock += dt; ReadSkip();
@@ -141,14 +146,19 @@ namespace Arpeggio
         {
             bool held = GameInput.SkipHeld; if (_stale) { _stale = held; held = false; } if (GameInput.AnyDown) _hintTime = 2.6f;
             _hold = held ? _hold + Time.unscaledDeltaTime / 0.9f : 0f; if (held) _hintTime = Mathf.Max(_hintTime, 0.6f);
-            if (_hold < 1f || _closing) return;
+            if (_hold >= 1f) SkipNow();
+        }
+
+        public void SkipNow()
+        {
+            if (_film == null || _closing) return;
             _closing = true; _hintTime = 0f; ArpeggioMusicManager.Instance?.SetWind(0f); if (_inWorld) { Finish(); return; }
             _tweens.Clear(); FadeTo(1f, 0.45f); Over(0.5f, k => { if (k >= 1f) Finish(); });
         }
 
         private void LateUpdate()
         {
-            if (_film == null) return;
+            if (_film == null || StoryPause.Holds) return;
             if (_camLive)
             {
                 _camAge += Time.deltaTime; float k = Mathf.Clamp01(_camAge / _camLength); if (!_even) k = k * k * (3f - 2f * k);

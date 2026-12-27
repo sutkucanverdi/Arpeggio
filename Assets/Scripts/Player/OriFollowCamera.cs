@@ -126,7 +126,7 @@ namespace Arpeggio
             float newZ = Mathf.SmoothDamp(transform.position.z, desired.z, ref _velocity.z, 0.4f);
 
             Vector3 pos = new Vector3(newX, newY, newZ);
-            if (_shakeTimer > 0f)
+            if (_shakeTimer > 0f && Time.timeScale > 0f)
             {
                 _shakeTimer -= Time.deltaTime;
                 Vector2 jitter = Random.insideUnitCircle * _shakeIntensity;
@@ -143,7 +143,7 @@ namespace Arpeggio
         private void StandStill()
         {
             Vector3 at = _pose.Value + new Vector3(Mathf.Sin(Time.time * 0.31f) * 0.10f, Mathf.Sin(Time.time * 0.43f) * 0.06f, 0f);
-            if (_shakeTimer > 0f) { _shakeTimer -= Time.deltaTime; at += (Vector3)(Random.insideUnitCircle * _shakeIntensity); if (_shakeTimer <= 0f) _shakeIntensity = 0f; }
+            if (_shakeTimer > 0f && Time.timeScale > 0f) { _shakeTimer -= Time.deltaTime; at += (Vector3)(Random.insideUnitCircle * _shakeIntensity); if (_shakeTimer <= 0f) _shakeIntensity = 0f; }
             transform.SetPositionAndRotation(at, _poseTurn); SyncSky();
         }
 

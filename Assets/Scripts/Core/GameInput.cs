@@ -123,10 +123,12 @@ namespace Arpeggio
         public static bool Back => Down(Kb?.escapeKey) || Down(Pad?.buttonEast) || Down(Pad?.startButton);
         public static bool Erase => Down(Kb?.deleteKey) || Down(Kb?.xKey) || Down(Pad?.buttonWest);
         public static bool NextLine => Confirm || UseDown || Down(Ms?.leftButton);
-        public static bool SkipTalk => Down(Kb?.escapeKey) || Down(Pad?.buttonEast);
+        /// <summary>Leaves the singing stones.</summary>
+        public static bool LeaveStones => Down(Kb?.escapeKey) || Down(Pad?.buttonEast);
+        public static bool SkipTalk => Down(Pad?.buttonEast);
 
-        public static bool SkipHeld => Held(Kb?.eKey) || Held(Kb?.escapeKey) || Held(Kb?.spaceKey) || Held(Kb?.enterKey) || Held(Ms?.leftButton)
-            || Pad != null && (Held(Pad.buttonSouth) || Held(Pad.buttonEast) || Held(Pad.buttonWest) || Held(Pad.buttonNorth) || Held(Pad.startButton));
+        public static bool SkipHeld => Held(Kb?.eKey) || Held(Kb?.spaceKey) || Held(Kb?.enterKey) || Held(Ms?.leftButton)
+            || Pad != null && (Held(Pad.buttonSouth) || Held(Pad.buttonEast) || Held(Pad.buttonWest) || Held(Pad.buttonNorth));
         public static bool AnyDown => Kb != null && Kb.anyKey.wasPressedThisFrame || Down(Ms?.leftButton)
             || Pad != null && (Down(Pad.buttonSouth) || Down(Pad.buttonEast) || Down(Pad.buttonWest) || Down(Pad.buttonNorth) || Down(Pad.startButton) || Down(Pad.selectButton));
 

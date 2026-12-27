@@ -88,11 +88,12 @@ namespace Arpeggio
 
         private IEnumerator SlowCo(float scale, float seconds)
         {
-            _slow = true; Time.timeScale = scale; yield return new WaitForSecondsRealtime(seconds * 0.6f);
-            for (float t = 0f; t < seconds * 0.4f; t += Time.unscaledDeltaTime) { Time.timeScale = Resting ? 0f : Mathf.Lerp(scale, 1f, t / (seconds * 0.4f)); yield return null; } // a pause menu stays a pause
+            _slow = true; for (float t = 0f; t < seconds * 0.6f; t += Rested) { Time.timeScale = Resting ? 0f : scale; yield return null; } // a pause menu stays a pause
+            for (float t = 0f; t < seconds * 0.4f; t += Rested) { Time.timeScale = Resting ? 0f : Mathf.Lerp(scale, 1f, t / (seconds * 0.4f)); yield return null; }
             _slow = false; Normal(); _time = null;
         }
 
+        private static float Rested => Resting ? 0f : Time.unscaledDeltaTime;
         private static bool Resting => GameManager.Instance != null && GameManager.Instance.IsMenuOpen;
         private static void Normal() => Time.timeScale = Resting ? 0f : 1f;
         private void OnDisable() { if (_time != null) Time.timeScale = 1f; }

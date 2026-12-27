@@ -111,7 +111,7 @@ namespace Arpeggio
             var gm = GameManager.Instance; if (gm == null || gm.Player == null) return; var cat = gm.Player;
             if (!IsOpen) { if (Mathf.Abs(cat.transform.position.x - transform.position.x) > 16f || !Quests.IsActive("melody")) gm.SetHint(this, string.Empty); return; }
 
-            if (GameInput.SkipTalk && !(At >= Notes.Length)) { Leave(); return; } // the last note was played: let it end well
+            if (GameInput.LeaveStones && !(At >= Notes.Length)) { Leave(); return; } // the last note was played: let it end well
             if (GameInput.Left) Choose(Chosen - 1); else if (GameInput.Right) Choose(Chosen + 1);
             cat.StrollTo(stones[Chosen].transform.position.x - Beside);
             if (Singing) return;

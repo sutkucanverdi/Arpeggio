@@ -253,7 +253,9 @@ Press [E] to wake the *kitten* => [E] ile *yavruyu* uyandır
 All three kittens are awake. La is free! => Üç yavru da uyandı. La özgür!
 Kitten awake  {0} => Uyanan yavru  {0}
 Something heard you. Run! => Bir şey seni duydu. Koş!
-Hold [E] to skip => Geçmek için [E] basılı tut
+[Esc] Pause       Hold [E] to skip => [Esc] Duraklat       Geçmek için [E] basılı tut
+Skip this scene => Bu Sahneyi Geç
+Skip this talk => Konuşmayı Geç
 
 # ---- skills
 [E] Learn Wind Dash => [E] Rüzgâr Atılışını öğren

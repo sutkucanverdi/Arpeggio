@@ -61,7 +61,7 @@ namespace Arpeggio
             AudioListener.volume = 1f;
 
             _sfxSource = gameObject.AddComponent<AudioSource>();
-            _sfxSource.playOnAwake = false;
+            _sfxSource.playOnAwake = false; _sfxSource.ignoreListenerPause = true; // menus can be heard while a film rests
             _sfxSource.spatialBlend = 0f;
 
             _highSource = gameObject.AddComponent<AudioSource>();
@@ -483,7 +483,7 @@ namespace Arpeggio
             float now = Time.unscaledTime; if (_lastPlayed.TryGetValue(name, out float at) && now >= at && now - at < 0.035f) return; _lastPlayed[name] = now; // three raiders hit at once are one sound, not three times as loud
             if (!_bank.TryGetValue(name, out var clip)) { clip = Resources.Load<AudioClip>("Sfx/" + name); if (clip == null) Debug.LogError($"[ArpeggioMusicManager] Missing audio clip Resources/Sfx/{name}"); _bank[name] = clip; }
             if (clip == null) return; int i = _voiceAt = (_voiceAt + 1) % _voices.Length;
-            if (_voices[i] == null) { _voices[i] = gameObject.AddComponent<AudioSource>(); _voices[i].playOnAwake = false; _voices[i].spatialBlend = 0f; }
+            if (_voices[i] == null) { _voices[i] = gameObject.AddComponent<AudioSource>(); _voices[i].playOnAwake = false; _voices[i].ignoreListenerPause = true; _voices[i].spatialBlend = 0f; }
             var v = _voices[i]; v.Stop(); v.clip = clip; v.pitch = _key * (1f + Random.Range(-vary, vary)); v.volume = Mathf.Clamp01(SfxLevel * volume); v.Play();
         }
         private int Next(int count) => _turn++ % count;

@@ -38,6 +38,7 @@ namespace Arpeggio
 
         private void Update()
         {
+            if (StoryPause.Holds) return;
             float dt = Time.unscaledDeltaTime; _open = Mathf.MoveTowards(_open, _on ? 1f : 0f, dt * 3.4f); _group.alpha = UiKit.Ease(_open); _card.localScale = Vector3.one * (0.90f + 0.10f * UiKit.Ease(_open)); _rays.localRotation = Quaternion.Euler(0f, 0f, Time.unscaledTime * 14f); if (!_on) return;
             _age += dt; _next.transform.localScale = Vector3.one * (_age > 0.7f ? 1f + 0.05f * Mathf.Sin(Time.unscaledTime * 4f) : 0.001f); if (_age < 0.7f || !GameInput.NextLine) return;
             _on = false; GameManager.Instance.SetDialogueOpen(false); GameManager.Instance.ShowSubtleToast(_of == AbilityType.WindDash ? "Try it now:   [L]" : _of == AbilityType.SpiritArc ? "Try it now:   [K]" : "Try it now:   [Q]", 3.4f);
