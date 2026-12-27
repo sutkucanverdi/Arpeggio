@@ -82,7 +82,7 @@ namespace Arpeggio
         {
             switch (v)
             {
-                case VillagerId.Toma: return "Master Toma";
+                case VillagerId.Toma: return "Master Toker";
                 case VillagerId.Ponta: return "Ponta";
                 case VillagerId.Hane: return "Hane";
                 case VillagerId.Kame: return "Old Kame";

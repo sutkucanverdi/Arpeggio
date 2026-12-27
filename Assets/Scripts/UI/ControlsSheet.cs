@@ -25,8 +25,8 @@ namespace Arpeggio
 
         private void Keyboard()
         {
-            (string k, string t)[] left = { ("[A] [D]", "Walk"), ("[W]", "Climb golden rungs"), ("[Space]", "Jump, and again in the air"), ("[L]", "Wind Dash"), ("[E]", "Talk, use, save"), ("[M]", "Map and travel") }, right = { ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[Q]", "Chord Smash, 2 Energy"), ("[Esc]", "Rest"), ("[H]", "This page"), ("[N]", "Notebook") };
-            for (int i = 0; i < 6; i++) { Row(left[i].k, left[i].t, -460f, 170f - i * 72f); Row(right[i].k, right[i].t, 330f, 170f - i * 72f); }
+            (string k, string t)[] left = { ("[A] [D]", "Walk"), ("[W]", "Climb golden rungs"), ("[Space]", "Jump, and again in the air"), ("[L]", "Wind Dash"), ("[F]", "Hold in the air: hat glide"), ("[E]", "Talk, save. Hold: listen"), ("[G]", "Call Do, it knows the way") }, right = { ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[Q]", "Chord Smash, 2 Energy"), ("[Esc]", "Rest"), ("[H]", "This page"), ("[N]", "Notebook"), ("[M]", "Map and travel") };
+            for (int i = 0; i < 7; i++) { Row(left[i].k, left[i].t, -460f, 186f - i * 64f); Row(right[i].k, right[i].t, 330f, 186f - i * 64f); }
             // The last line needs more room.
             var five = _all.GetComponentsInChildren<KeyLine>(); foreach (var k in five) if (k.Width > 200f) ((RectTransform)k.transform).anchoredPosition += Vector2.left * 60f;
             UiKit.Box("PadNote", _all, Mid, new Vector2(0f, -276f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set("Mouse buttons also slash and shoot. An Xbox controller works too: just pick it up.", 23, UiKit.Soft);
@@ -43,8 +43,8 @@ namespace Arpeggio
             At("A", 0.52f, 0.05f, 38f); At("B", 0.65f, 0.17f, 38f); At("X", 0.39f, 0.17f, 38f); At("Y", 0.52f, 0.29f, 38f); At("View", -0.13f, 0.20f, 30f); At("Menu", 0.13f, 0.20f, 30f);
             At("LB", -0.52f, 0.53f, 38f); At("RB", 0.52f, 0.53f, 38f); At("LT", -0.52f, 0.69f, 38f); At("RT", 0.52f, 0.69f, 38f);
 
-            (string k, string t)[] left = { ("[|LS]", "Walk. Push fully to run"), ("[M]", "Map and travel"), ("[N]", "Notebook"), ("[Esc]", "Rest"), ("[|LS]", "Up on golden rungs: climb") }, right = { ("[Space]", "Jump, and again in the air"), ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[E]", "Talk, use, save"), ("[L]", "Wind Dash"), ("[Q]", "Chord Smash, 2 Energy") };
-            for (int i = 0; i < left.Length; i++) Row(left[i].k, left[i].t, -800f, 112f - i * 72f, 290f);
+            (string k, string t)[] left = { ("[|LS]", "Walk. Push fully to run"), ("[M]", "Map and travel"), ("[N]", "Notebook"), ("[Esc]", "Rest"), ("[|LS]", "Up on golden rungs: climb"), ("[F]", "Hold in the air: hat glide"), ("[G]", "Press: call Do, the guide") }, right = { ("[Space]", "Jump, and again in the air"), ("[J]", "Slash, gives Energy"), ("[K]", "Spirit Arc, 1 Energy"), ("[E]", "Talk, save. Hold: listen"), ("[L]", "Wind Dash"), ("[Q]", "Chord Smash, 2 Energy") };
+            for (int i = 0; i < left.Length; i++) Row(left[i].k, left[i].t, -800f, 184f - i * 66f, 290f);
             for (int i = 0; i < right.Length; i++) Row(right[i].k, right[i].t, 420f, 184f - i * 72f, 290f);
             UiKit.Box("Flute", _all, Mid, new Vector2(0f, -274f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set("Hits that land on the beat of the song give back more Energy.", 26, UiKit.Ivory);
         }

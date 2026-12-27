@@ -45,8 +45,18 @@ namespace Arpeggio
         public static int Slot { get; private set; }
         /// <summary>True once a journey was opened from the title screen. Without it nothing is saved by itself.</summary>
         public static bool Playing { get; private set; }
-        private static string PathOf(int slot) => Path.Combine(Application.persistentDataPath, slot == 0 ? "arpeggio_save_v2.json" : $"arpeggio_save_v2_{slot + 1}.json");
-        public static string PictureOf(int slot) => Path.Combine(Application.persistentDataPath, $"arpeggio_picture_{slot + 1}.jpg");
+        private static string _folder;
+        /// <summary>Started with "-journeys name", the game keeps its saves in a folder of their own: testers never touch real ones.</summary>
+        private static string Folder
+        {
+            get
+            {
+                if (_folder != null) return _folder; _folder = Application.persistentDataPath; var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-journeys");
+                if (i >= 0 && i + 1 < a.Length) { string n = Path.GetFileName(a[i + 1]); if (!string.IsNullOrEmpty(n)) { _folder = Path.Combine(_folder, n); Directory.CreateDirectory(_folder); } } return _folder;
+            }
+        }
+        private static string PathOf(int slot) => Path.Combine(Folder, slot == 0 ? "arpeggio_save_v2.json" : $"arpeggio_save_v2_{slot + 1}.json");
+        public static string PictureOf(int slot) => Path.Combine(Folder, $"arpeggio_picture_{slot + 1}.jpg");
 
         /// <summary>What a save card shows.</summary>
         public class SlotInfo { public int slot, voices, echoes; public string wellId, wellName; public float minutes; public DateTime when; public bool finished; public bool[] notes; }

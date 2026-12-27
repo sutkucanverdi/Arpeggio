@@ -32,7 +32,7 @@ namespace Arpeggio
                 if (Mathf.Abs(off) > (s.Side == 0 ? 0.70f : 0.40f) || s.Side != 0 && off * side < -0.35f) continue;
                 if (inputX * -side < 0.3f && up < 0.5f && !(s.Side == 0 && _leapTime > 0f)) continue;
                 if (GroundBelow(0f, out var hit) && hit.distance < 1.28f && up < 0.5f) continue; // feet still on the ground
-                _climb = s; _climbSide = side; _climbed = 0f; _verticalVel = 0f; _leapTime = 0f; _hop = 0f; _jumpBufferTimer = 0f; _coyoteTimer = 0f; _launched = false; _platform = null;
+                _climb = s; _climbSide = side; _climbed = 0f; _verticalVel = 0f; _leapTime = 0f; _hop = 0f; _jumpBufferTimer = 0f; _coyoteTimer = 0f; _launched = false; _platform = null; CloseHat();
                 _canDoubleJump = true; _thirdStep = ArpeggioSession.Count("up_step") > 0; _wasGrounded = false;
                 ArpeggioMusicManager.Instance?.PlayGrab(); GameFeelManager.Instance?.Dust(p + new Vector3(-side * 0.4f, 0.9f, 0f), side, 4, 0.34f, 1.4f);
                 return true;
@@ -97,6 +97,7 @@ namespace Arpeggio
         public void Carry(float speed, float pull)
         {
             if (IsClimbing || _isDashing || _carrier != null || speed > 0f && _verticalVel > speed || speed <= 0f && _verticalVel > speed) return;
+            if (speed > 0f) _windTime = 0.12f;
             if (speed > 0f && _cc.isGrounded && _verticalVel < 5f) _verticalVel = 5f; // lifts the feet off the ground first
             _verticalVel = Mathf.MoveTowards(_verticalVel, speed, pull * Time.deltaTime); _launched = true; _canDoubleJump = true;
         }

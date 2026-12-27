@@ -24,7 +24,7 @@ namespace Arpeggio
             Instance = this; _group = gameObject.AddComponent<CanvasGroup>(); _group.alpha = 0f; _group.blocksRaycasts = false;
             var top = new Vector2(0.5f, 1f); UiKit.Picture("Band", transform, top, new Vector2(0f, -250f), new Vector2(2300f, 560f), ProceduralUiIcons.SoftGlow, new Color(0f, 0f, 0.02f, 0.97f));
             _name = UiKit.Label("Name", transform, top, new Vector2(0f, -150f), new Vector2(900f, 40f), "", 27, UiKit.Gold, TextAnchor.MiddleCenter, true);
-            _text = UiKit.Label("Text", transform, top, new Vector2(0f, -236f), new Vector2(1080f, 130f), "", 40, UiKit.Ivory);
+            _text = UiKit.Label("Text", transform, top, new Vector2(0f, -236f), new Vector2(1080f, 130f), "", 40, UiKit.Ivory, TextAnchor.MiddleCenter, false, true);
             _lineL = UiKit.Picture("L", transform, top, new Vector2(-235f, -338f), new Vector2(390f, 3f), ProceduralUiIcons.SoftGlow, new Color(0.80f, 0.86f, 1f, 0.95f)).rectTransform; _lineR = UiKit.Picture("R", transform, top, new Vector2(235f, -338f), new Vector2(390f, 3f), ProceduralUiIcons.SoftGlow, new Color(0.80f, 0.86f, 1f, 0.95f)).rectTransform;
             _next = UiKit.Box("Next", transform, top, new Vector2(0f, -338f), Vector2.zero).gameObject.AddComponent<KeyLine>(); _next.Set("[E|A]", 24, UiKit.Ivory);
         }
@@ -39,7 +39,7 @@ namespace Arpeggio
 
         private void Load()
         {
-            _chars.Clear(); bool g = false; foreach (char c in _lines[_at]) { if (c == '*') g = !g; else _chars.Add((c, g)); }
+            _chars.Clear(); bool g = false; foreach (char c in Lang.T(_lines[_at])) { if (c == '*') g = !g; else _chars.Add((c, g)); }
             _shown = 0f; if (_who.Motion != null) _who.Motion.Talking = true;
         }
 

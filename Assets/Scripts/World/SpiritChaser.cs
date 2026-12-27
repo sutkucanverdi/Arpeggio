@@ -51,7 +51,7 @@ namespace Arpeggio
         {
             if (_cat == null || (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive)) return;
             float cx = _cat.transform.position.x;
-            bool inside = cx > startX && cx < endX;
+            bool inside = cx > startX && cx < endX && (rafts == null || rafts.Length == 0 || rafts[0] == null || _cat.transform.position.y < rafts[0].transform.position.y + 15f); // it does not hunt in the crowns
 
             if (!_hunting && inside)
             {

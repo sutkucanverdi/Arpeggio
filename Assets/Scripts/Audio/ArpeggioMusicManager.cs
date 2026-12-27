@@ -139,7 +139,7 @@ namespace Arpeggio
         private void Update()
         {
             if (_listener == null) { _listener = FindAnyObjectByType<AudioListener>(); if (_listener != null && _listener.GetComponent<MasterLimiter>() == null) _listener.gameObject.AddComponent<MasterLimiter>(); }
-            if (!KeepTime()) return;
+            TickListen(); if (!KeepTime()) return;
             if (UpdateFilm()) return;
             float bossTension = ComputeBossProximityTension();
             float peaceFactor = _victoryPlayed ? 1.1f : 1f - Mathf.InverseLerp(0.05f, 0.45f, bossTension); // the two are never sung over each other
@@ -455,6 +455,24 @@ namespace Arpeggio
         public void PlayGateUnseal() => Sfx("gate", 1.1f);
         public void PlayVictoryArpeggio() { _victoryPlayed = true; Sfx("victory", 1.2f); }
         public void PlayEcho() { if (Time.time - _echoAt > 0.8f) _echoNote = 0; _echoAt = Time.time; int n = _echoNote++ % 8; Sfx("echo_" + (n < 5 ? n : 8 - n), 0.55f); }
+        // ---- a voice that is listened to: the phrase stands wherever the player has got to, so it can wait and go on
+        private AudioSource _listen; private float _listenLevel; private bool _listenOn;
+        private AudioClip Bank(string name) { if (!_bank.TryGetValue(name, out var clip)) { clip = Resources.Load<AudioClip>("Sfx/" + name); if (clip == null) Debug.LogError($"[ArpeggioMusicManager] Missing audio clip Resources/Sfx/{name}"); _bank[name] = clip; } return clip; }
+        public void Listen(NoteId note, float part, bool on)
+        {
+            if (_listen == null) { if (!on) return; _listen = gameObject.AddComponent<AudioSource>(); _listen.playOnAwake = false; _listen.spatialBlend = 0f; _listen.volume = 0f; }
+            if (on && !_listenOn)
+            {
+                var clip = Bank("listen_" + note.ToString().ToLowerInvariant()); if (clip == null) return; _listen.clip = clip; _listen.time = Mathf.Clamp(part * clip.length, 0f, clip.length - 0.05f); _listen.Play(); Bank("bloom_" + note.ToString().ToLowerInvariant());
+            }
+            _listenOn = on;
+        }
+        public void PlayBloom(NoteId note) { _listenOn = false; Sfx("bloom_" + note.ToString().ToLowerInvariant(), 1.75f); }
+        private void TickListen()
+        {
+            if (_listen == null || !_listen.isPlaying) return; _listenLevel = Mathf.MoveTowards(_listenLevel, _listenOn ? 1f : 0f, Time.unscaledDeltaTime * (_listenOn ? 12f : 4f)); _listen.volume = Mathf.Clamp01(SfxLevel * 1.9f) * _listenLevel; if (!_listenOn && _listenLevel <= 0f) _listen.Stop();
+        }
+
         public void PlayTick(int i) => Play(_tones[Mathf.Abs(i) % _tones.Length], 0.55f);
 
         /// <summary>Soft babble while someone talks: short plucks from the lullaby's own scale.</summary>

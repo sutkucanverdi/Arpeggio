@@ -24,7 +24,7 @@ namespace Arpeggio
         public static float Draw(string k, Transform parent, float h, out RectTransform rt)
         {
             var mid = new Vector2(0.5f, 0.5f);
-            Text Letter(Transform at, string s, float size) { var t = UiKit.Label("K", at, mid, new Vector2(0f, h * 0.015f), new Vector2(h * 2f, h), s, Mathf.RoundToInt(size), Color.white); t.fontStyle = FontStyle.Bold; t.horizontalOverflow = HorizontalWrapMode.Overflow; return t; }
+            Text Letter(Transform at, string s, float size) { var t = UiKit.Label("K", at, mid, new Vector2(0f, h * 0.015f), new Vector2(h * 2f, h), s, Mathf.RoundToInt(size), Color.white, TextAnchor.MiddleCenter, false, true); t.fontStyle = FontStyle.Bold; t.horizontalOverflow = HorizontalWrapMode.Overflow; return t; }
             if (Face(k, out var color))
             {
                 var disc = UiKit.Picture("Pad" + k, parent, mid, Vector2.zero, Vector2.one * h, ProceduralUiIcons.PadDisc, color); Letter(disc.transform, k, h * 0.62f); rt = disc.rectTransform; return h;

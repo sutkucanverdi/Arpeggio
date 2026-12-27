@@ -18,6 +18,7 @@ namespace Arpeggio
 
         private Vector3[] _up;
         private bool _raised;
+        private VoiceSong _song; private Vector3 _home;
 
         public void Configure(Transform[] stoneList, float depth) { stones = stoneList; sunkDepth = depth; }
 
@@ -33,6 +34,7 @@ namespace Arpeggio
                 _up[i] = stones[i].position;
                 if (!_raised) stones[i].position = _up[i] + Vector3.down * sunkDepth;
             }
+            if (_raised || bigNote == null) return; _home = bigNote.position; _song = VoiceSong.On(gameObject, NoteId.Do, _home, transform.position.y, "Hold [E] and play *Do*", false, () => Taught && !_raised, Play);
         }
 
         private static bool Taught => ArpeggioSession.HasFlag("met_toma_0");
@@ -50,8 +52,8 @@ namespace Arpeggio
             float t = Time.time;
             if (bigNote != null)
             {
-                bigNote.localRotation = Quaternion.Euler(0f, Mathf.Sin(t * 1.3f) * 35f, 0f);
-                bigNote.localScale = Vector3.one * (1.5f + Mathf.Sin(t * 3f) * 0.12f);
+                float p = _song.Progress; bigNote.localRotation = Quaternion.Euler(0f, Mathf.Sin(t * 1.3f) * 35f + p * p * 540f, 0f); bigNote.position = Vector3.Lerp(_home, _song.Above, _song.Lift);
+                bigNote.localScale = Vector3.one * ((Mathf.Lerp(1.5f, 0.9f, _song.Lift) + Mathf.Sin(t * 3f) * 0.12f) * _song.Size);
             }
             for (int i = 0; i < ghostNotes.Length; i++) // a wave that runs across the water: this is the way
                 ghostNotes[i].localScale = Vector3.one * (0.55f + 0.45f * Mathf.Max(0f, Mathf.Sin(t * 2.6f - i * 0.9f)));
@@ -59,8 +61,7 @@ namespace Arpeggio
 
         private void OnTriggerEnter(Collider other)
         {
-            if (!_raised && other.TryGetComponent<SamuraiCatController>(out var cat))
-                cat.SetNearbyInteractable(this, Taught ? "Press [E] to play *Do*" : "*Master Toma* knows this song. Speak with him first.");
+            if (!_raised && !Taught && other.TryGetComponent<SamuraiCatController>(out var cat)) cat.SetNearbyInteractable(this, "*Master Toker* knows this song. Speak with him first.");
         }
 
         private void OnTriggerExit(Collider other)
@@ -68,14 +69,15 @@ namespace Arpeggio
             if (other.TryGetComponent<SamuraiCatController>(out var cat)) cat.ClearNearbyInteractable(this);
         }
 
-        public void Interact(SamuraiCatController player)
+        public void Interact(SamuraiCatController player) { } // only a held button plays Do
+
+        private void Play()
         {
-            if (_raised || !Taught) return;
+            if (_raised) return; var player = GameManager.Instance.Player;
             _raised = true;
             ArpeggioSession.SetFlag(Flag);
             Quests.Signal("do_played");
             OpenShore();
-            ArpeggioMusicManager.Instance?.PlayNoteTone(NoteId.Do, 1f);
             player.ClearNearbyInteractable(this);
             GameFeelManager.Instance?.SpawnSoundRing(player.transform.position + Vector3.up, new Color(1f, 0.88f, 0.45f), 5f, 0.7f);
             GameManager.Instance?.ShowSubtleToast("The stones remember Do.", 3f);

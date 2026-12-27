@@ -143,7 +143,8 @@ namespace Arpeggio
             Heading(page, "Credits", "Everyone who lent the valley a voice.");
             (string what, string who)[] lines =
             {
-                ("A game by", "Group 6, SENG216"),
+                ("Game design, story and development", "Semih Utku Canverdi  and  Elif Beliz Özçimen"),
+                ("Made for", "SENG216, Group 6"),
                 ("Lullaby, \"Valley Nocturne\"", "Elif Beliz Özçimen, made with OpenAI Codex.  Rendered with FluidSynth and the TimGM6mb soundfont"),
                 ("Region themes and sound effects", "Composed in code for this game with a generative AI tool"),
                 ("3D nature models", "Quaternius, CC0"),
@@ -151,7 +152,7 @@ namespace Arpeggio
             };
             for (int i = 0; i < lines.Length; i++)
             {
-                float y = 215f - i * 104f; UiKit.Label("What", page, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(1500f, 32f), lines[i].what, 24, UiKit.Gold);
+                float y = 225f - i * 96f; UiKit.Label("What", page, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(1500f, 32f), lines[i].what, 24, UiKit.Gold);
                 UiKit.Label("Who", page, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 38f), new Vector2(1500f, 42f), lines[i].who, 31, UiKit.Ivory);
             }
             var m = MenuList.Make(page, new Vector2(0.5f, 0f), new Vector2(0f, 96f), 34, 60f, false); m.Add(() => "Back", _ => back()); m.Back = back;
@@ -160,8 +161,8 @@ namespace Arpeggio
         public static void BuildSettings(Transform page, Action back)
         {
             Heading(page, "Settings", "Tune it until it feels right."); string Bar(float v) { int n = Mathf.RoundToInt(v * 10f); return "<color=#FFC24D>" + new string('|', n) + "</color><color=#8890A860>" + new string('|', 10 - n) + "</color>"; }
-            var m = MenuList.Make(page, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), 36, 76f, false); m.Back = back; float Step(float v, int d) => Mathf.Clamp01(Mathf.Round((v + d * 0.1f) * 10f) / 10f);
-            m.Add(() => $"Music     {Bar(GameSettings.Music)}", d => GameSettings.Music = Step(GameSettings.Music, d), true).Add(() => $"Effects     {Bar(GameSettings.Effects)}", d => { GameSettings.Effects = Step(GameSettings.Effects, d); ArpeggioMusicManager.Instance?.PlayCrit(); }, true)
+            var m = MenuList.Make(page, new Vector2(0.5f, 0.5f), new Vector2(0f, 190f), 36, 72f, false); m.Back = back; float Step(float v, int d) => Mathf.Clamp01(Mathf.Round((v + d * 0.1f) * 10f) / 10f);
+            m.Add(() => $"Language / Dil     {(Lang.Turkish ? "Türkçe" : "English")}", _ => Lang.Turkish = !Lang.Turkish, true).Add(() => $"Music     {Bar(GameSettings.Music)}", d => GameSettings.Music = Step(GameSettings.Music, d), true).Add(() => $"Effects     {Bar(GameSettings.Effects)}", d => { GameSettings.Effects = Step(GameSettings.Effects, d); ArpeggioMusicManager.Instance?.PlayCrit(); }, true)
              .Add(() => $"Screen shake     {(GameSettings.Shake ? "On" : "Off")}", _ => GameSettings.Shake = !GameSettings.Shake, true).Add(() => $"Controller vibration     {(GameSettings.Vibration ? "On" : "Off")}", _ => { GameSettings.Vibration = !GameSettings.Vibration; GameInput.Rumble(0.5f, 0.5f, 0.25f); }, true).Add(() => $"Display     {(Screen.fullScreen ? "Fullscreen" : "Window")}", _ => GameSettings.ToggleFullscreen(), true).Add(() => "Back", _ => back());
         }
 
@@ -197,7 +198,7 @@ namespace Arpeggio
         // ------------------------------------------------------------ dojo
         private void BuildDojo()
         {
-            var mid = new Vector2(0.5f, 0.5f); UiKit.Label("H", _page, new Vector2(0f, 1f), new Vector2(430f, -104f), new Vector2(700f, 70f), "Master Toma's Lessons", 48, UiKit.Ivory, TextAnchor.MiddleLeft, true); UiKit.Picture("Rule", _page, new Vector2(0f, 1f), new Vector2(330f, -146f), new Vector2(500f, 3f), ProceduralUiIcons.SoftGlow, UiKit.Gold);
+            var mid = new Vector2(0.5f, 0.5f); UiKit.Label("H", _page, new Vector2(0f, 1f), new Vector2(430f, -104f), new Vector2(700f, 70f), "Master Toker's Lessons", 48, UiKit.Ivory, TextAnchor.MiddleLeft, true); UiKit.Picture("Rule", _page, new Vector2(0f, 1f), new Vector2(330f, -146f), new Vector2(500f, 3f), ProceduralUiIcons.SoftGlow, UiKit.Gold);
             UiKit.Picture("PurseGlow", _page, new Vector2(1f, 1f), new Vector2(-150f, -92f), Vector2.one * 150f, ProceduralUiIcons.SoftGlow, new Color(1f, 0.52f, 0.12f, 0.6f)); UiKit.Picture("Purse", _page, new Vector2(1f, 1f), new Vector2(-150f, -92f), Vector2.one * 62f, ProceduralUiIcons.EchoGlyph, UiKit.Gold); _purse = UiKit.Label("PurseText", _page, new Vector2(1f, 1f), new Vector2(-150f, -150f), new Vector2(200f, 44f), "", 38, UiKit.Gold);
             for (int i = 0; i < Technique.All.Length; i++)
             {

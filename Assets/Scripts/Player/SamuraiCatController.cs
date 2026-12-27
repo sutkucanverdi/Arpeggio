@@ -137,6 +137,7 @@ namespace Arpeggio
                 return;
 
             TickTimers();
+            if (Listening) { _verticalVel = _currentHorizVel = 0f; return; }
             if (_carrier != null)
             {
                 transform.position = _carrier.position;
@@ -207,7 +208,7 @@ namespace Arpeggio
 
             if (_isDashing)
             {
-                _dashTimer -= dt;
+                _dashTimer -= dt; IsGliding = false;
                 _currentHorizVel = _facingSign * dashSpeed; if (dt > 0f) GameFeelManager.Instance?.Streak(transform.position + Vector3.up * 0.9f, _facingSign, new Color(0.50f, 0.92f, 1f));
                 _cc.Move(new Vector3(_currentHorizVel, 0f, 0f) * dt);
                 LockZ();
@@ -226,7 +227,7 @@ namespace Arpeggio
             Quaternion targetRot = Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 18f);
 
-            bool grounded = _cc.isGrounded;
+            bool grounded = _cc.isGrounded; TickGlide(grounded, dt);
             if (grounded)
             {
                 if (!_wasGrounded)
@@ -248,7 +249,8 @@ namespace Arpeggio
                 _platform = null;
                 if (_verticalVel <= 0f) _launched = false;
                 float gMult = _verticalVel < 0f ? fallGravityMultiplier : (!jumpHeld && !_launched ? 1.85f : 1f);
-                _verticalVel = Mathf.Max(_verticalVel - -gravity * gMult * dt, -FallLimit);
+                if (IsGliding && _verticalVel < -GlideFall) _verticalVel = Mathf.MoveTowards(_verticalVel, -GlideFall, 90f * dt); // the hat catches the air
+                else _verticalVel = Mathf.Max(_verticalVel - -gravity * gMult * dt, IsGliding ? -GlideFall : -FallLimit);
             }
             _wasGrounded = grounded;
 
@@ -347,7 +349,7 @@ namespace Arpeggio
 
         public void BeginCarried(Transform seat)
         {
-            EndClimb();
+            EndClimb(); CloseHat();
             _carrier = seat;
             _isDashing = false;
             _verticalVel = 0f;
@@ -627,6 +629,9 @@ namespace Arpeggio
             if (transform.position.y < _lastSafePos.y - maxFallBelowSafe && !IsClimbing && !HasAnythingBelow()) HazardRespawn();
         }
 
+        /// <summary>The cat stands still and hears a voice. Nothing can hurt it meanwhile.</summary>
+        public bool Listening { get; set; }
+
         public void SetNearbyInteractable(IInteractable interactable, string prompt)
         {
             _nearbyInteractable = interactable;
@@ -703,7 +708,7 @@ namespace Arpeggio
             EnergyCells = Mathf.Clamp(targetEnergy, 0, MaxEnergyCells);
             _invulnTimer = 0.75f;
             _isDashing = false;
-            _carrier = null; EndClimb(); _leapTime = 0f;
+            _carrier = null; EndClimb(); CloseHat(); _leapTime = 0f;
             _platform = null;
             _verticalVel = 0f;
             _currentHorizVel = 0f;
@@ -748,7 +753,7 @@ namespace Arpeggio
 
         public void TakeDamage(int amount, bool bypassInvuln = false)
         {
-            if (!bypassInvuln && _invulnTimer > 0f) return;
+            if (!bypassInvuln && _invulnTimer > 0f || Listening) return;
 
             LifeCells = Mathf.Max(0, LifeCells - amount);
             _invulnTimer = invulnDuration;

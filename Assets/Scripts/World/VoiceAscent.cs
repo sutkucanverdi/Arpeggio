@@ -31,6 +31,8 @@ namespace Arpeggio
         public static string Flag(int i) => "voice_bell_" + i;
         public int Rung { get { int n = 0; for (int i = 0; i < steps.Length; i++) if (ArpeggioSession.HasFlag(Flag(i))) n++; return n; } }
         public Step[] Steps => steps;
+        /// <summary>The cat stands in the arena and the way back is shut.</summary>
+        public bool Arrived => _done;
 
         public void Configure(Step[] list, Vector3 from, Collider door) { steps = list; start = from; arenaDoor = door; }
 

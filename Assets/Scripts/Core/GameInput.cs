@@ -96,11 +96,17 @@ namespace Arpeggio
         }
         /// <summary>Letting go of a wall: only the jump button, because W climbs.</summary>
         public static bool LeapDown => Down(Kb?.spaceKey) || Down(Pad?.buttonSouth);
+        /// <summary>Holds the straw hat up as a parachute for as long as it is held.</summary>
+        public static bool GlideHeld => Held(Kb?.fKey) || Held(Pad?.leftTrigger);
+        /// <summary>Calls Do, the little note that knows the way.</summary>
+        public static bool GuideDown => Down(Kb?.gKey) || Down(Pad?.rightStickButton);
         public static bool SlashDown => Down(Ms?.leftButton) || Down(Kb?.jKey) || Down(Pad?.buttonWest);
         public static bool ArcDown => Down(Ms?.rightButton) || Down(Kb?.kKey) || Down(Pad?.buttonEast);
         public static bool DashDown => Down(Kb?.leftShiftKey) || Down(Kb?.rightShiftKey) || Down(Kb?.lKey) || Down(Pad?.rightTrigger);
         public static bool SmashDown => Down(Kb?.qKey) || Down(Pad?.rightShoulder);
         public static bool UseDown => Down(Kb?.eKey) || Down(Pad?.buttonNorth);
+        /// <summary>Listening to a voice: the same button, for as long as it is held.</summary>
+        public static bool UseHeld => Held(Kb?.eKey) || Held(Pad?.buttonNorth);
         public static bool PauseDown => Down(Kb?.escapeKey) || Down(Pad?.startButton);
         public static bool MapDown => Down(Kb?.mKey) || Down(Kb?.tabKey) || Down(Pad?.selectButton);
         public static bool JournalDown => Down(Kb?.nKey) || Down(Pad?.leftShoulder);
@@ -162,7 +168,7 @@ namespace Arpeggio
         private static readonly Dictionary<string, string> PadNames = new Dictionary<string, string>
         {
             { "Space", "A" }, { "SPACE", "A" }, { "J", "X" }, { "LMB / J", "X" }, { "K", "B" }, { "RMB / K", "B" }, { "L", "RT" }, { "Shift / L", "RT" }, { "Q", "RB" }, { "E", "Y" },
-            { "M", "View" }, { "N", "LB" }, { "Esc", "Menu" }, { "Enter", "A" }, { "R", "Y" }, { "C", "X" }
+            { "M", "View" }, { "N", "LB" }, { "Esc", "Menu" }, { "Enter", "A" }, { "R", "Y" }, { "C", "X" }, { "F", "LT" }, { "G", "RS" }
         };
 
         public static string Name(string token)

@@ -356,7 +356,7 @@ namespace Arpeggio.Editor
         private static readonly Color DarkWood = Rgb(0.24f, 0.15f, 0.13f), Wood = Rgb(0.46f, 0.30f, 0.21f), Plaster = Rgb(0.84f, 0.76f, 0.68f), Paper = Rgb(1.0f, 0.74f, 0.40f);
 
         /// <summary>Curved tiled roof with its ridge along x at y = 0.</summary>
-        private static void TiledRoof(MeshPen pen, float width, float reach, float drop, Color tile, Color tileDark)
+        private static void TiledRoof(MeshPen pen, float width, float reach, float drop, Color tile, Color tileDark, bool closed = false)
         {
             float half = width * 0.5f; int cols = Mathf.CeilToInt(width / 0.15f); const int rows = 9;
             Vector3 P(float x, float s, float side)
@@ -387,6 +387,17 @@ namespace Arpeggio.Editor
                 var eave = new List<Vector3>(); for (int i = 0; i <= 14; i++) eave.Add(P(Mathf.Lerp(-half, half, i / 14f), 1f, side) + Vector3.down * 0.07f);
                 pen.Tube(eave, _ => 0.10f, 6);
                 if (side < 0) for (float x = -half + 0.4f; x < half; x += 0.62f) pen.Box(P(x, 0.93f, side) + new Vector3(0f, -0.20f, 0.16f), new Vector3(0.10f, 0.12f, 0.75f));
+            }
+            if (closed) for (int side = -1; side <= 1; side += 2) // seen from its ends too: an underside, boards on the rims and a plastered gable
+            {
+                Vector3 In(float x, float s, float down) => P(x, s, side) + Vector3.down * down; pen.Ink(DarkWood * 1.25f);
+                for (int i = 0; i < 12; i++) for (int k = 0; k < rows; k++) { float a = Mathf.Lerp(-half, half, i / 12f), b = Mathf.Lerp(-half, half, (i + 1) / 12f), s = k / (float)rows, t = (k + 1f) / rows; pen.Face(In(a, s, 0.10f), In(b, s, 0.10f), In(b, t, 0.10f), In(a, t, 0.10f), new Vector3(0f, -0.8f, -side * 0.6f).normalized); }
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    var rim = new List<Vector3>(); for (int k = 0; k <= rows; k++) rim.Add(In(sx * half, k / (float)rows, 0.05f)); pen.Ink(DarkWood); pen.Tube(rim, _ => 0.13f, 8); pen.Ink(Plaster); float gx = sx * (half - 0.42f);
+                    for (int k = 0; k < rows; k++) { float s = k / (float)rows, t = (k + 1f) / rows; Vector3 a = In(gx, s, 0.08f), b = In(gx, t, 0.08f); if (Mathf.Abs(b.z) > 1.15f) break; var c = new Vector3(gx, -drop - 0.12f, b.z); var d = new Vector3(gx, -drop - 0.12f, a.z); pen.Face(a, b, c, d, Vector3.right * sx); }
+                    pen.Face(In(gx, 0f, 0.08f), new Vector3(gx, -0.08f, 0f), new Vector3(gx, -drop - 0.12f, 0f), new Vector3(gx, -drop - 0.12f, side * 0.42f), Vector3.right * sx);
+                }
             }
             // Ridge beam the cat runs on
             pen.Ink(tileDark * 0.9f); pen.Box(new Vector3(0f, -0.10f, 0f), new Vector3(width + 0.1f, 0.34f, 1.0f), 0.10f);
@@ -775,6 +786,31 @@ namespace Arpeggio.Editor
             foreach (float x in new[] { -1.75f, 1.75f }) pen.Rod(new Vector3(x * 1.12f, -drop - 1f, 0.9f), new Vector3(x, 1.5f, 0.9f), 0.17f, 0.14f, 10);
             pen.Box(new Vector3(0f, 1.42f, 0.9f), new Vector3(4.4f, 0.24f, 0.24f), 0.04f); pen.Ink(DarkWood); pen.Box(new Vector3(0f, 1.32f, 0.45f), new Vector3(0.26f, 0.2f, 1.4f), 0.03f);
             var keep = pen.M; pen.M = Matrix4x4.Translate(new Vector3(0f, 2.25f, 0.7f)); TiledRoof(pen, 5.0f, 1.7f, 0.85f, Rgb(0.26f, 0.40f, 0.44f), Rgb(0.15f, 0.24f, 0.28f)); pen.M = keep;
+            return pen;
+        });
+
+        /// <summary>The gate to the arena. The way through it runs along x, so it is seen from its gable side.</summary>
+        public static Mesh ArenaGateFrame => Get("ArenaGateFrame", () =>
+        {
+            var pen = new MeshPen(); Color red = Rgb(0.80f, 0.23f, 0.17f), black = Rgb(0.17f, 0.13f, 0.16f), stone = Rgb(0.56f, 0.54f, 0.66f);
+            pen.Ink(stone); pen.Box(new Vector3(0f, -0.10f, 0.15f), new Vector3(0.75f, 0.30f, 4.9f), 0.05f);
+            foreach (float z in new[] { -2.2f, 2.5f })
+            {
+                pen.Ink(stone); pen.Box(new Vector3(0f, 0.0f, z), new Vector3(0.80f, 0.70f, 0.72f), 0.07f); pen.Ink(red); pen.Rod(new Vector3(0f, 0.2f, z), new Vector3(0f, 5.4f, z), 0.20f, 0.17f, 14);
+                pen.Ink(black); pen.Rod(new Vector3(0f, 0.3f, z), new Vector3(0f, 0.95f, z), 0.24f, 0.24f, 14); pen.Ink(Rgb(1f, 0.78f, 0.34f)); pen.Rod(new Vector3(0f, 4.78f, z), new Vector3(0f, 4.88f, z), 0.22f, 0.22f, 14);
+                pen.Ink(red); pen.Box(new Vector3(0f, 5.15f, z), new Vector3(1.9f, 0.22f, 0.24f), 0.04f);
+            }
+            pen.Ink(red); pen.Box(new Vector3(0f, 5.0f, 0.15f), new Vector3(0.28f, 0.34f, 5.5f), 0.04f); pen.Ink(DarkWood); pen.Box(new Vector3(0f, 5.42f, 0.15f), new Vector3(0.24f, 0.26f, 5.9f), 0.04f);
+            var keep = pen.M; pen.M = Matrix4x4.TRS(new Vector3(0f, 6.35f, 0.15f), Quaternion.Euler(0f, 90f, 0f), Vector3.one); TiledRoof(pen, 6.4f, 1.75f, 0.85f, Rgb(0.26f, 0.40f, 0.44f), Rgb(0.15f, 0.24f, 0.28f), true); pen.M = keep;
+            return pen;
+        });
+
+        /// <summary>Half of the gate: planks from its hinge at 0 towards -z, 2.1 wide.</summary>
+        public static Mesh ArenaGateLeaf => Get("ArenaGateLeaf", () =>
+        {
+            var pen = new MeshPen(); const float wide = 2.1f, tall = 4.62f; const int n = 5;
+            for (int i = 0; i < n; i++) { pen.Ink(MeshPen.Mix(Wood, DarkWood, 0.15f + 0.28f * (i % 2))); pen.Box(new Vector3(0f, 0.12f + tall * 0.5f, -(i + 0.5f) * wide / n), new Vector3(0.10f, tall, wide / n - 0.025f), 0.012f); }
+            foreach (float y in new[] { 0.62f, 2.4f, 4.2f }) { pen.Ink(Rgb(0.20f, 0.17f, 0.22f)); pen.Box(new Vector3(0f, y, -wide * 0.5f), new Vector3(0.15f, 0.22f, wide - 0.04f), 0.02f); pen.Ink(Rgb(1f, 0.78f, 0.34f)); for (int i = 0; i < n; i++) foreach (float s in new[] { -1f, 1f }) pen.Ellipsoid(new Vector3(s * 0.075f, y, -(i + 0.5f) * wide / n), new Vector3(0.035f, 0.055f, 0.055f), 8, 6); }
             return pen;
         });
 

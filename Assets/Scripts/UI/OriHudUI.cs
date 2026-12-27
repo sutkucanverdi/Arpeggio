@@ -34,7 +34,7 @@ namespace Arpeggio
         private readonly Cell[] _life = new Cell[MaxCells], _energy = new Cell[MaxCells]; private Image _pain; private float _painNow, _bossShown = 1f, _bossPop, _bossHold; private int _lifeWas = -1, _energyWas = -1;
         private GameObject _boss; private RectTransform _bossBar; private Image _bossFill, _bossGhost, _bossTip, _bossLineBand, _toastBand; private readonly Image[] _armor = new Image[2]; private KeyLine _bossLine; private Text _toast, _echo, _zoneTitle, _zoneLine, _questKind, _questTitle, _questGoal;
         private Image _echoOrb; private KeyLine _top, _catKey; private RectTransform _catKeyRt, _questRt;
-        private string _prompt = "", _hint = ""; private CanvasGroup _toastFade; private float _toastTime, _zoneAge = 99f, _questAge = 99f, _echoShown, _echoPulse;
+        private string _prompt = "", _hint = ""; private CanvasGroup _toastFade; private float _toastTime, _zoneAge = 99f, _questAge = 99f, _echoShown, _echoPulse, _calm = 1f;
 
         private static readonly NoteId[] Scale = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La };
         private static readonly Color Life = new Color(1f, 0.66f, 0.32f), Energy = new Color(0.40f, 0.86f, 1f);
@@ -177,8 +177,9 @@ namespace Arpeggio
         {
             var gm = GameManager.Instance; if (gm == null) return; float dt = Time.unscaledDeltaTime;
             _group.alpha = Mathf.MoveTowards(_group.alpha, gm.IsGameplayActive ? 1f : 0f, dt * 5f);
-            _topGroup.alpha = Mathf.MoveTowards(_topGroup.alpha, (_prompt.Length > 0 || _hint.Length > 0) && !_boss.activeSelf ? 1f : 0f, dt * 6f);
-            if (_toastTime > 0f) _toastTime -= dt; float ta = Mathf.Clamp01(_toastTime / 0.5f); _toastFade.alpha = ta; _toastBand.color = new Color(0f, 0f, 0.03f, 0.80f * ta); // the group also fades the gold words
+            _calm = Mathf.MoveTowards(_calm, gm.Player != null && gm.Player.Listening ? 0f : 1f, dt * 4f); // while a voice sings, words wait
+            _topGroup.alpha = Mathf.MoveTowards(_topGroup.alpha, _calm > 0.99f && (_prompt.Length > 0 || _hint.Length > 0) && !_boss.activeSelf ? 1f : 0f, dt * 6f);
+            if (_toastTime > 0f) _toastTime -= dt; float ta = Mathf.Clamp01(_toastTime / 0.5f) * _calm; _toastFade.alpha = ta; _toastBand.color = new Color(0f, 0f, 0.03f, 0.80f * ta); // the group also fades the gold words
             // Down to the last bead: it beats like a heart, and so does the edge of the screen.
             var cat = gm.Player; bool last = cat != null && cat.LifeCells == 1 && cat.MaxLifeCells > 1; float h = Time.unscaledTime % 0.75f, beat = last ? Mathf.Exp(-h * 9f) + 0.6f * (h > 0.19f ? Mathf.Exp(-(h - 0.19f) * 9f) : 0f) : 0f;
             Hang(dt, beat);
@@ -189,8 +190,8 @@ namespace Arpeggio
                 _bossShown = want > _bossShown ? want : Mathf.MoveTowards(_bossShown, want, dt * 1.6f); _bossFill.fillAmount = _bossShown; _bossPop = Mathf.MoveTowards(_bossPop, 0f, dt * 4.5f); if ((_bossHold -= dt) < 0f) _bossGhost.fillAmount = Mathf.Max(_bossShown, Mathf.MoveTowards(_bossGhost.fillAmount, _bossShown, dt * 0.22f));
                 _bossBar.localScale = new Vector3(1f + _bossPop * 0.012f, 1f + _bossPop * 0.22f, 1f); _bossTip.rectTransform.anchoredPosition = new Vector2(-346f + 692f * _bossShown, 0f); var tip = Color.Lerp(_bossFill.color, Color.white, 0.6f); tip.a = _bossShown > 0.01f && _bossShown < 0.995f ? 0.55f + 0.45f * _bossPop : 0f; _bossTip.color = tip;
             }
-            _zoneAge += dt; _zoneGroup.alpha = UiKit.Ease(_zoneAge / 0.9f) * UiKit.Ease((5f - _zoneAge) / 1.2f);
-            Road(gm, dt); _questAge += dt; float qa = UiKit.Ease(_questAge / 0.4f) * UiKit.Ease((5.4f - _questAge) / 0.7f); _questGroup.alpha = qa; _questRt.anchoredPosition = new Vector2(-300f + (1f - qa) * 90f, 0f);
+            _zoneAge += dt; _zoneGroup.alpha = UiKit.Ease(_zoneAge / 0.9f) * UiKit.Ease((5f - _zoneAge) / 1.2f) * _calm;
+            Road(gm, dt); _questAge += dt; float qa = UiKit.Ease(_questAge / 0.4f) * UiKit.Ease((5.4f - _questAge) / 0.7f) * _calm; _questGroup.alpha = qa; _questRt.anchoredPosition = new Vector2(-300f + (1f - qa) * 90f, 0f);
 
             if (!Mathf.Approximately(_echoShown, ArpeggioSession.Echoes)) { _echoShown = Mathf.MoveTowards(_echoShown, ArpeggioSession.Echoes, dt * Mathf.Max(30f, Mathf.Abs(ArpeggioSession.Echoes - _echoShown) * 5f)); _echoPulse = 1f; }
             _echoPulse = Mathf.MoveTowards(_echoPulse, 0f, dt * 2.5f); _echo.text = Mathf.RoundToInt(_echoShown).ToString();

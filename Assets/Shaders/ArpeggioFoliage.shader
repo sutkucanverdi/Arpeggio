@@ -23,9 +23,17 @@ Shader "Arpeggio/Foliage"
             half4 _BaseColor, _ShadeColor;
             half _Cutoff, _Wind, _Translucency, _FogAmount;
         CBUFFER_END
+        float4 _ArpWinds[4]; // rising winds near the camera: x, foot, top, reach
         float3 Sway(float3 ws, half weight)
         {
             float t = _Time.y;
+            for (int k = 0; k < 4; k++)
+            {
+                float4 w = _ArpWinds[k]; if (w.w <= 0.0) continue;
+                float dx = ws.x - w.x, pull = exp(-dx * dx / (w.w * w.w)) * smoothstep(w.y - 2.0, w.y + 1.5, ws.y) * (1.0 - smoothstep(w.z, w.z + 4.0, ws.y)) * exp(-max(0.0, ws.z - 3.0) * 0.10) * weight;
+                ws.y += pull * (0.62 + 0.20 * sin(t * 6.5 + ws.x * 1.7 - ws.y * 1.9));
+                ws.x -= clamp(dx, -1.0, 1.0) * pull * 0.45 - pull * 0.12 * sin(t * 8.3 - ws.y * 1.3 + ws.x);
+            }
             float gust = sin(t * 0.7 + ws.x * 0.12) * 0.5 + 0.5;
             ws.x += (sin(t * 1.7 + ws.x * 0.55 + ws.y * 0.4) * 0.6 + sin(t * 3.9 + ws.x * 1.9 + ws.z) * 0.22) * weight * _Wind * (0.45 + gust);
             ws.y += sin(t * 2.6 + ws.x * 1.3 + ws.z * 0.8) * weight * _Wind * 0.22;

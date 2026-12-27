@@ -56,6 +56,22 @@ namespace Arpeggio.Editor
             for (float h = 2f; h < height; h += 9f) Lamp(new Vector3(0f, h, -0.8f), tint, 8f, 2.2f, vis.transform); go.AddComponent<WindColumn>().Configure(speed, new Vector2(width, height), flag, ability, vis, tint);
         }
 
+        /// <summary>Small golden echoes that lead along a way.</summary>
+        private static void Trail(string id, params Vector2[] points) { var go = new GameObject("EchoTrail"); go.transform.SetParent(_valley, false); go.AddComponent<EchoTrail>().Configure(id, points); }
+
+        /// <summary>A leaning pole with cloth at its tip, for the edge of a deck beside a wind.</summary>
+        private static void Streamer(float x, float y, float z, Vector2 tip, float cloth)
+        {
+            Vector3 t = new Vector3(tip.x - x, tip.y - y, 0f); var pole = Place(ValleyMeshes.Get($"StreamerPole_{t.x:F1}_{t.y:F1}", () => { var pen = new MeshPen(); pen.Ink(MeshPen.Rgb(0.62f, 0.44f, 0.20f)); pen.Rod(new Vector3(0f, -0.12f, 0f), t, 0.085f, 0.055f, 10); foreach (float k in new[] { 0.33f, 0.66f }) { pen.Ink(MeshPen.Rgb(0.46f, 0.30f, 0.13f)); pen.Rod(t * (k - 0.012f), t * (k + 0.012f), 0.088f, 0.088f, 10); } pen.Ink(MeshPen.Rgb(0.86f, 0.12f, 0.14f)); pen.Ellipsoid(t, new Vector3(0.10f, 0.10f, 0.10f), 12, 8); return pen; }), _vm["Prop"], new Vector3(x, y, z)); pole.name = "WindStreamer";
+            pole.AddComponent<WindStreamer>().Configure(_vm["Prop"], t, cloth);
+        }
+
+        /// <summary>Do waits here until the cat has been lost for a while or calls, and then flies ahead step by step.</summary>
+        private static void Guide(Rect area, NoteId goal, params DoGuide.Step[] steps)
+        {
+            var go = new GameObject("DoGuide"); go.transform.SetParent(_valley, false); var b = new GameObject("Do"); b.transform.SetParent(go.transform, false); Lamp(new Vector3(0f, 0f, -0.8f), C(1f, 0.74f, 0.32f), 6f, 2.4f, b.transform); go.AddComponent<DoGuide>().Configure(area, goal, b.transform, steps);
+        }
+
         private static void Heart(Mesh mesh, float x, float y, float scale, string flag, string title, string line, int pitch, Color tint, Light[] wakes)
         {
             var go = new GameObject("HeartBell"); go.transform.SetParent(_valley, false); go.transform.localPosition = new Vector3(x, y, 0f); var s = go.AddComponent<SphereCollider>(); s.isTrigger = true; s.radius = 1.7f;
@@ -259,15 +275,20 @@ namespace Arpeggio.Editor
             Hint(395f, 407f, 18f, "This hole is *safe*. Drop in: the caves below keep a *new skill*, and the wind brings you back up.", "", -1); Hint(373.4f, 380f, -27f, "Too dark to cross. Strike the *crystal* with [J] and run while it sings."); Hint(425f, 431f, -22f, "The round gate keeps an old biwa. Learn its *skill* with [E].", "", (int)AbilityType.SpiritArc, "The round gate keeps an old biwa. Learn its *skill* with [E]."); Hint(424f, 440f, -22f, "The way back is behind water. Send a *Spirit Arc* at the high bell with [K].", "cave_bell", (int)AbilityType.SpiritArc, ""); Hint(395f, 406f, -22f, "The wind has woken in the well. Step in and *ride it up*.", "bell_2", (int)AbilityType.SpiritArc, "");
         }
 
+        private static DoGuide.Step S(DoGuide.Kind k, float fx, float fy, float tx, float ty, float x, float y, int g = 0) => new DoGuide.Step(k, fx, fy, tx, ty, x, y, g);
+
         private static void BuildCrown(Transform root, Mesh crystal, Dictionary<string, Material> mats)
         {
             const SanctuaryZone B = SanctuaryZone.BambooCrown;
-            ClimbPole(680.4f, 26.2f, 10.4f, 0, 0.45f); Deck(671.5f, 34f, 9f, B); ClimbPole(664.6f, 34f, 11f, 0, 0.6f, 8f); Deck(673.5f, 42.6f, 10f, B); BeatStep(683f, 44.8f, 0, B); BeatStep(679f, 47.1f, 1, B); BeatStep(683.2f, 49.4f, 0, B); Deck(674.5f, 51.6f, 11f, B); Wind(665.6f, 49f, 5f, 15.5f, 15f, "", -1, C(0.70f, 1f, 0.60f)); Deck(675f, 61f, 12f, B); Way(664f, 668f, 60f, B);
+            ClimbPole(680.4f, 26.2f, 10.4f, 0, 0.45f); Deck(671.5f, 34f, 9f, B); ClimbPole(664.6f, 34f, 11f, 0, 0.6f, 8f); Deck(673.5f, 42.6f, 10f, B); BeatStep(683f, 44.8f, 0, B); BeatStep(679f, 47.1f, 1, B); BeatStep(683.2f, 49.4f, 0, B); Deck(674.5f, 51.6f, 11f, B); Wind(665.6f, 49f, 5.6f, 15.5f, 15f, "", -1, C(0.70f, 1f, 0.60f)); Deck(675f, 61f, 12f, B); Way(664f, 668f, 60f, B);
             BuildBeastEnemy(root, new Vector3(670f, 34f, 0f), EnemyArchetype.FerretNinja, mats); BuildBeastEnemy(root, new Vector3(675f, 42.6f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(671.5f, 51.6f, 0f), EnemyArchetype.WolfArcher, mats); GoldString(659.5f, 45.2f, 3); Deck(659.5f, 43f, 4f, B);
             Voice(NoteId.Sol, 677f, 61f, false, "", 687.4f, 25f, 46f); Wind(684f, 26f, 4.6f, 38f, -8f, "", -1, C(0.8f, 1f, 0.6f));
             for (int i = 0; i < 16; i++) { float x = 657f + i * 2.7f, z = 6.5f + i * 5 % 7, y = x < 664f || z > 7f ? 10f : 24f; Bamboo(x, y + i % 3 * 2f, z, i, (y < 20f ? 3.0f : 2.2f) + i % 4 * 0.35f); } foreach (float x in new[] { 670.2f, 675.6f }) Place(ValleyMeshes.ClimbPoleStem(35f), _vm["Prop"], new Vector3(x, 25.7f, 2.3f)); // they carry all four decks and end under the highest
             for (float y = 34f; y < 64f; y += 9f) { MistSheet(_looks[SanctuaryZone.BambooPass].mist, 674f, y, 11f, 52f, 16f); MistSheet(_vm["ShaftWarm"], 670f, y + 6f, 6f, 6f, 26f, 22f); Lamp(new Vector3(674f, y + 3f, -2.2f), C(0.90f, 1f, 0.56f), 13f, 4f); }
-            Hint(676f, 683f, 26f, "The voice sings in the *crown* of the bamboo. Climb with [W|LS] and leap with [Space|A]."); Hint(669f, 680f, 51.5f, "The wind still blows on the left. Step in and *ride it up*.");
+            Guide(new Rect(656f, 23f, 34f, 50f), NoteId.Sol, S(DoGuide.Kind.Go, 672f, 26f, 676f, 28f, 678.6f, 26.2f), S(DoGuide.Kind.Climb, 680.4f, 26.4f, 680.4f, 34.6f, 673.6f, 34f), S(DoGuide.Kind.Climb, 664.6f, 34f, 664.6f, 43.2f, 671f, 42.6f), S(DoGuide.Kind.Drum, 677.4f, 42.6f, 680f, 47f, 683f, 44.8f, 0), S(DoGuide.Kind.Drum, 683f, 44.8f, 681f, 49f, 679f, 47.1f, 1), S(DoGuide.Kind.Drum, 679f, 47.1f, 681f, 51f, 683.2f, 49.4f, 0), S(DoGuide.Kind.Go, 683.2f, 49.4f, 681f, 53.6f, 677.6f, 51.6f), S(DoGuide.Kind.Wind, 665.6f, 50.4f, 665.6f, 62.6f, 671.6f, 61f), S(DoGuide.Kind.Go, 671.6f, 61f, 674f, 63f, 677f, 61f), S(DoGuide.Kind.Fall, 684f, 61f, 684f, 50f, 686f, 26.2f));
+            Hint(676f, 683f, 26f, "The voice sings in the *crown* of the bamboo."); // the pole, the cloth and the echoes say the rest
+            Deck(663.6f, 49.3f, 8f, B); Place(ValleyMeshes.ClimbPoleStem(23.2f), _vm["Prop"], new Vector3(661.6f, 25.7f, 2.3f)); Streamer(669.7f, 51.6f, 0.75f, new Vector2(667.9f, 53.4f), 2.7f); // whoever misses the first wind lands under it
+            Trail("trail_crown_", P(674.6f, 27.4f), P(677.6f, 27.4f), P(680.4f, 28.3f), P(680.4f, 30.3f), P(680.4f, 32.3f), P(680.4f, 34.3f), P(678.2f, 36.9f), P(675.8f, 36.5f), P(664.6f, 36.4f), P(664.6f, 38.4f), P(664.6f, 40.4f), P(664.6f, 42.4f), P(667.2f, 45.0f), P(669.8f, 44.6f), P(680.6f, 46.0f), P(683f, 46.6f), P(681f, 48.9f), P(679f, 48.9f), P(681.2f, 51.2f), P(683.2f, 51.2f), P(680.6f, 53.8f), P(672.4f, 52.9f), P(670.2f, 53.0f), P(665.6f, 52.6f), P(665.6f, 55.0f), P(665.6f, 57.4f), P(665.6f, 59.8f), P(666.4f, 62.4f), P(669.2f, 63.6f), P(671.8f, 62.6f));
         }
 
         private static void BuildMoonWall(Transform root, Mesh crystal, Dictionary<string, Material> mats)

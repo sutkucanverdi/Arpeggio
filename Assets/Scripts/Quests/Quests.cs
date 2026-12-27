@@ -19,13 +19,13 @@ namespace Arpeggio
     {
         public static readonly Quest[] All =
         {
-            new Quest { id = "first_note", title = "The First Note", giver = "Master Toma", count = 1, signal = "do_played", echoes = 40,
+            new Quest { id = "first_note", title = "The First Note", giver = "Master Toker", count = 1, signal = "do_played", echoes = 40,
                 story = "Your master's flute still holds one voice. Play *Do* at the shore and see who remembers it.", goal = "Play Do at the water's edge" },
             new Quest { id = "lanterns", title = "Lanterns for the Lake", giver = "Ponta", count = 4, signal = "lantern", echoes = 90, bonus = "up_energy", bonusText = "+1 Energy",
                 story = "Four of Ponta's lanterns went dark when the flute was stolen. Each one listens for a clear strike.", goal = "Lanterns lit  {0}/{1}" },
             new Quest { id = "letters", title = "Letters Without Songs", giver = "Hane", count = 5, signal = "letter", echoes = 150, bonus = "up_life", bonusText = "+1 Life",
                 story = "Hane dropped five song letters in the storm. Somebody is still waiting for every one of them.", goal = "Letters found  {0}/{1}" },
-            new Quest { id = "raiders", title = "Too Loud, Too Quiet", giver = "Master Toma", count = 8, signal = "raider", echoes = 120, bonus = "up_edge", bonusText = "Sharper Edge",
+            new Quest { id = "raiders", title = "Too Loud, Too Quiet", giver = "Master Toker", count = 8, signal = "raider", echoes = 120, bonus = "up_edge", bonusText = "Sharper Edge",
                 story = "The raiders strike whatever makes a sound. Teach eight of them to listen.", goal = "Raiders defeated  {0}/{1}" },
             new Quest { id = "melody", title = "The Broken Chord", giver = "Old Kame", count = 3, signal = "melody", echoes = 140, bonus = "up_energy", bonusText = "+1 Energy",
                 story = "The singing stones remember one melody. Listen first, then answer them.", goal = "Verses answered  {0}/{1}" },

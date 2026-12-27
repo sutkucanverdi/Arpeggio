@@ -36,7 +36,7 @@ namespace Arpeggio
         private readonly List<Light> _hiddenLights = new List<Light>();
 
         private IEnumerator<float> _film; private Action _done; private bool _leaves, _inWorld, _closing;
-        private float _clock, _next, _hold, _hintTime;
+        private float _clock, _next, _hold, _hintTime; private bool _stale; // a button that was already down when the film began skips nothing
 
         // camera
         private Vector3 _p0, _p1, _l0, _l1; private float _f0, _f1, _camAge, _camLength = 1f, _shake; private bool _even, _camLive;
@@ -88,7 +88,7 @@ namespace Arpeggio
         private void Begin(IEnumerator<float> film, Action done, bool leavesScene, bool inWorld)
         {
             if (IsPlaying) { done?.Invoke(); return; }
-            Time.timeScale = 1f; _film = film; _done = done; _leaves = leavesScene; _inWorld = inWorld; _clock = _next = _hold = 0f; _hintTime = 3.2f; _barsTo = 1f; _tweens.Clear(); _shake = 0f; _sharp = null;
+            Time.timeScale = 1f; _film = film; _done = done; _leaves = leavesScene; _inWorld = inWorld; _clock = _next = _hold = 0f; _stale = GameInput.SkipHeld; _hintTime = 3.2f; _barsTo = 1f; _tweens.Clear(); _shake = 0f; _sharp = null;
             Cam = Camera.main; _homePos = Cam.transform.position; _homeRot = Cam.transform.rotation; _homeFov = Cam.fieldOfView; _camLive = false;
             _gameCamera = Cam.GetComponent<OriFollowCamera>(); if (_gameCamera == null) _gameCamera = Cam.GetComponent<TitleCamera>(); if (_gameCamera != null) _gameCamera.enabled = false;
             _backdrop = FindAnyObjectByType<ParallaxBackdropRig>(); SetGrade(0f, 0f); if (_dof != null) _dof.active = false; _volume.weight = 1f;
@@ -139,7 +139,7 @@ namespace Arpeggio
 
         private void ReadSkip()
         {
-            bool held = GameInput.SkipHeld; if (GameInput.AnyDown) _hintTime = 2.6f;
+            bool held = GameInput.SkipHeld; if (_stale) { _stale = held; held = false; } if (GameInput.AnyDown) _hintTime = 2.6f;
             _hold = held ? _hold + Time.unscaledDeltaTime / 0.9f : 0f; if (held) _hintTime = Mathf.Max(_hintTime, 0.6f);
             if (_hold < 1f || _closing) return;
             _closing = true; _hintTime = 0f; ArpeggioMusicManager.Instance?.SetWind(0f); if (_inWorld) { Finish(); return; }

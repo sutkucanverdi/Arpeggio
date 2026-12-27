@@ -24,7 +24,7 @@ namespace Arpeggio.Editor
             public void Fit() { b = hard != null ? hard.b : leaf.b; if (hard != null && leaf != null) b.Encapsulate(leaf.b); size = b.size.y; }
         }
 
-        private static readonly string[] _air = { "Mist", "Water", "Hazard", "Lamp", "Hint", "WindColumn", "Ghost", "Beam", "Pool", "Wall", "SilenceWall", "SongGate", "GoldenNote_" };
+        private static readonly string[] _air = { "Mist", "Water", "Hazard", "Lamp", "Hint", "WindColumn", "Ghost", "Beam", "Pool", "Wall", "SilenceWall", "SongGate", "GoldenNote_", "DoGuide", "EchoTrail" };
         private static readonly string[] _earth = { "Land_", "EchoCaves", "MoonWall", "ElderTrunk", "Bough", "Pier" };
         private static readonly string[] _plants = { "Tree", "Bamboo", "Bush_", "Mushrooms_", "EchoCluster_", "Dripstone_", "Cloud_", "FarBoat", "FarHouse" };
         private static readonly Dictionary<Mesh, (Vector3[] v, int[] t)> _drawn = new Dictionary<Mesh, (Vector3[], int[])>();

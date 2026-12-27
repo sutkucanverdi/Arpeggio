@@ -24,11 +24,14 @@ Windows may show a SmartScreen warning because the game is not signed.
 | Move | A / D | Left stick |
 | Climb golden rungs | W / S | Left stick |
 | Jump, and again in the air | Space | A |
+| Glide with the straw hat | hold F in the air | hold LT |
 | Spirit Slash | J or left click | X |
 | Spirit Arc | K or right click | B |
 | Wind Dash | L or Shift | RT |
 | Chord Smash | Q | RB |
 | Talk, use, save | E | Y |
+| Listen to a lost voice until it comes along | Hold E | Hold Y |
+| Call Do, the guide | G | press the right stick |
 | Map and travel | M | View |
 | Notebook | N | LB |
 | Pause | Esc | Menu |
@@ -36,6 +39,8 @@ Windows may show a SmartScreen warning because the game is not signed.
 ## What is in version 1.0
 
 - One connected valley with twelve named places, climbs upwards and caves below, side quests, hidden letters and golden strings.
+- English and Turkish. English is the default; the first row of Settings changes the language at once.
+- The five voices are not picked up in passing. Hold the button, hear the phrase to its end, and the note comes along.
 - Music in every region. Each place has its own theme on the same clock as the lullaby, and the voices you have found sing over it. Drums join when raiders are after you.
 - Blows that land on the beat give back more energy, and the Guardian fights on the beat of the duel.
 - Four save places, shown with a picture on the title screen. The game also saves by itself.
@@ -54,6 +59,7 @@ The playtested Milestone 2 build stays available as its own release: [milestone2
 
 ## Credits
 
+- Game design, story and development: Semih Utku Canverdi and Elif Beliz Özçimen.
 - Lullaby "Valley Nocturne": Elif Beliz Özçimen, made with OpenAI Codex, rendered with FluidSynth and the TimGM6mb soundfont.
 - Region themes and sound effects: computed in code, written with a generative AI tool. Details are in [CREDITS.txt](Assets/Resources/Music/CREDITS.txt).
 - 3D nature models: Quaternius (CC0), see [the licence](Assets/ThirdParty/Quaternius/License_CC0.txt).

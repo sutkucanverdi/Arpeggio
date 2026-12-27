@@ -213,11 +213,11 @@ namespace Arpeggio.Editor
             Land(SanctuaryZone.SummitPath, false, 0.75f, BossSummitProfile);
             Distance(SanctuaryZone.SummitPath, -14f, 44f, _ => 2f, 77);
 
-            var arenaDoor = BuildInvisibleWall(worldRoot.transform, "LeftBound", new Vector3(-4.2f, 10f, 0f));
+            var arenaDoor = BuildInvisibleWall(worldRoot.transform, "LeftBound", new Vector3(ArenaGateX - 0.35f, 10f, 0f)); // its inner side is the closed gate
             BuildVoiceAscent(worldRoot.transform, arenaDoor);
             BuildInvisibleWall(worldRoot.transform, "RightBound", new Vector3(32.5f, 10f, 0f));
 
-            DecorateBossSummitWithQuaternius(worldRoot.transform, mats);
+            DecorateBossSummitWithQuaternius(worldRoot.transform, mats); BuildArenaGate(worldRoot.transform);
 
             // Moonlit Summit Spirit Well (Checkpoint before Shogun Kurokiba)
             BuildSpiritSaveWell(worldRoot.transform, new Vector3(1.4f, SampleBossY(1.4f), 0f), "BossSummitWell", "Moonlit Summit Spirit Spring", true, crystalMesh, mats);
@@ -657,10 +657,6 @@ namespace Arpeggio.Editor
             var deco = new GameObject("QuaterniusCC0_BossArena");
             deco.transform.SetParent(root);
 
-            // Ancient Summit Entrance Arch behind Kuro-Neko (6.6m tall)
-            var entrance = SpawnQuaterniusAtHeight("Assets/ThirdParty/Quaternius/Dungeon/Arch_Door.fbx", deco.transform, new Vector3(-3.0f, SampleBossY(-3.0f) - 0.12f, 0f), Quaternion.Euler(0f, 90f, 0f), 6.6f);
-            if (entrance != null) ApplyMaterialAll(entrance, mats["TempleStone"]);
-
             // Ancient Stone Columns framing the duel (6.5m tall) while keeping the central Full Moon vista clear
             float[] colXs = { 5.6f, 11.4f, 24.5f, 30.8f };
             string[] colPaths = { "Assets/ThirdParty/Quaternius/Dungeon/Column.fbx", "Assets/ThirdParty/Quaternius/Dungeon/Column2.fbx" };
@@ -677,6 +673,19 @@ namespace Arpeggio.Editor
             Lamp(new Vector3(27.2f, SampleBossY(27.2f) + 8f, 2.5f), new Color(1f, 0.72f, 0.86f), 20f, 5f);
 
             foreach (float x in new[] { 8.4f, 15.5f, 22.2f, 28f }) StoneLamp(SanctuaryZone.SummitPath, x, SampleBossY(x), 2.3f);
+        }
+
+        private const float ArenaGateX = -3f;
+
+        /// <summary>Built folded open, so that nothing grows where the leaves go.</summary>
+        private static void BuildArenaGate(Transform root)
+        {
+            var go = Place(ValleyMeshes.ArenaGateFrame, _vm["Prop"], new Vector3(ArenaGateX, SampleBossY(ArenaGateX), 0f), 0f, 1f, root); go.name = "ArenaGate"; const float fold = 0.09f; // the hinge between the leaves sits on their face
+            var leaf = Place(ValleyMeshes.ArenaGateLeaf, _vm["Prop"], new Vector3(0f, 0f, 2.28f), 0f, 1f, go.transform); leaf.name = "Leaf";
+            var hinge = new GameObject("Hinge").transform; hinge.SetParent(leaf.transform, false); hinge.localPosition = new Vector3(fold, 0f, -2.1f); Place(ValleyMeshes.ArenaGateLeaf, _vm["Prop"], new Vector3(-fold, 0f, 0f), 0f, 1f, hinge).name = "Tip";
+            foreach (float s in new[] { -1f, 1f }) GlyphNote(hinge, new Vector3(-fold + s * 0.10f, 3.28f, -1.0f), 0.62f, Gold()).transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            leaf.transform.localRotation = Quaternion.Euler(0f, 90f, 0f); hinge.localRotation = Quaternion.Euler(0f, -180f, 0f); go.AddComponent<ArenaGate>().Configure(leaf.transform, hinge);
+            Lamp(new Vector3(0f, 4.2f, -0.9f), C(1f, 0.72f, 0.42f), 8f, 3f, go.transform);
         }
 
         private static GameObject SpawnQuaterniusAtHeight(string assetPath, Transform parent, Vector3 groundPos, Quaternion rot, float desiredHeightMeters)
@@ -1001,7 +1010,7 @@ namespace Arpeggio.Editor
         {
             RectTransform Layer(string n) { var r = MakeRect(n, canvasT, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); return r; }
             Layer("RaiderBars").gameObject.AddComponent<EnemyBars>();
-            var hud = Layer("OriHudRoot").gameObject.AddComponent<OriHudUI>(); var signs = MakeRect("PlaceSigns", hud.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); signs.gameObject.AddComponent<PlaceSigns>();
+            var hud = Layer("OriHudRoot").gameObject.AddComponent<OriHudUI>(); var signs = MakeRect("PlaceSigns", hud.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); signs.gameObject.AddComponent<PlaceSigns>(); MakeRect("KeyHints", hud.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<KeyHints>();
             Layer("DialogueRoot").gameObject.AddComponent<DialogueUI>();
             Layer("StoneChoirRoot").gameObject.AddComponent<StoneChoirUI>();
             Layer("SkillCardRoot").gameObject.AddComponent<SkillCard>();
