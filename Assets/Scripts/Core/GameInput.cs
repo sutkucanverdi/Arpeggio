@@ -96,7 +96,8 @@ namespace Arpeggio
         }
         /// <summary>Letting go of a wall: only the jump button, because W climbs.</summary>
         public static bool LeapDown => Down(Kb?.spaceKey) || Down(Pad?.buttonSouth);
-        /// <summary>Holds the straw hat up as a parachute for as long as it is held.</summary>
+        /// <summary>The straw hat: a parachute in the air, a shield on the ground, for as long as it is held.</summary>
+        public static bool GlideDown => Down(Kb?.fKey) || Down(Pad?.leftTrigger);
         public static bool GlideHeld => Held(Kb?.fKey) || Held(Pad?.leftTrigger);
         /// <summary>Calls Do, the little note that knows the way.</summary>
         public static bool GuideDown => Down(Kb?.gKey) || Down(Pad?.rightStickButton);

@@ -124,7 +124,7 @@ namespace Arpeggio
             var m = MenuList.Make(_page, new Vector2(0.5f, 0.5f), new Vector2(0f, 186f), 38, 66f, false); m.Back = () => Show(Page.None, Page.None);
             m.Add(() => "Continue", _ => Show(Page.None, Page.None)).Add(() => "Notebook", _ => Show(Page.Journal, Page.Pause));
             if (gm.SceneRole == ArpeggioSceneRole.MountainSanctuary) m.Add(() => "Map", _ => { Show(Page.None, Page.None); gm.SetMapOpen(true); });
-            m.Add(() => "Controls", _ => Show(Page.Controls, Page.Pause)).Add(() => "Settings", _ => Show(Page.Settings, Page.Pause)).Add(() => "Save to another place", _ => Show(Page.Copy, Page.Pause)).Add(() => "Return to the last Spirit Spring", _ => { Show(Page.None, Page.None); gm.ResetRun(); }).Add(() => "Title Screen", _ => { Show(Page.None, Page.None); gm.ReturnToMainMenu(); });
+            m.Add(() => "Controls", _ => Show(Page.Controls, Page.Pause)).Add(() => "Settings", _ => Show(Page.Settings, Page.Pause)).Add(() => "Save to another place", _ => Show(Page.Copy, Page.Pause)).Add(() => GameManager.Instance != null && GameManager.Instance.SceneRole == ArpeggioSceneRole.BossSanctum ? "Begin the duel again" : "Return to the last Spirit Spring", _ => { Show(Page.None, Page.None); gm.ResetRun(); }).Add(() => "Title Screen", _ => { Show(Page.None, Page.None); gm.ReturnToMainMenu(); });
             UiKit.Label("Note", _page, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1200f, 34f), "What you find is saved by itself. You wake up at the last Spirit Spring you lit.", 22, UiKit.Soft);
         }
 

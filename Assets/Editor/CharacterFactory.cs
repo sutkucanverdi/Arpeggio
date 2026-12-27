@@ -436,6 +436,7 @@ namespace Arpeggio.Editor
             Color gold = C(0.90f, 0.70f, 0.30f), grip = C(0.24f, 0.12f, 0.12f), iron = C(0.66f, 0.68f, 0.76f);
             switch (who)
             {
+                case Cast.Master: mo.weapon = Grip(mo.foreR, V(-6f, 0f, 0f)); Skin(who, "HiddenBlade", mo.weapon, () => { var p = new MeshPen(); Blade(p, 0.88f, 0.03f, gold, C(0.20f, 0.10f, 0.09f)); return p; }); mo.weapon.gameObject.SetActive(false); break; // sleeps in the neck of his shamisen
                 case Cast.KuroNeko: mo.weapon = Grip(mo.foreR, V(-6f, 0f, 0f)); Skin(who, "Katana", mo.weapon, () => { var p = new MeshPen(); Blade(p, 0.86f, 0.10f, gold, grip); return p; }); break;
                 case Cast.Lynx: mo.weapon = Grip(mo.foreR, V(-6f, 0f, 0f)); Skin(who, "Katana", mo.weapon, () => { var p = new MeshPen(); Blade(p, 0.92f, 0.13f, gold, grip); return p; }); break;
                 case Cast.Guardian: mo.weapon = Grip(mo.foreR, V(-6f, 0f, 0f)); mo.weapon.localScale = Vector3.one * 1.12f; Skin(who, "Odachi", mo.weapon, () => { var p = new MeshPen(); Blade(p, 1.12f, 0.15f, gold, C(0.40f, 0.08f, 0.14f)); return p; }); break;

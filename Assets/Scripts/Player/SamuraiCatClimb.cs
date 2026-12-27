@@ -97,7 +97,6 @@ namespace Arpeggio
         public void Carry(float speed, float pull)
         {
             if (IsClimbing || _isDashing || _carrier != null || speed > 0f && _verticalVel > speed || speed <= 0f && _verticalVel > speed) return;
-            if (speed > 0f) _windTime = 0.12f;
             if (speed > 0f && _cc.isGrounded && _verticalVel < 5f) _verticalVel = 5f; // lifts the feet off the ground first
             _verticalVel = Mathf.MoveTowards(_verticalVel, speed, pull * Time.deltaTime); _launched = true; _canDoubleJump = true;
         }

@@ -2,10 +2,10 @@ using UnityEngine;
 
 namespace Arpeggio
 {
-    /// <summary>One small key beside the cat, the first time it could be of use. It is gone for good once the key has been pressed.</summary>
+    /// <summary>One small key beside the cat, where it is of use: climbing until it is known, the hat in a rising wind, before the first hard landings and against the first blows.</summary>
     public class KeyHints : MonoBehaviour
     {
-        private const string Climbed = "knows_climb"; private const float Fade = 5f;
+        private const string Climbed = "knows_climb"; private const float Fade = 9f;
         private CanvasGroup _group; private RectTransform _box; private KeyLine _keys; private string _key = ""; private float _k, _fall, _hold, _side = 1f;
 
         /// <summary>The key that is shown now, or nothing.</summary>
@@ -33,10 +33,10 @@ namespace Arpeggio
             {
                 if (cat.IsClimbing && GameInput.Climb > 0.5f && (_hold += dt) > 0.45f) ArpeggioSession.SetFlag(Climbed); else if (cat.IsClimbing || Near(p) != null) return "W|LS";
             }
-            if (!ArpeggioSession.HasFlag(SamuraiCatController.GlidedFlag))
-            {
-                bool air = !cat.IsGrounded && !cat.IsClimbing; _fall = air && (cat.InWind || cat.VerticalVelocity < -13f) ? _fall + dt : air && _fall > 0.25f ? _fall : 0f; if (_fall > 0.25f) return "F";
-            }
+            _fall = cat.InWind && !cat.IsGliding && !cat.IsClimbing ? _fall + dt : 0f; if (_fall > 0.25f) return "F"; // the wind waits for the hat
+            if (cat.FallWillHurt && ArpeggioSession.Count(SamuraiCatController.SavedCount) < 5) return "F";
+            // The first blows: the hat is a shield, and this is the moment for it.
+            if (cat.IsGrounded && !cat.IsBlocking && ArpeggioSession.Count(SamuraiCatController.BlockCount) < 5) foreach (var e in BeastEnemyController.All) { float t = e.BlowIn(p); if (t < 0.45f && t > 0f) return "F"; }
             return "";
         }
 

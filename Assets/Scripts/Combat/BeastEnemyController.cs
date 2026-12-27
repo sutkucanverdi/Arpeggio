@@ -42,7 +42,7 @@ namespace Arpeggio
 
         private State _state; private float _hitMin, _hitMax, _firmUntil, _t, _len, _cool, _side = -1f, _aimLen, _flash, _alert, _deadFor;
         private float _tier, _pressedAt, _answerAt; private int _pressed; // how hard he is, and how long he has let himself be hammered
-        private int _hp, _blows; private bool _hasGuard, _again, _dealt, _locked, _glinted;
+        private int _hp, _blows; private bool _hasGuard, _again, _dealt, _locked, _glinted; private Guard _met;
         private Vector3 _home, _from, _to, _aim, _scale, _fallDir; private Color _tint; private float _tintAmount;
         private SamuraiCatController _player; private CharacterMotion _motion; private Collider _body; private SlashArc _guard; private Material[] _mats;
         private static readonly int FlashId = Shader.PropertyToID("_Flash");
@@ -147,7 +147,7 @@ namespace Arpeggio
         private void Draw(float dt, Vector3 p)
         {
             float u = Mathf.Clamp01(_t / _len); Turn(dt, 22f); if (_motion != null) _motion.Windup = Mathf.Clamp01(u * 1.6f);
-            if (!_glinted && _len - _t < 0.27f) { _glinted = true; GameFeelManager.Instance?.Glint(transform.position + new Vector3(_side * 0.35f, barHeight * 0.66f, 0f), archetype == EnemyArchetype.BoarBrute ? Red : archetype == EnemyArchetype.FerretNinja ? Amber : Rose, archetype == EnemyArchetype.BoarBrute ? 1.5f : 1f); }
+            if (!_glinted && _len - _t < 0.34f) { _glinted = true; GameFeelManager.Instance?.Glint(transform.position + new Vector3(_side * 0.35f, barHeight * 0.66f, 0f), archetype == EnemyArchetype.BoarBrute ? Red : archetype == EnemyArchetype.FerretNinja ? Amber : Rose, archetype == EnemyArchetype.BoarBrute ? 1.5f : 1f); }
             Tint(archetype == EnemyArchetype.BoarBrute ? Red : archetype == EnemyArchetype.FerretNinja ? Amber : Rose, u * u * 0.20f);
             if (archetype == EnemyArchetype.WolfArcher)
             {
@@ -163,6 +163,7 @@ namespace Arpeggio
 
         private void Release()
         {
+            bool chained = _again; _met = Guard.None;
             var music = ArpeggioMusicManager.Instance; var feel = GameFeelManager.Instance; Vector3 chest = transform.position + Vector3.up * 1.05f;
             switch (archetype)
             {
@@ -182,14 +183,24 @@ namespace Arpeggio
                     _motion?.Strike(_blows % 2, 0.28f); music?.PlayRaiderSwing(0); _to = _from + Vector3.right * _side * Mathf.Max(0f, Mathf.Min(_aimLen - 1.6f, Mathf.Min(2.3f, Gap - 1.15f))); _len = 0.13f; SlashArc.Show(chest + Vector3.right * _side * 1.6f, _side, 1.9f, Rose, 0.24f, _blows % 2 == 0, _blows % 2 == 0 ? -10f : 12f, 0.75f, 0.46f); feel?.Dust(transform.position, -_side, 5, 0.5f, 2.6f);
                     _again = !_again && _blows % 2 == 0; Strikes(1.9f); break;
             }
+            if (_met == Guard.Perfect) Thrown(); else if (_met == Guard.Held && archetype == EnemyArchetype.LynxRonin && !chained) _again = true; // whoever only hides behind the hat gets a second cut
         }
+
+        /// <summary>The cat met his blow at the very last moment: he is wide open for a while.</summary>
+        private void Thrown()
+        {
+            DropAttack(); _state = State.Stuck; _t = 0f; _len = archetype == EnemyArchetype.BoarBrute ? 2.0f : 1.35f; _pressed = 0; TouchedAt = Time.time; _motion?.Hurt(); if (_guard != null) _guard.gameObject.SetActive(false); Slide(transform.position.x - _side * 0.7f, -_side * 0.4f);
+        }
+
+        /// <summary>Seconds until his blow lands on somebody standing at p, or a long time.</summary>
+        public float BlowIn(Vector3 p) => IsDead || _state != State.Windup || archetype == EnemyArchetype.WolfArcher || p.x < _hitMin || p.x > _hitMax || Mathf.Abs(p.y - transform.position.y) > 1.9f ? 99f : _len - _t;
 
         /// <summary>The blow lands on the beat, inside the reach that was fixed when he drew back.</summary>
         private bool Strikes(float height)
         {
             if (_dealt || _player == null) return false; Vector3 p = _player.transform.position; float dy = p.y - transform.position.y;
             if (p.x < _hitMin + 0.2f || p.x > _hitMax - 0.2f || dy < -1.6f || dy > height) return false;
-            _dealt = true; _player.TakeDamage(1); return true;
+            _dealt = true; _met = _player.Meet(transform.position.x); if (_met == Guard.None) _player.TakeDamage(1); return true;
         }
 
         private void Blow()
@@ -257,6 +268,12 @@ namespace Arpeggio
                 if (_pressed >= 3 && Time.time > _answerAt && (_state == State.Chase || _state == State.Recover)) { _pressed = 0; _answerAt = Time.time + 2.4f; _again = false; _side = -side; music?.PlayShieldClang(); feel?.SpawnSoundRing(chest, Rose, 1.8f, 0.25f); Begin(0.40f); }
             }
             return true;
+        }
+
+        /// <summary>Somebody else has ended this fight. He goes quietly, leaves nothing to collect and does not come back.</summary>
+        public void CutDown(float side)
+        {
+            if (IsDead) return; IsDead = true; _hp = 0; _state = State.Dying; DropAttack(); if (_body != null) _body.enabled = false; _deadFor = 0f; _from = transform.position; _fallDir = new Vector3(side * 0.5f, 0.9f, 0f); ArpeggioMusicManager.Instance?.PlayEnemyFall();
         }
 
         private void Die(float side, bool heavy)

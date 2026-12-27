@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Arpeggio
 {
-    /// <summary>A rising wind that lifts the cat, or (with a negative speed) a cushion of petals that lets it fall softly.</summary>
+    /// <summary>A rising wind that lifts the cat while it holds its hat open, or (with a negative speed) a cushion of petals that lets it fall softly.</summary>
     public class WindColumn : MonoBehaviour
     {
         [SerializeField] private float speed = 13f;
@@ -36,9 +36,10 @@ namespace Arpeggio
             if (_sheet == null) { _sheet = WindSheet.Make(transform, size, speed, tint); if (visual != null) foreach (var r in visual.GetComponentsInChildren<MeshRenderer>()) r.enabled = false; }
             var gm = GameManager.Instance; var cat = gm != null ? gm.Player : null; if (cat == null) return;
             Vector3 d = cat.transform.position - transform.position; if (Mathf.Abs(d.x) > size.x * 0.5f + 14f || d.y < -14f || d.y > size.y + 14f) return;
-            bool hat = cat.IsGliding && speed > 0f; float top = size.y + (hat ? 3.4f : 0f); // an open hat catches the wind for longer
+            bool up = speed > 0f; float top = size.y + (up ? 3.4f : 0f);
             if (!gm.IsGameplayActive || Mathf.Abs(d.x) > size.x * 0.5f || d.y < -0.5f || d.y > top) return;
-            float fade = speed > 0f ? Mathf.Clamp01((top - d.y) / 2.5f) : 1f; cat.Carry(speed > 0f ? Mathf.Lerp(3f, speed * (hat ? 1.2f : 1f), fade) : speed, speed > 0f ? 70f : 90f);
+            if (up) { cat.FeelWind(); if (!cat.IsGliding && !(cat.IsGrounded && GameInput.GlideHeld)) return; } // the wind lifts the hat, not the cat
+            float fade = up ? Mathf.Clamp01((top - d.y) / 2.5f) : 1f; cat.Carry(up ? Mathf.Lerp(3f, speed * 1.2f, fade) : speed, up ? 70f : 90f);
             if ((_hum -= Time.deltaTime) <= 0f) { _hum = 1.1f; ArpeggioMusicManager.Instance?.PlayGust(); }
         }
     }

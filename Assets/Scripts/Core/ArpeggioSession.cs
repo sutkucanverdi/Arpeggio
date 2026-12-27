@@ -148,6 +148,7 @@ namespace Arpeggio
         // Ori-Style Spirit Well Checkpoint State
         public static bool HasCheckpoint { get; private set; }
         public static string CheckpointSceneName { get; private set; } = GameManager.SceneMountainSanctuary;
+        public const string SummitId = "BossSummitWell", SummitName = "Moonlit Summit"; // the arena has no spring, only a place in the save
         public static string CheckpointWellId { get; private set; } = "CourtyardWell";
         public static string CheckpointWellName { get; private set; } = "Courtyard Spirit Spring";
         public static Vector3 CheckpointPos { get; private set; } = new Vector3(-3.0f, 0.8f, 0f);
@@ -318,7 +319,7 @@ namespace Arpeggio
                 HasCheckpoint = true;
                 CheckpointSceneName = string.IsNullOrEmpty(payload.sceneName) ? GameManager.SceneMountainSanctuary : payload.sceneName;
                 CheckpointWellId = string.IsNullOrEmpty(payload.wellId) ? "CourtyardWell" : payload.wellId;
-                CheckpointWellName = string.IsNullOrEmpty(payload.wellName) ? "Courtyard Spirit Spring" : payload.wellName;
+                CheckpointWellName = CheckpointWellId == SummitId ? SummitName : string.IsNullOrEmpty(payload.wellName) ? "Courtyard Spirit Spring" : payload.wellName;
                 CheckpointPos = new Vector3(payload.posX, payload.posY, 0f);
                 SpawnAtCheckpointOnNextLoad = true;
 
@@ -348,8 +349,8 @@ namespace Arpeggio
 
             HasCheckpoint = true;
             CheckpointSceneName = GameManager.SceneBossSanctum;
-            CheckpointWellId = "BossSummitWell";
-            CheckpointWellName = "Moonlit Summit Spirit Spring";
+            CheckpointWellId = SummitId;
+            CheckpointWellName = SummitName;
             CheckpointPos = new Vector3(3.5f, 4.6f, 0f);
         }
 

@@ -24,7 +24,8 @@ Windows may show a SmartScreen warning because the game is not signed.
 | Move | A / D | Left stick |
 | Climb golden rungs | W / S | Left stick |
 | Jump, and again in the air | Space | A |
-| Glide with the straw hat | hold F in the air | hold LT |
+| Glide with the straw hat: break a long fall, ride a rising wind | hold F in the air | hold LT |
+| Straw hat as a shield: costs 1 Energy a blow, nothing at the exact moment | hold F on the ground | hold LT |
 | Spirit Slash | J or left click | X |
 | Spirit Arc | K or right click | B |
 | Wind Dash | L or Shift | RT |

@@ -84,6 +84,8 @@ namespace Arpeggio
         /// <summary>For the last blow of a duel.</summary>
         public void SlowMotion(float scale, float seconds) { if (_time != null) StopCoroutine(_time); _time = StartCoroutine(SlowCo(scale, seconds)); }
 
+        public void EndSlowMotion() { if (!_slow || _time == null) return; StopCoroutine(_time); _time = null; _slow = false; Normal(); }
+
         private IEnumerator SlowCo(float scale, float seconds)
         {
             _slow = true; Time.timeScale = scale; yield return new WaitForSecondsRealtime(seconds * 0.6f);

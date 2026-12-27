@@ -31,7 +31,7 @@ namespace Arpeggio
         private int _strikeKind;
         private bool _grounded = true;
         private Vector2 _drag;                // smoothed velocity that cloth and tail react to
-        private float _scale = 1f, _reach, _hold, _open; private Vector3 _hatHome; private LineRenderer[] _cords;
+        private float _guardK, _clang; private float _scale = 1f, _reach, _hold, _open; private Vector3 _hatHome; private LineRenderer[] _cords;
 
         /// <summary>What the hands and head do in films.</summary>
         public enum Act { None, Flute, Bow, Pluck, Harp, Sleep, Reach }
@@ -41,6 +41,7 @@ namespace Arpeggio
         public float kneel, seat;            // 0..1, how far down the body is
         public float sway;                   // 0..1, moves with the lullaby (80 beats a minute)
         public bool filmActor;               // may walk in any direction
+        [System.NonSerialized] public bool lifted; // in the air, for those without a controller of their own
         public bool eyesClosed;
         public Transform lids;
         private float _blink = 2f;
@@ -63,6 +64,8 @@ namespace Arpeggio
         public void Strike(int kind, float seconds = 0.26f) { _strikeKind = kind; _strike = _strikeLen = seconds; _windup = 0f; }
         public void Flip() => _flip = 1f;
         public void Hurt() => _hurt = 1f;
+        /// <summary>Something strikes the hat that is held in front.</summary>
+        public void Clang(float how) => _clang = how;
 
         private static Quaternion E(float x, float y = 0f, float z = 0f) => Quaternion.Euler(x, y, z);
 
@@ -81,7 +84,7 @@ namespace Arpeggio
             float along = filmActor ? Vector3.Dot(v, transform.forward) : v.x * fwd;
             _speed = Mathf.Lerp(_speed, Mathf.Abs(filmActor ? along : v.x), 1f - Mathf.Exp(-20f * dt));
             _vy = Mathf.Lerp(_vy, v.y, 1f - Mathf.Exp(-22f * dt));
-            bool wasGrounded = _grounded; _grounded = _cc == null || _cc.isGrounded;
+            bool wasGrounded = _grounded; _grounded = !lifted && (_cc == null || _cc.isGrounded);
             _airTime = _grounded ? 0f : _airTime + dt;
             if (!wasGrounded && _grounded) _land = 1f;
             _drag = Vector2.Lerp(_drag, new Vector2(along, v.y), 1f - Mathf.Exp(-7f * dt));
@@ -92,7 +95,7 @@ namespace Arpeggio
 
             bool dash = _hero != null && _hero.IsDashing, carried = _hero != null && _hero.IsCarried;
             bool climb = _hero != null && _hero.IsClimbing; if (climb) { _airTime = 0f; _reach += _hero.ClimbSpeed * dt * 2.1f; }
-            _hold = Mathf.MoveTowards(_hold, climb ? 1f : 0f, dt * 9f); bool air = !_grounded && _airTime > 0.06f && !carried && !climb, glide = _hero != null && _hero.IsGliding; _open = Mathf.MoveTowards(_open, glide ? 1f : 0f, dt * (glide ? 6f : 7f)); float hang = Mathf.Sin(Time.time * 2.4f);
+            _hold = Mathf.MoveTowards(_hold, climb ? 1f : 0f, dt * 9f); bool air = !_grounded && _airTime > 0.06f && !carried && !climb, glide = _hero != null && _hero.IsGliding; _open = Mathf.MoveTowards(_open, glide ? 1f : 0f, dt * (glide ? 6f : 7f)); float hang = Mathf.Sin(Time.time * 2.4f); bool guard = _hero != null && _hero.IsBlocking; _guardK = Mathf.MoveTowards(_guardK, guard ? 1f : 0f, dt * (guard ? 14f : 8f)); _clang = Mathf.MoveTowards(_clang, 0f, dt * 5f);
             float run = Mathf.Clamp01(_speed / 5f) * (air ? 0f : 1f), breathe = Mathf.Sin(_breath);
             _phase += _speed * dt / strideLength * Mathf.PI * 2f;
             float s = Mathf.Sin(_phase), c = Mathf.Cos(_phase), quick = 1f - Mathf.Exp(-22f / heaviness * dt), soft = 1f - Mathf.Exp(-10f * dt);
@@ -106,7 +109,7 @@ namespace Arpeggio
             }
 
             // --- whole body
-            float lean = climb ? -4f : glide ? -5f + hang * 6f + Mathf.Clamp(_speed, 0f, 9f) * 1.5f : dash ? 34f : run * 13f + (air ? Mathf.Clamp(-_vy * 0.9f, -12f, 16f) : 0f) - _windup * 12f - _hurt * 20f + (striking ? 14f * swing : 0f);
+            float lean = climb ? -4f : glide ? -5f + hang * 6f + Mathf.Clamp(_speed, 0f, 9f) * 1.5f : dash ? 34f : run * 13f + (air ? Mathf.Clamp(-_vy * 0.9f, -12f, 16f) : 0f) - _windup * 12f - _hurt * 20f + _guardK * (7f - _clang * 16f) + (striking ? 14f * swing : 0f);
             float bounce = Mathf.Abs(c) * 0.075f * run + breathe * 0.006f - _land * 0.13f - (sitting ? 0f : 0f);
             body.localPosition = Vector3.Lerp(body.localPosition, new Vector3(0f, bounce - (kneel * 0.33f + seat * 0.50f) * _scale, dash ? 0.1f : 0.06f * _hold), quick);
             _yaw = Mathf.LerpAngle(_yaw, climb ? -fwd * 24f : fwd * (dash || striking ? turnToCamera * 0.45f : turnToCamera), soft);
@@ -187,10 +190,11 @@ namespace Arpeggio
                 ar = E(s * 40f * run + 4f + breathe * 2f - gest * 38f - kneel * 34f, 0f, 9f + gest * 10f); fr = E(-24f - run * 52f - guardArm - gest * 42f);
                 al = E(-s * 40f * run + 4f + breathe * 2f, 0f, -9f); fl = E(-20f - run * 52f - _talk * 34f * Mathf.Abs(Mathf.Sin(Time.time * 1.9f)));
             }
+            if (_guardK > 0.01f && !striking) { al = Quaternion.Slerp(al, E(-74f + _clang * 22f, 6f, -4f), _guardK); fl = Quaternion.Slerp(fl, E(-22f - _clang * 34f), _guardK); ar = Quaternion.Slerp(ar, E(26f, 0f, 20f), _guardK); fr = Quaternion.Slerp(fr, E(-46f), _guardK); }
             float armK = striking ? 1f - Mathf.Exp(-46f * dt) : quick;
             Pose(armR, ar, armK); Pose(foreR, fr, armK); Pose(armL, al, armK); Pose(foreL, fl, armK);
 
-            if (_hero != null && hat != null) OpenHat(hang);
+            if (_hero != null && hat != null) { OpenHat(hang); if (_guardK > 0f) ShieldHat(); }
 
             // --- cloth and tail lag behind the body
             float wind = Mathf.Sin(Time.time * 2.3f + _breath * 0.2f) * 4f + Mathf.Sin(Time.time * 6.1f) * (1.5f + run * 6f);
@@ -204,6 +208,14 @@ namespace Arpeggio
                     float w = Mathf.Sin(Time.time * (2.4f + run * 4f) - i * 0.75f);
                     Pose(tail[i], E((i == 0 ? 0f : -7f) + w * (4f + i * 2.2f) + Mathf.Clamp(-_drag.y * 1.5f, -16f, 16f) + run * (i == 0 ? 20f : 4f), Mathf.Sin(Time.time * 1.6f - i * 0.6f) * (7f + i * 2f), 0f), soft);
                 }
+        }
+
+        /// <summary>The straw hat comes off and stands in front of the chest, its point towards the enemy.</summary>
+        private void ShieldHat()
+        {
+            float t = _guardK * _guardK * (3f - 2f * _guardK), size = body.lossyScale.y; Vector3 hand = foreL.TransformPoint(0f, -0.24f, 0.01f), at = hand + body.forward * (0.12f - 0.16f * _clang) * size;
+            hat.position = Vector3.Lerp(hat.position, at, t); hat.rotation = Quaternion.Slerp(hat.rotation, body.rotation * E(82f + _clang * 14f, 0f, 0f), t); hat.localScale = Vector3.one * Mathf.Lerp(1f, 1.22f + 0.12f * _clang, t);
+            if (_guardK < 0.02f) hat.localPosition = _hatHome;
         }
 
         /// <summary>The straw hat leaves the head and opens above it, held by its two cords.</summary>

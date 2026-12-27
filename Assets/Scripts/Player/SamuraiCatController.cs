@@ -208,7 +208,7 @@ namespace Arpeggio
 
             if (_isDashing)
             {
-                _dashTimer -= dt; IsGliding = false;
+                _dashTimer -= dt; IsGliding = false; _shield = false;
                 _currentHorizVel = _facingSign * dashSpeed; if (dt > 0f) GameFeelManager.Instance?.Streak(transform.position + Vector3.up * 0.9f, _facingSign, new Color(0.50f, 0.92f, 1f));
                 _cc.Move(new Vector3(_currentHorizVel, 0f, 0f) * dt);
                 LockZ();
@@ -218,20 +218,20 @@ namespace Arpeggio
 
             float inputX = GameInput.Move; if (_leapTime > 0f) { _leapTime -= dt; inputX = _leapX; }
 
-            if (Mathf.Abs(inputX) > 0.01f)
-                _facingSign = Mathf.Sign(inputX);
+            Heading(inputX, dt);
 
             // Instant crisp horizontal response (NO sluggish ramp-up!)
-            _currentHorizVel = inputX * runSpeed;
+            _currentHorizVel = inputX * runSpeed * (_shield ? ShieldPace : 1f) + _shove;
             // Smoothly rotate 3D Samurai Cat (+Z local forward) between East (+90 Y) and West (-90 Y)
             Quaternion targetRot = Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 18f);
 
-            bool grounded = _cc.isGrounded; TickGlide(grounded, dt);
+            bool grounded = _cc.isGrounded; TickGlide(grounded, dt); TickShield(grounded, dt);
             if (grounded)
             {
                 if (!_wasGrounded)
                 {
+                    Land();
                     float force = Mathf.InverseLerp(-4f, -22f, _verticalVel); // soft steps down stay quiet
                     if (_verticalVel < -4f) { ArpeggioMusicManager.Instance?.PlayLand(force); GameFeelManager.Instance?.Dust(transform.position, 0f, 4 + Mathf.RoundToInt(force * 6f), 0.45f + force * 0.3f, 1.6f + force * 2f); }
                     _stride = 0f;
@@ -337,7 +337,7 @@ namespace Arpeggio
         /// <summary>Thrown up by a pillow or drum. Double Jump and Dash come back, like on a chime bell.</summary>
         public void Bounce(float upVelocity)
         {
-            _verticalVel = upVelocity;
+            _verticalVel = upVelocity; _sore = 0;
             _launched = true;
             _coyoteTimer = 0f;
             _jumpBufferTimer = 0f;
@@ -443,7 +443,7 @@ namespace Arpeggio
             _comboResetTimer = 0.7f;
 
             // Gentle Ori-style mid-air hang on slash
-            if (!_cc.isGrounded && _verticalVel < 1.5f)
+            if (!_cc.isGrounded && _verticalVel < 1.5f && _verticalVel > -14f) // a sword does not stop a long fall
                 _verticalVel = Mathf.Max(_verticalVel, 2.2f);
 
             catAnimator?.Strike(_comboStep, 0.24f);
@@ -767,7 +767,7 @@ namespace Arpeggio
 
         public void TakeDamage(int amount, bool bypassInvuln = false)
         {
-            if (!bypassInvuln && _invulnTimer > 0f || Listening) return;
+            if (!bypassInvuln && (_invulnTimer > 0f || Time.time < _safeUntil) || Listening) return;
 
             LifeCells = Mathf.Max(0, LifeCells - amount);
             _invulnTimer = invulnDuration;

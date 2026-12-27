@@ -480,7 +480,7 @@ namespace Arpeggio.Editor
             Land(K, false, 1f, P(167f, 2.6f), P(173f, 3.3f), P(181f, 3.5f), P(189f, 3.0f));
             BuildSpiritSaveWell(root, new Vector3(169.4f, 2.88f, 0f), "LakeIslandWell", "Lake Island Spirit Spring", false, crystalMesh, mats);
             BuildAbilityShrine(root, new Vector3(182.2f, 3.42f, 0f), AbilityType.WindDash, "[E] Learn Wind Dash", crystalMesh, mats);
-            BuildBeastEnemy(root, new Vector3(187.2f, 3.1f, 0f), EnemyArchetype.FerretNinja, mats);
+            _lakeNinja = BuildBeastEnemy(root, new Vector3(187.2f, 3.1f, 0f), EnemyArchetype.FerretNinja, mats); // Master Toker deals with this one
             House(201f, 5.6f, 12f, 3, K, -2f); House(221.5f, 7.0f, 12f, 1, K, -2f);
             BuildBeastEnemy(root, new Vector3(224f, 7.0f, 0f), EnemyArchetype.WolfArcher, mats);
             BuildTower(root, crystalMesh, mats);
@@ -560,6 +560,7 @@ namespace Arpeggio.Editor
             Hint(-6f, 7f, 3f, "Walk with [A] [D] and jump with [Space]. Press [Space] again in the air.");
             Hint(51f, 61f, 3.5f, "Press [J] to strike. Every hit gives back *Energy*.");
             Hint(86f, 90.5f, 3f, "Jump *twice* to reach the roofs.");
+            Hint(108.5f, 123f, 7f, "On the ground the hat is a *shield*. Raise it with [F] just before he strikes.", "learned_block");
             Hint(133f, 137.5f, 6f, "The boats drift. Jump when the next one comes closer.");
             Hint(179.4f, 188f, 3f, "An old flute floats in the round gate. Take it with [E] and learn a *new skill*.", "");
             Hint(255f, 262f, 3f, "Walk to the end of the pier. Someone is waiting in the water.");
@@ -621,6 +622,7 @@ namespace Arpeggio.Editor
         }
 
         // ==================== PEOPLE AND THEIR TROUBLES ====================
+        private static BeastEnemyController _lakeNinja;
         private static void Person(VillagerId who, float x, float y, int place = 0)
         {
             var cast = who == VillagerId.Toma ? CharacterFactory.Cast.Master : who == VillagerId.Ponta ? CharacterFactory.Cast.LanternMaker : who == VillagerId.Hane ? CharacterFactory.Cast.Courier : who == VillagerId.Kame ? CharacterFactory.Cast.Monk : who == VillagerId.Gama ? CharacterFactory.Cast.Drummer : CharacterFactory.Cast.MotherCat;
@@ -630,6 +632,7 @@ namespace Arpeggio.Editor
             var mark = Place(NoteMesh(), Gold(), Vector3.up * 2.8f, 0f, 0.42f, go.transform, false); mark.name = "QuestMark"; Lamp(Vector3.back * 1.4f, C(1f, 0.82f, 0.40f), 6f, 3.4f, mark.transform);
             Lamp(new Vector3(-1.2f, 2.0f, 1.0f), C(1f, 0.86f, 0.68f), 5f, 2.2f, go.transform);
             go.AddComponent<Villager>().Configure(who, place, who == VillagerId.Hane ? 2.25f : who == VillagerId.Toma ? 2.1f : 1.75f);
+            if (who == VillagerId.Toma && place == 1) go.AddComponent<MasterStrike>().Configure(_lakeNinja, new Vector3(182.2f, 7.32f, 2.25f));
         }
 
         private static void Crystal(float x, float y, int id, int value = 15)
@@ -681,7 +684,7 @@ namespace Arpeggio.Editor
             Person(VillagerId.Kame, 465.8f, 30.0f); StoneChoir(467.4f, 30.0f); Person(VillagerId.Gama, 578.6f, 28.9f); Person(VillagerId.Koto, 707.8f, 25.6f); Person(VillagerId.Toma, 772.6f, 33.74f, 3); Person(VillagerId.Toma, 905.6f, 92.04f, 4);
             DarkLantern(95.5f, 5.6f, 0, 0); DarkLantern(128f, 6.2f, 1, 1); DarkLantern(186.8f, 3.1f, 2, 3); DarkLantern(204f, 5.6f, 3, 4);
             Letter(118f, 9.0f, 0); Letter(334f, 18.4f, 1); Letter(538f, 36.4f, 2); Letter(698.6f, 29.2f, 3); Letter(756f, 38.2f, 4); new GameObject("DrumRun").AddComponent<DrumRun>().Configure(586f, 663f); GameObject.Find("DrumRun").transform.SetParent(root, false);
-            (float x, float y)[] crystals = { (-14f, 3.95f), (61.6f, 14.05f), (103f, 5.6f), (134.5f, 6.2f), (173f, 3.3f), (226f, 7f), (288f, 9.8f), (322.2f, 13.25f), (342f, 16.65f), (380.4f, 21.95f), (391.8f, 23.4f), (433.6f, 28.05f), (488.4f, 29.65f), (583.8f, 28.65f), (679f, 26.2f), (725.4f, 30.05f), (750.4f, 34.05f), (768.9f, 33.7f), (792.6f, 38.1f), (816f, 37f), (846f, 35.55f), (870f, 39.95f), (911f, 92.15f), (61.4f, 40.5f), (79f, 33f), (234.2f, 10f), (238.4f, 24f), (409f, -22f), (354.4f, -23f), (395.5f, -42f), (442f, -22f), (668f, 34f), (669.5f, 61f), (911f, 55f), (907f, 72f) };
+            (float x, float y)[] crystals = { (-14f, 3.95f), (61.6f, 14.05f), (103f, 5.6f), (134.5f, 6.2f), (185.2f, 3.27f), (226f, 7f), (288f, 9.8f), (322.2f, 13.25f), (342f, 16.65f), (380.4f, 21.95f), (391.8f, 23.4f), (433.6f, 28.05f), (488.4f, 29.65f), (583.8f, 28.65f), (679f, 26.2f), (725.4f, 30.05f), (750.4f, 34.05f), (768.9f, 33.7f), (792.6f, 38.1f), (816f, 37f), (846f, 35.55f), (870f, 39.95f), (911f, 92.15f), (61.4f, 40.5f), (79f, 33f), (234.2f, 10f), (238.4f, 24f), (409f, -22f), (354.4f, -23f), (395.5f, -42f), (442f, -22f), (668f, 34f), (669.5f, 61f), (911f, 55f), (907f, 72f) };
             for (int i = 0; i < crystals.Length; i++) Crystal(crystals[i].x, crystals[i].y - 0.05f, i, i % 5 == 4 ? 30 : 15);
             BuildBeastEnemy(root, new Vector3(131.5f, 6.2f, 0f), EnemyArchetype.FerretNinja, mats); BuildBeastEnemy(root, new Vector3(345f, 16.75f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(437f, 28.2f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(688f, 25.95f, 0f), EnemyArchetype.FerretNinja, mats); BuildBeastEnemy(root, new Vector3(828f, 35.5f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(867f, 39.9f, 0f), EnemyArchetype.FerretNinja, mats);
         }

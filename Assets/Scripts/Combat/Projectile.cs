@@ -159,7 +159,9 @@ namespace Arpeggio
                 if (other.TryGetComponent<SamuraiCatController>(out var cat))
                 {
                     if (Answerable && cat.SlashedJustNow && cat.FacingSign * _dir.x < 0f) { cat.AnswerWave(this); return; } // a little early still counts
-                    cat.TakeDamage(_damage);
+                    var guard = cat.Meet(transform.position.x - Mathf.Sign(_dir.x) * 3f);
+                    if (guard == Guard.Perfect && Answerable) { bool arrow = _isArrow; Answer(cat.FacingSign); if (!arrow) cat.Heal(1); return; }
+                    if (guard == Guard.None) cat.TakeDamage(_damage);
                     Destroy(gameObject);
                     return;
                 }

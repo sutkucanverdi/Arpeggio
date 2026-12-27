@@ -116,9 +116,9 @@ namespace Arpeggio
         {
             switch (c)
             {
-                case BossAttackCardType.QuickSlashLunge: return "*Quick Slash*   Leave the light, then strike back";
+                case BossAttackCardType.QuickSlashLunge: return "*Quick Slash*   Leave the light, or raise the hat with [F]";
                 case BossAttackCardType.SilenceWave: return "*Silence Wave*   Jump over it, or slash it back with [J]";
-                case BossAttackCardType.HeavyArmorSlam: return "*Heavy Slam*   If it misses, he is wide open";
+                case BossAttackCardType.HeavyArmorSlam: return "*Heavy Slam*   Get clear, or raise the hat [F] at the last moment";
                 case BossAttackCardType.TwinSlash: return "*Twin Slash*   He comes back on the next beat";
                 case BossAttackCardType.FallingNotes: return "*Falling Notes*   Keep moving. He cannot guard now";
                 case BossAttackCardType.WavePair: return "*Two Waves*   Slash them back with [J]";
@@ -203,10 +203,11 @@ namespace Arpeggio
 
         private DangerMark Mark(float a, float b, int dir, Color c, float height = 0.60f) { _marks.RemoveAll(m => m == null); var mark = DangerMark.Show(a, b, dir, c, height); _marks.Add(mark); return mark; }
 
-        private bool Hit(DangerMark m, int damage, float height)
+        private Guard _met; private bool _thrown; private int _hidden; // how the last blow was met, and how often the cat only hid behind the hat
+        private bool Hit(DangerMark m, int damage, float height, bool front = false)
         {
-            if (_player == null || !m.Covers(_player.transform.position.x) || _player.transform.position.y - DangerMark.Ground(_player.transform.position.x, FloorY) > height) return false;
-            _player.TakeDamage(damage); return true;
+            _met = Guard.None; if (_player == null || !m.Covers(_player.transform.position.x) || _player.transform.position.y - DangerMark.Ground(_player.transform.position.x, FloorY) > height) return false;
+            if (front) _met = _player.Meet(X, damage > 1); if (_met == Guard.Held) _hidden++; else if (_met == Guard.None) _player.TakeDamage(damage); return true;
         }
 
         // ==================== THE DUEL ====================
@@ -215,13 +216,13 @@ namespace Arpeggio
             yield return Rest(first);
             while (true)
             {
-                var card = Draw(); _advice = Advice(card); if (!HasShield) Say(_advice);
+                var card = Draw(); if (_hidden >= 2) card = SecondMovement ? BossAttackCardType.LeapSlam : BossAttackCardType.HeavyArmorSlam; _hidden = 0; _advice = Advice(card); if (!HasShield) Say(_advice);
                 switch (card)
                 {
-                    case BossAttackCardType.QuickSlashLunge: yield return Slash(0.60f); if (_slashes++ % 2 == 1 && Close(6f)) yield return Slash(0.54f); break;
+                    case BossAttackCardType.QuickSlashLunge: yield return Slash(0.60f); if (!_thrown && _slashes++ % 2 == 1 && Close(6f)) yield return Slash(0.54f); break;
                     case BossAttackCardType.SilenceWave: yield return Waves(1); if (Close(4.5f)) yield return Slash(0.56f); break;
                     case BossAttackCardType.HeavyArmorSlam: yield return Slam(); break;
-                    case BossAttackCardType.TwinSlash: yield return Slash(0.56f); yield return Slash(0.46f); if (_slashes++ % 2 == 1 && Close(6f)) yield return Slash(0.46f); break;
+                    case BossAttackCardType.TwinSlash: yield return Slash(0.56f); if (!_thrown) yield return Slash(0.46f); if (!_thrown && _slashes++ % 2 == 1 && Close(6f)) yield return Slash(0.46f); break;
                     case BossAttackCardType.FallingNotes: yield return Notes(); break;
                     case BossAttackCardType.WavePair: yield return Waves(2); break;
                     default: yield return Leap(); break;
@@ -238,7 +239,7 @@ namespace Arpeggio
         {
             _pressed = 0; _pushAt = Time.time + 7f; float side = Side, c = X; var mark = Mark(c - 2.9f, c + 2.9f, 0, Violet, 0.60f); if (!HasShield) Say("*Breath of Silence*   Step back!", 1.6f); yield return Draw(Beat(0.56f), side, mark, Violet);
             Vector3 at = transform.position + Vector3.up * 1.2f; _motion?.Strike(2, 0.36f); GameFeelManager.Instance?.SpawnSoundRing(at, Violet, 6.2f, 0.40f); GameFeelManager.Instance?.Dust(transform.position, 0f, 16, 1.0f, 5.4f); ArpeggioMusicManager.Instance?.PlayHush(0.5f); OriFollowCamera.Instance?.Shake(0.18f, 0.18f);
-            Hit(mark, 1, 2.4f); yield return For(0.20f);
+            Hit(mark, 1, 2.4f, true); yield return For(0.20f);
         }
 
         private IEnumerator Rest(float seconds)
@@ -262,7 +263,8 @@ namespace Arpeggio
             float side = Side, from = X, to = Mathf.Clamp(from + side * 3.6f, arenaMinX, arenaMaxX);
             var mark = Mark(from - side * 0.5f, to + side * 2.5f, (int)side, Violet); yield return Draw(Beat(atLeast), side, mark, Violet);
             _motion?.Strike(1, 0.36f); ArpeggioMusicManager.Instance?.PlayRaiderSwing(0); SlashArc.Show(transform.position + new Vector3(side * 2.2f, 1.5f, 0f), side, 2.9f, Violet, 0.28f, true, -8f, 0.72f, 0.46f); GameFeelManager.Instance?.Dust(transform.position, -side, 8, 0.8f, 3.4f); OriFollowCamera.Instance?.Shake(0.10f, 0.10f);
-            Hit(mark, 1, 1.7f); // only on the beat, when the light is full
+            Hit(mark, 1, 1.7f, true); _thrown = _met == Guard.Perfect; // only on the beat, when the light is full
+            if (_thrown) { yield return Open(1.15f); yield break; } if (_met == Guard.Held) to = from + side * Mathf.Clamp(Mathf.Abs(_player.transform.position.x - from) - 1.7f, 0f, 3.6f); // the hat stops him
             yield return For(0.12f, u => Place(Mathf.Lerp(from, to, u)));
         }
 
@@ -302,10 +304,15 @@ namespace Arpeggio
         {
             Vector3 at = new Vector3(x, DangerMark.Ground(x, FloorY) + 0.3f, 0f);
             GameFeelManager.Instance?.SpawnSoundRing(at, Red, 4.6f, 0.45f); GameFeelManager.Instance?.SpawnSparkBurst(at, new Color(1f, 0.44f, 0.32f), 22, 6.8f, 0.15f); GameFeelManager.Instance?.Dust(at, 0f, 20, 1.2f, 6f); ArpeggioMusicManager.Instance?.PlaySlam(); OriFollowCamera.Instance?.Shake(0.30f, 0.26f);
-            if (Hit(mark, 2, 1.9f)) { yield return For(0.9f); yield break; }
-            // Missed: the blade is stuck and he is on one knee.
+            if (Hit(mark, 2, 1.9f, true) && _met != Guard.Perfect) { yield return For(0.9f); yield break; }
+            yield return Open(SecondMovement ? 1.8f : 2.1f);
+        }
+
+        /// <summary>He missed, or was met by the hat at the right moment: on one knee, and wide open.</summary>
+        private IEnumerator Open(float seconds)
+        {
             IsStaggered = true; _kneel = 1f; if (!HasShield) Say("*He is wide open!*   Every blow counts double");
-            yield return For(SecondMovement ? 1.8f : 2.1f, u => { _tint = Gold; _tintAmount = 0.30f + 0.12f * Mathf.Sin(u * 26f); });
+            yield return For(seconds, u => { _tint = Gold; _tintAmount = 0.30f + 0.12f * Mathf.Sin(u * 26f); });
             IsStaggered = false; _kneel = 0f; _tintAmount = 0f; yield return For(0.35f);
         }
 

@@ -219,9 +219,6 @@ namespace Arpeggio.Editor
 
             DecorateBossSummitWithQuaternius(worldRoot.transform, mats); BuildArenaGate(worldRoot.transform);
 
-            // Moonlit Summit Spirit Well (Checkpoint before Shogun Kurokiba)
-            BuildSpiritSaveWell(worldRoot.transform, new Vector3(1.4f, SampleBossY(1.4f), 0f), "BossSummitWell", "Moonlit Summit Spirit Spring", true, crystalMesh, mats);
-
             Tidy(worldRoot.transform); Untangle(worldRoot.transform);
 
             // Shogun Kurokiba + 4-Pedestal Resonance Altar beneath the moonlit Great Sakura Spirit Tree
@@ -915,7 +912,7 @@ namespace Arpeggio.Editor
             return ctrl;
         }
 
-        private static void BuildBeastEnemy(Transform parent, Vector3 pos, EnemyArchetype type, Dictionary<string, Material> mats)
+        private static BeastEnemyController BuildBeastEnemy(Transform parent, Vector3 pos, EnemyArchetype type, Dictionary<string, Material> mats)
         {
             var go = new GameObject($"Enemy_{type}");
             go.transform.SetParent(parent);
@@ -936,7 +933,7 @@ namespace Arpeggio.Editor
             var rends = go.GetComponentsInChildren<Renderer>(true);
 
 
-            go.AddComponent<BeastEnemyController>().Configure(type, rends, targetH);
+            var raider = go.AddComponent<BeastEnemyController>(); raider.Configure(type, rends, targetH); return raider;
         }
 
         private static WarlordBossController BuildWarlordBoss(Transform parent, Vector3 pos, float minX, float maxX, Dictionary<string, Material> mats, Mesh wave)

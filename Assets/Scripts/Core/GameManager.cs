@@ -200,7 +200,7 @@ namespace Arpeggio
                     ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
                     // The last well may stand in the valley. Its place means nothing up here, so the cat starts at the arena gate instead.
                     bool here = string.Equals(ArpeggioSession.CheckpointSceneName, SceneBossSanctum, StringComparison.Ordinal) && SamuraiCatController.HasGroundAt(ArpeggioSession.CheckpointPos);
-                    player.TeleportAndRestore(here ? ArpeggioSession.CheckpointPos : player.transform.position, player.MaxLifeCells, Mathf.Max(3, ArpeggioSession.SavedEnergyCells));
+                    player.TeleportAndRestore(here ? ArenaStart : player.transform.position, player.MaxLifeCells, Mathf.Max(3, ArpeggioSession.SavedEnergyCells));
                 }
 
                 if (!_preBossCutscenePlayed && boss != null && !boss.IsDead)
@@ -262,12 +262,14 @@ namespace Arpeggio
         {
             bool gold = ArpeggioSession.GoldHarmonyAchieved; ArpeggioSession.SetFlag(SummitConcert.DoneFlag);
             ArpeggioSession.DiscoverZone(SanctuaryZone.BossSanctum); if (gold) player.RestoreFullVitals();
-            foreach (var well in FindObjectsByType<SpiritSaveWell>()) if (well.WellId == "BossSummitWell") ArpeggioSession.SaveCheckpointToDisk(SceneBossSanctum, well.WellId, well.WellDisplayName, well.RespawnPosition, player.LifeCells, player.EnergyCells);
+            ArpeggioSession.SaveCheckpointToDisk(SceneBossSanctum, ArpeggioSession.SummitId, ArpeggioSession.SummitName, ArenaStart, player.LifeCells, player.EnergyCells); // kept quietly: the song never has to be played twice
             ShowTitle("THE SUMMIT", "Five voices sing together. Something here wants them quiet."); NotifyStateChanged();
             StartCoroutine(MeetGuardian());
         }
 
         private const float ArenaLeft = -4f;
+        /// <summary>Just inside the arena gate. There is no spring up here: whoever falls begins the duel again from this spot.</summary>
+        private static readonly Vector3 ArenaStart = new Vector3(3.5f, 5.2f, 0f);
 
         private System.Collections.IEnumerator MeetGuardian()
         {
@@ -280,8 +282,7 @@ namespace Arpeggio
             // Whatever happened on the way, nobody may ever stand outside the closed arena.
             if (player != null && boss != null && (player.transform.position.x < ArenaLeft || !SamuraiCatController.HasGroundAt(player.transform.position)))
             {
-                Vector3 inside = new Vector3(3.5f, 5.2f, 0f); foreach (var well in FindObjectsByType<SpiritSaveWell>()) if (well.WellId == "BossSummitWell") inside = well.RespawnPosition + Vector3.right * 2.5f;
-                player.TeleportAndRestore(inside, player.LifeCells, player.EnergyCells); OriFollowCamera.Instance?.SnapImmediate();
+                player.TeleportAndRestore(ArenaStart, player.LifeCells, player.EnergyCells); OriFollowCamera.Instance?.SnapImmediate();
             }
             if (ArpeggioSession.ReachedSecondMovement) ShowSubtleToast("The voices remember how far you came", 3f);
             else if (ArpeggioSession.GoldHarmonyAchieved) ShowSubtleToast("*Golden Harmony!*   His armor is broken, and your blade sings twice as often", 4.2f);

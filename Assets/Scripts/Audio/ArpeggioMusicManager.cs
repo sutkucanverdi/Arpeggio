@@ -153,6 +153,7 @@ namespace Arpeggio
 
             var gm = GameManager.Instance; bool title = gm != null && gm.SceneRole == ArpeggioSceneRole.MainMenu;
             string theme = gm == null || title || _victoryPlayed ? null : Themes[(int)gm.CurrentZone];
+            _holding = Mathf.MoveTowards(_holding, _held ? 0.12f : 1f, Time.unscaledDeltaTime * (_held ? 1.4f : 0.6f)); peaceFactor *= _holding;
             TickFeature(); UpdateRegion(theme, musicVolume * GameSettings.Music * 1.25f * RegionMix * peaceFactor);
             UpdateBattle(gm, peaceFactor);
             _lullaby = Mathf.MoveTowards(_lullaby, theme == null || RegionSeconds() >= Half ? 1f : 0f, Time.unscaledDeltaTime * 3f);
@@ -348,6 +349,10 @@ namespace Arpeggio
             _windTarget = 0f; if (_film == null) return; _film = null; _baseLevel = _baseSource.volume; for (int i = 0; i < 4; i++) _layerLevels[i] = _layerSources[i].volume;
             if (RegionSeconds() < Half) { _shift = Half - _shift; StartRegion(_regionSources[_regionAt]); }
         }
+
+        private bool _held; private float _holding = 1f;
+        /// <summary>The song holds its breath while something is about to happen.</summary>
+        public void Hold(bool on) => _held = on;
 
         /// <summary>Lonely air, for when there is no song.</summary>
         public void SetWind(float level)

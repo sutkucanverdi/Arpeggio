@@ -18,6 +18,8 @@ namespace Arpeggio
         private Transform _mark;
         private float _facing = -1f;
 
+        /// <summary>Somebody else moves this person for a moment.</summary>
+        public bool Busy { get; set; }
         public CharacterMotion Motion => _motion;
         public string DisplayName => VillageScript.NameOf(who);
         public Vector3 HeadPoint => transform.position + Vector3.up * headHeight;
@@ -33,7 +35,7 @@ namespace Arpeggio
 
         private void Update()
         {
-            if (_cat == null) return;
+            if (_cat == null) return; if (Busy) { if (_mark != null) _mark.gameObject.SetActive(false); return; }
             float dx = _cat.transform.position.x - transform.position.x;
             if (Mathf.Abs(dx) < 11f && Mathf.Abs(dx) > 0.4f) _facing = Mathf.Sign(dx);
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _facing > 0f ? 90f : -90f, 0f), Time.deltaTime * 6f);
@@ -142,6 +144,7 @@ namespace Arpeggio
                     return Say(dojo, "Good. You heard it, did you not? The stones were not under the water. They were under the *silence*.", "Bring me the *echoes* you gather, and I will turn them into technique.");
                 case 1:
                     if (first) return Say(() => { Quests.Start("raiders"); dojo(); },
+                        "He came in on the wrong beat.",
                         "Do not look so surprised. A teacher always takes the shorter road.",
                         "The raiders were musicians once. Now every sound hurts them, so they strike at it.",
                         "Teach *eight* of them to listen. When they fall, their voices return as *echoes*. Bring those to me.");
