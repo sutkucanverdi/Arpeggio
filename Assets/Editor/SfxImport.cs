@@ -8,7 +8,7 @@ namespace Arpeggio.Editor
     {
         private void OnPreprocessAudio()
         {
-            bool theme = assetPath.StartsWith("Assets/Resources/Music/Region_"); if (!theme && !assetPath.StartsWith("Assets/Resources/Sfx/")) return;
+            bool theme = assetPath.StartsWith("Assets/Resources/Music/Region_") || assetPath.StartsWith("Assets/Resources/Music/Voice_") || assetPath.StartsWith("Assets/Resources/Music/Concert_"); if (!theme && !assetPath.StartsWith("Assets/Resources/Sfx/")) return;
             var a = (AudioImporter)assetImporter;
             if (theme) { a.loadInBackground = true; var t = a.defaultSampleSettings; t.loadType = AudioClipLoadType.CompressedInMemory; t.compressionFormat = AudioCompressionFormat.Vorbis; t.quality = 0.85f; t.preloadAudioData = true; a.defaultSampleSettings = t; return; }
             a.loadInBackground = false; var s = a.defaultSampleSettings;

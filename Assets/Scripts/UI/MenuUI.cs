@@ -105,7 +105,7 @@ namespace Arpeggio
             if (Current == Page.None)
             {
                 if (!gm.IsGameplayActive) return;
-                if (GameInput.PauseDown) OpenPause(); else if (GameInput.JournalDown) OpenJournal(); else if (GameInput.HelpDown) Show(Page.Controls, Page.None);
+                if (GameInput.PauseDown) OpenPause(); else if (SummitConcert.Instance != null && SummitConcert.Instance.OnStage) { } else if (GameInput.JournalDown) OpenJournal(); else if (GameInput.HelpDown) Show(Page.Controls, Page.None);
                 return;
             }
             if (Current == Page.Journal) UpdateJournal(); else if (Current == Page.Dojo) UpdateDojo(dt);

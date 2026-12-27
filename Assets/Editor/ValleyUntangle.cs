@@ -24,7 +24,7 @@ namespace Arpeggio.Editor
             public void Fit() { b = hard != null ? hard.b : leaf.b; if (hard != null && leaf != null) b.Encapsulate(leaf.b); size = b.size.y; }
         }
 
-        private static readonly string[] _air = { "Mist", "Water", "Hazard", "Lamp", "Hint", "WindColumn", "Ghost", "Beam", "Pool", "Wall", "SilenceWall", "SongGate", "GoldenNote_", "DoGuide", "EchoTrail" };
+        private static readonly string[] _air = { "Mist", "Water", "Hazard", "Lamp", "Hint", "WindColumn", "Ghost", "Beam", "Pool", "Wall", "SilenceWall", "SongGate", "DoGuide", "EchoTrail" };
         private static readonly string[] _earth = { "Land_", "EchoCaves", "MoonWall", "ElderTrunk", "Bough", "Pier" };
         private static readonly string[] _plants = { "Tree", "Bamboo", "Bush_", "Mushrooms_", "EchoCluster_", "Dripstone_", "Cloud_", "FarBoat", "FarHouse" };
         private static readonly Dictionary<Mesh, (Vector3[] v, int[] t)> _drawn = new Dictionary<Mesh, (Vector3[], int[])>();
@@ -143,7 +143,7 @@ namespace Arpeggio.Editor
         private static void Untangle(Transform root)
         {
             var all = new List<Thing>(); _drawn.Clear();
-            void Gather(Transform from) { foreach (Transform c in from) if (c.name == "VoiceAscent" || c.name == "Party" || c.name.StartsWith("Quaternius")) Gather(c); else { var t = Read(c); if (t != null) all.Add(t); } }
+            void Gather(Transform from) { foreach (Transform c in from) if (c.name == "SummitStage" || c.name == "Party" || c.name.StartsWith("Quaternius")) Gather(c); else { var t = Read(c); if (t != null) all.Add(t); } }
             Gather(root); if (all.Count == 0) return;
             var placed = all.Where(t => !t.loose).ToList(); var earth = placed.Where(t => t.ground).ToList(); int moved = 0, gone = 0;
             foreach (var t in all) if (t.loose && Turn(t) == 10 && !t.name.StartsWith("Dripstone")) foreach (var k in placed) if (k.name == "EchoCrystal" && Mathf.Abs(k.b.center.x - t.b.center.x) < 1.6f && Mathf.Abs(k.b.min.y - t.b.min.y) < 1.5f) t.gone = true; // nothing that looks like one right behind a crystal

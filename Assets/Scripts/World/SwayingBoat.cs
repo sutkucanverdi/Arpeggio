@@ -32,6 +32,7 @@ namespace Arpeggio
             FrameDelta = Vector3.zero;
             if (Paused && !scenery) return;
             _time += Time.deltaTime;
+            if (_loadedThisFrame && _load <= 0f) WaterTouch.Drop(transform.position, 1.1f);
             _load = Mathf.MoveTowards(_load, _loadedThisFrame ? 1f : 0f, Time.deltaTime * 4f);
             _loadedThisFrame = false;
 

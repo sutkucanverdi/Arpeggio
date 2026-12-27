@@ -1,97 +1,52 @@
+// Falling water: long threads that thin out, tear at the edges and break into white at the foot.
 Shader "Arpeggio/AnimatedWaterfall"
 {
     Properties
     {
         _WaterColor ("Water Body Tint", Color) = (0.24, 0.78, 0.94, 0.68)
-        _FoamColor ("Glowing Foam Color", Color) = (0.86, 0.99, 1.0, 1.0)
+        _FoamColor ("Foam Color", Color) = (0.86, 0.99, 1.0, 1.0)
         _ScrollSpeed ("Vertical Flow Speed", Range(0.2, 6.0)) = 2.2
         _StreakDensity ("Streak Density", Range(4.0, 40.0)) = 18.0
         _FoamPulse ("Foam Glow Intensity", Range(0.2, 3.0)) = 1.45
         _EdgeSoftness ("Edge Fade Softness", Range(0.05, 0.48)) = 0.24
     }
-
     SubShader
     {
-        Tags
-        {
-            "RenderType"="Transparent"
-            "RenderPipeline"="UniversalPipeline"
-            "Queue"="Transparent"
-            "IgnoreProjector"="True"
-        }
+        Tags { "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "IgnoreProjector"="True" }
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite Off
         Cull Off
-
         Pass
         {
             Name "AnimatedWaterfall"
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float2 uv         : TEXCOORD0;
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                float2 uv         : TEXCOORD0;
-            };
-
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                half4 _WaterColor;
-                half4 _FoamColor;
-                half  _ScrollSpeed;
-                half  _StreakDensity;
-                half  _FoamPulse;
-                half  _EdgeSoftness;
+                half4 _WaterColor, _FoamColor; half _ScrollSpeed, _StreakDensity, _FoamPulse, _EdgeSoftness;
             CBUFFER_END
-
-            Varyings vert(Attributes IN)
+            #include "ArpeggioLighting.hlsl"
+            struct A { float4 p : POSITION; float2 uv : TEXCOORD0; };
+            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; float3 ws : TEXCOORD1; float fog : TEXCOORD2; };
+            V vert(A i) { V o; o.ws = TransformObjectToWorld(i.p.xyz); o.cs = TransformWorldToHClip(o.ws); o.uv = i.uv; o.fog = ComputeFogFactor(o.cs.z); return o; }
+            half4 frag(V i) : SV_Target
             {
-                Varyings OUT;
-                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
-                OUT.uv = IN.uv;
-                return OUT;
-            }
-
-            half4 frag(Varyings IN) : SV_Target
-            {
-                half u = (half)IN.uv.x;
-                half v = (half)IN.uv.y;
-
-                // Dual vertical scrolling water streaks flowing downward
-                float flowA = IN.uv.y + _Time.y * _ScrollSpeed;
-                float flowB = IN.uv.y * 1.45 + _Time.y * (_ScrollSpeed * 1.38);
-
-                half wobble = (half)(sin(flowA * 8.0 + u * 6.0) * 0.035);
-                half colPhaseA = (u + wobble) * _StreakDensity;
-                half colPhaseB = (u - wobble * 0.7h) * (_StreakDensity * 1.65h);
-
-                half streakA = pow(max(0.0001h, saturate(sin(colPhaseA) * 0.5h + 0.5h) * saturate(sin(flowA * 14.0 + colPhaseA * 0.4h) * 0.5h + 0.55h)), 2.2h);
-                half streakB = pow(max(0.0001h, saturate(cos(colPhaseB) * 0.5h + 0.5h) * saturate(cos(flowB * 19.0 - colPhaseB * 0.3h) * 0.5h + 0.55h)), 2.6h);
-                half streaks = saturate(streakA * 0.72h + streakB * 0.58h);
-
-                // Glowing crest & plunge-pool foam pulse
-                half pulse = (half)(0.86 + 0.14 * sin(_Time.y * 4.2 + u * 11.0));
-                half topCrest = smoothstep(0.84h, 0.98h, v) * 0.85h;
-                half bottomMist = smoothstep(0.24h, 0.02h, v) * 0.95h;
-                half foamMask = saturate(streaks * 0.78h + topCrest + bottomMist) * pulse;
-
-                // Soft perimeter fade so cascade blends organically into cliffs & gorge mist
-                half edgeX = smoothstep(0.0h, _EdgeSoftness, u) * smoothstep(1.0h, 1.0h - _EdgeSoftness, u);
-                half edgeY = smoothstep(0.0h, 0.10h, v) * smoothstep(1.0h, 0.93h, v);
-                half mask = edgeX * edgeY;
-
-                half3 color = lerp(_WaterColor.rgb, _FoamColor.rgb * _FoamPulse, foamMask);
-                half alpha = saturate((_WaterColor.a * 0.65h + foamMask * 0.52h) * mask);
-
-                return half4(color, alpha);
+                float t = _Time.y * _ScrollSpeed, z = i.ws.z * 1.7 + 0.318; float2 p = float2(i.ws.x, i.ws.y); half u = i.uv.x, v = i.uv.y;
+                p.x += (ArpNoise(float3(p.x * 0.6, p.y * 0.22 + t * 0.8, z)) - 0.5) * 0.35;                      // the sheet sways
+                half body = ArpNoise(float3(p.x * 1.3, p.y * 0.10 + t * 0.9, z)), rope = ArpNoise(float3(p.x * 4.2, p.y * 0.20 + t * 1.7, z + 5)), hair = ArpNoise(float3(p.x * 11.0, p.y * 0.45 + t * 3.0, z + 11));
+                half threads = smoothstep(0.42h, 0.80h, rope * 0.62h + hair * 0.38h) * (0.55h + 0.6h * body);
+                half clump = smoothstep(0.60h, 0.85h, ArpNoise(float3(p.x * 2.4, p.y * 0.85 + t * 2.3, z + 21)));  // knots of white that fall with it
+                half foot = smoothstep(0.16h, 0.0h, v + (rope - 0.5h) * 0.08h), lip = smoothstep(0.93h, 1.0h, v);
+                half white = saturate(threads * 0.95h + clump * 0.42h + foot * 0.85h + lip * 0.35h);
+                half edge = min(u, 1.0h - u) + (rope - 0.5h) * 0.16h + (hair - 0.5h) * 0.07h, side = smoothstep(0.0h, _EdgeSoftness, edge);
+                half3 col = lerp(_WaterColor.rgb * (0.62h + 0.5h * body), _FoamColor.rgb * _FoamPulse, white);
+                half a = saturate(_WaterColor.a * (0.55h + 0.45h * body) + white * 0.55h) * side * smoothstep(0.0h, 0.07h, v) * smoothstep(1.0h, 0.94h, v);
+                float gap = LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(i.cs)), _ZBufferParams) - i.cs.w; a *= saturate(gap * 1.6); // melts into the rock instead of cutting it
+                return half4(ArpHush(MixFog(col, i.fog), i.ws), a);
             }
             ENDHLSL
         }

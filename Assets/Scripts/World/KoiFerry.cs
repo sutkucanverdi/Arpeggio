@@ -73,7 +73,7 @@ namespace Arpeggio
 
         private void Splash(float x)
         {
-            var fx = GameFeelManager.Instance; if (fx == null) return; var p = new Vector3(x, waterY + 0.2f, landing.z);
+            WaterTouch.Drop(new Vector3(x, waterY, landing.z), 2f); var fx = GameFeelManager.Instance; if (fx == null) return; var p = new Vector3(x, waterY + 0.2f, landing.z);
             fx.SpawnSparkBurst(p, new Color(0.75f, 0.95f, 1f), 40, 9f, 0.20f); fx.SpawnSoundRing(p, new Color(0.80f, 0.96f, 1f), 5f, 0.7f); fx.Dust(p, 0f, 12, 1.1f, 4.5f);
         }
     }

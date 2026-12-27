@@ -18,6 +18,7 @@ namespace Arpeggio
     /// Both draw from a weighted deck of six cards that is never reshuffled before it is empty (Schell, Rule #9):
     ///   first  : 3 Quick Slash, 2 Silence Wave, 1 Heavy Slam
     ///   second : 2 Twin Slash, 2 Falling Notes, 1 Wave Pair, 1 Leap Slam
+    /// A wave is followed by a cut when the cat stands close, and whoever only hammers on him is pushed away.
     /// Every blow shows its hit area on the ground first (DangerMark) and lands on the beat of the duel music.
     /// At half life he swallows the music. The five voices the cat carried home answer, and the song returns a semitone higher.
     /// </summary>
@@ -25,8 +26,8 @@ namespace Arpeggio
     {
         [Header("Boss Tuning")]
         [SerializeField] private string bossTitle = "Guardian of Silence";
-        [SerializeField] private int maxHp = 120;
-        [SerializeField] private float moveSpeed = 3.3f;
+        [SerializeField] private int maxHp = 160;
+        [SerializeField] private float moveSpeed = 3.7f;
         [SerializeField] private float arenaMinX = -1.0f;
         [SerializeField] private float arenaMaxX = 29.5f;
 
@@ -217,16 +218,27 @@ namespace Arpeggio
                 var card = Draw(); _advice = Advice(card); if (!HasShield) Say(_advice);
                 switch (card)
                 {
-                    case BossAttackCardType.QuickSlashLunge: yield return Slash(0.70f); break;
-                    case BossAttackCardType.SilenceWave: yield return Waves(1); break;
+                    case BossAttackCardType.QuickSlashLunge: yield return Slash(0.60f); if (_slashes++ % 2 == 1 && Close(6f)) yield return Slash(0.54f); break;
+                    case BossAttackCardType.SilenceWave: yield return Waves(1); if (Close(4.5f)) yield return Slash(0.56f); break;
                     case BossAttackCardType.HeavyArmorSlam: yield return Slam(); break;
-                    case BossAttackCardType.TwinSlash: yield return Slash(0.62f); yield return Slash(0.52f); break;
+                    case BossAttackCardType.TwinSlash: yield return Slash(0.56f); yield return Slash(0.46f); if (_slashes++ % 2 == 1 && Close(6f)) yield return Slash(0.46f); break;
                     case BossAttackCardType.FallingNotes: yield return Notes(); break;
                     case BossAttackCardType.WavePair: yield return Waves(2); break;
                     default: yield return Leap(); break;
                 }
-                yield return Rest(SecondMovement ? 0.75f : 1.15f);
+                yield return Rest(SecondMovement ? 0.60f : 0.85f);
             }
+        }
+
+        private int _slashes, _pressed; private float _pressedAt, _pushAt;
+        private bool Close(float reach) => Mathf.Abs(_player.transform.position.x - X) < reach;
+
+        /// <summary>He was hammered on for too long: the ground around him lights up, and whoever stays is thrown back.</summary>
+        private IEnumerator Push()
+        {
+            _pressed = 0; _pushAt = Time.time + 7f; float side = Side, c = X; var mark = Mark(c - 2.9f, c + 2.9f, 0, Violet, 0.60f); if (!HasShield) Say("*Breath of Silence*   Step back!", 1.6f); yield return Draw(Beat(0.56f), side, mark, Violet);
+            Vector3 at = transform.position + Vector3.up * 1.2f; _motion?.Strike(2, 0.36f); GameFeelManager.Instance?.SpawnSoundRing(at, Violet, 6.2f, 0.40f); GameFeelManager.Instance?.Dust(transform.position, 0f, 16, 1.0f, 5.4f); ArpeggioMusicManager.Instance?.PlayHush(0.5f); OriFollowCamera.Instance?.Shake(0.18f, 0.18f);
+            Hit(mark, 1, 2.4f); yield return For(0.20f);
         }
 
         private IEnumerator Rest(float seconds)
@@ -234,6 +246,7 @@ namespace Arpeggio
             float speed = moveSpeed * (SecondMovement ? 1.35f : 1f);
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
+                if (_pressed >= 6 && Time.time > _pushAt) { yield return Push(); continue; }
                 Face(Side); if (Mathf.Abs(_player.transform.position.x - X) > 3.6f) Place(X + Side * speed * Time.deltaTime); yield return null;
             }
         }
@@ -259,7 +272,7 @@ namespace Arpeggio
             for (int i = 0; i < count; i++)
             {
                 if (i > 0) side = Side;
-                var mark = Mark(X + side * 1.0f, side > 0f ? arenaMaxX + 2f : arenaMinX - 2f, (int)side, Ice, 0.30f); yield return Draw(Beat(i == 0 ? 0.72f : 0.50f), side, mark, Ice);
+                var mark = Mark(X + side * 1.0f, side > 0f ? arenaMaxX + 2f : arenaMinX - 2f, (int)side, Ice, 0.30f); yield return Draw(Beat(i == 0 ? 0.64f : 0.46f), side, mark, Ice);
                 _motion?.Strike(0, 0.34f); Vector3 at = transform.position + new Vector3(side * 0.6f, 0.85f, 0f);
                 Projectile.SpawnWave(at, side, 14f, Ice, waveMesh); GameFeelManager.Instance?.SpawnSoundRing(at, Ice, 2.8f, 0.38f); ArpeggioMusicManager.Instance?.PlayHush(0.35f); OriFollowCamera.Instance?.Shake(0.12f, 0.12f);
                 yield return For(0.16f);
@@ -269,13 +282,13 @@ namespace Arpeggio
 
         private IEnumerator Slam()
         {
-            float side = Side, c = X + side * 2.3f; var mark = Mark(c - 3.1f, c + 3.1f, 0, Red, 0.85f); yield return Draw(Beat(1.0f), side, mark, Red);
+            float side = Side, c = X + side * 2.3f; var mark = Mark(c - 3.1f, c + 3.1f, 0, Red, 0.85f); yield return Draw(Beat(0.88f), side, mark, Red);
             _motion?.Strike(2, 0.48f); yield return Land(mark, c);
         }
 
         private IEnumerator Leap()
         {
-            float side = Side, from = X, to = Mathf.Clamp(_player.transform.position.x + Mathf.Clamp(_playerVx * 0.25f, -2f, 2f), arenaMinX, arenaMaxX), wait = Beat(1.25f), air = 0.52f;
+            float side = Side, from = X, to = Mathf.Clamp(_player.transform.position.x + Mathf.Clamp(_playerVx * 0.25f, -2f, 2f), arenaMinX, arenaMaxX), wait = Beat(1.10f), air = 0.52f;
             var mark = Mark(to - 3.3f, to + 3.3f, 0, Red, 0.85f);
             yield return For(wait, u =>
             {
@@ -292,7 +305,7 @@ namespace Arpeggio
             if (Hit(mark, 2, 1.9f)) { yield return For(0.9f); yield break; }
             // Missed: the blade is stuck and he is on one knee.
             IsStaggered = true; _kneel = 1f; if (!HasShield) Say("*He is wide open!*   Every blow counts double");
-            yield return For(SecondMovement ? 2.0f : 2.3f, u => { _tint = Gold; _tintAmount = 0.30f + 0.12f * Mathf.Sin(u * 26f); });
+            yield return For(SecondMovement ? 1.8f : 2.1f, u => { _tint = Gold; _tintAmount = 0.30f + 0.12f * Mathf.Sin(u * 26f); });
             IsStaggered = false; _kneel = 0f; _tintAmount = 0f; yield return For(0.35f);
         }
 
@@ -301,10 +314,10 @@ namespace Arpeggio
         {
             if (_motion != null) _motion.act = CharacterMotion.Act.Reach; yield return For(0.35f, u => Face(Side));
             float fall = Beat(1.10f), step = ArpeggioMusicManager.Instance != null ? ArpeggioMusicManager.Instance.Beat : 0.7f;
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 6; i++)
             {
                 float x = _player.transform.position.x + (i == 0 ? 0f : Mathf.Clamp(_playerVx * 0.45f, -3.4f, 3.4f)); _side.Add(FallingNote(Mathf.Clamp(x, arenaMinX - 1.5f, arenaMaxX + 1.5f), fall, i));
-                if (i < 4) yield return For(step, u => { _tint = Violet; _tintAmount = 0.25f; });
+                if (i < 5) yield return For(step, u => { _tint = Violet; _tintAmount = 0.25f; });
             }
             yield return For(fall + 0.15f); Drop();
         }
@@ -365,6 +378,7 @@ namespace Arpeggio
             }
 
             int half = maxHp / 2, before = _hp; _hp = Mathf.Max(SecondMovement ? 0 : half, _hp - dmg * (IsStaggered ? 2 : 1));
+            if (!IsStaggered) { _pressed = Time.time - _pressedAt < 1.6f ? _pressed + 1 : 1; _pressedAt = Time.time; }
             _motion?.Hurt(); _flashTimer = 0.10f; { float from = _player != null && _player.transform.position.x > X ? -1f : 1f; music?.PlayEnemyHit(IsStaggered || dmg >= 3); feel?.Hit(chest - Vector3.right * from * 0.8f, from, IsStaggered ? Gold : new Color(1f, 0.65f, 0.85f), IsStaggered || dmg >= 3); feel?.Petals(chest, 4, 3.4f, from); } GameManager.Instance?.NotifyStateChanged();
             if (!SecondMovement && _hp <= half && before > half) { IsChanging = true; ClearAttacks(); Begin(TakeTheMusic()); }
             else if (_hp <= 0) StartCoroutine(Fall());

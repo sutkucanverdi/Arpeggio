@@ -89,6 +89,11 @@ namespace Arpeggio
         public void Focus(Vector3 middle, float back = 10.2f) { _focus = middle; _back = back; }
         public void Release() => _focus = null;
 
+        // On a stage the camera stands still, wherever the stage wants it.
+        private Vector3? _pose; private Quaternion _poseTurn;
+        public void Hold(Vector3 at, Quaternion turn) { _pose = at; _poseTurn = turn; }
+        public void LetGo() { _pose = null; SnapImmediate(); }
+
         public void Shake(float intensity, float duration)
         {
             GameInput.Rumble(intensity * 2.3f, intensity * 1.6f, duration + 0.05f); // what shakes the screen also shakes the hands
@@ -99,7 +104,7 @@ namespace Arpeggio
 
         private void LateUpdate()
         {
-            if (target == null) return;
+            if (target == null) return; if (_pose.HasValue) { StandStill(); return; }
 
             float dir = _cat != null ? _cat.FacingSign : 1f;
             _curLookAhead = Mathf.Lerp(_curLookAhead, dir * lookAheadX, Time.deltaTime * 4.2f);
@@ -133,6 +138,13 @@ namespace Arpeggio
             transform.position = pos;
             transform.rotation = Quaternion.Euler(fixedPitchDegrees, 0f, 0f);
             SyncSky();
+        }
+
+        private void StandStill()
+        {
+            Vector3 at = _pose.Value + new Vector3(Mathf.Sin(Time.time * 0.31f) * 0.10f, Mathf.Sin(Time.time * 0.43f) * 0.06f, 0f);
+            if (_shakeTimer > 0f) { _shakeTimer -= Time.deltaTime; at += (Vector3)(Random.insideUnitCircle * _shakeIntensity); if (_shakeTimer <= 0f) _shakeIntensity = 0f; }
+            transform.SetPositionAndRotation(at, _poseTurn); SyncSky();
         }
 
         private void SyncSky()

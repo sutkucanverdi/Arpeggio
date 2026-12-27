@@ -12,3 +12,7 @@ Composed and synthesized for this project by Tools/make_voices.py, written with 
 Region themes and battle drums (Region_*.ogg, Layer_Battle.ogg)
 Composed and synthesized for this project by Tools/make_music.py, written with a generative AI tool. No samples are used.
 The second half of every theme follows the chords of Valley Nocturne, so that its stems can play above it.
+
+The instruments the voices bring (Voice_*.ogg) and the song of the five voices (Concert_*.ogg, Concert.txt)
+Composed and synthesized for this project by Tools/make_layers.py and Tools/make_concert.py, written with a generative AI tool. No samples are used.
+The stems of Valley Nocturne (Stem1 to Stem4) were made 7 dB louder for the region music, otherwise they are unchanged.

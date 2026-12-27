@@ -610,6 +610,7 @@ namespace Arpeggio
 
         private void HandleInteractions()
         {
+            if (_inReach.Count > 1) ChooseNearest();
             if (GameInput.UseDown && _nearbyInteractable != null)
             {
                 _nearbyInteractable.Interact(this);
@@ -634,17 +635,30 @@ namespace Arpeggio
 
         public void SetNearbyInteractable(IInteractable interactable, string prompt)
         {
-            _nearbyInteractable = interactable;
-            GameManager.Instance?.SetPrompt(prompt);
+            if (interactable is Component here) _inReach.RemoveAll(r => r.what != interactable && r.what is Component c && c != null && c.gameObject == here.gameObject && Dropped(r.what)); // one thing can only say one thing at a time
+            int i = _inReach.FindIndex(r => r.what == interactable); if (i >= 0) _inReach[i] = (interactable, prompt); else _inReach.Add((interactable, prompt));
+            if (_nearbyInteractable == null || _nearbyInteractable == interactable) { _nearbyInteractable = interactable; GameManager.Instance?.SetPrompt(prompt); } else ChooseNearest();
+        }
+
+        // Two things may be in reach at once. The button always belongs to the one the cat stands closest to.
+        private readonly System.Collections.Generic.List<(IInteractable what, string prompt)> _inReach = new System.Collections.Generic.List<(IInteractable what, string prompt)>();
+        private bool Dropped(IInteractable old) { if (_nearbyInteractable == old) _nearbyInteractable = null; return true; }
+        public bool IsNearest(IInteractable it) => _nearbyInteractable == it;
+        private void ChooseNearest()
+        {
+            _inReach.RemoveAll(r => !(r.what is Component c) || c == null || !c.gameObject.activeInHierarchy); if (_inReach.Count == 0) return;
+            int best = -1; float least = float.MaxValue;
+            for (int i = 0; i < _inReach.Count; i++)
+            {
+                float d = Mathf.Abs(((Component)_inReach[i].what).transform.position.x - transform.position.x) - (_inReach[i].what == _nearbyInteractable ? 0.5f : 0f); if (d < least) { least = d; best = i; } // the one that is shown now has a small lead, so the choice never flickers
+            }
+            if (_inReach[best].what == _nearbyInteractable) return; _nearbyInteractable = _inReach[best].what; GameManager.Instance?.SetPrompt(_inReach[best].prompt);
         }
 
         public void ClearNearbyInteractable(IInteractable interactable)
         {
-            if (_nearbyInteractable == interactable)
-            {
-                _nearbyInteractable = null;
-                GameManager.Instance?.SetPrompt(string.Empty);
-            }
+            _inReach.RemoveAll(r => r.what == interactable); if (_nearbyInteractable != interactable) return;
+            _nearbyInteractable = null; GameManager.Instance?.SetPrompt(string.Empty); ChooseNearest();
         }
 
         public void SetNearbyBounceBell(ChimeBounceBell bell)
@@ -717,7 +731,7 @@ namespace Arpeggio
             _canDoubleJump = true;
             _wasGrounded = false;
             _nearbyBounceBell = null;
-            _nearbyInteractable = null;
+            _nearbyInteractable = null; _inReach.Clear();
             GameManager.Instance?.SetPrompt(string.Empty);
             Vector3 cleanPos = new Vector3(worldPos.x, worldPos.y, 0f);
             if (_cc != null)

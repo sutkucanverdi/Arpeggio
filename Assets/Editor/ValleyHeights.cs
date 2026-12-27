@@ -102,7 +102,7 @@ namespace Arpeggio.Editor
             Place(ValleyMeshes.Raft(len), _vm["Prop"], new Vector3(cx, y, 0f)).name = "Deck"; Solid("Deck", new Vector3(cx, y - 0.25f, 0f), new Vector3(len, 0.5f, 2f)); Way(cx - len * 0.5f, cx + len * 0.5f, y, zone);
         }
 
-        private static Material CaveWater() { var m = MakeMat("Valley_CaveWater", Shader.Find("Arpeggio/Water"), Color.white); m.SetColor("_Deep", C(0.03f, 0.08f, 0.24f, 0.96f)); m.SetColor("_Shallow", C(0.10f, 0.34f, 0.60f, 0.90f)); m.SetColor("_Sky", C(0.30f, 0.62f, 1f)); UnityEditor.EditorUtility.SetDirty(m); return m; }
+        private static Material CaveWater() { var m = MakeMat("Valley_CaveWater", Shader.Find("Arpeggio/Water"), Color.white); m.SetColor("_Deep", C(0.03f, 0.08f, 0.24f, 0.96f)); m.SetColor("_Shallow", C(0.10f, 0.34f, 0.60f, 0.90f)); m.SetColor("_Sky", C(0.10f, 0.20f, 0.42f)); m.SetColor("_Foam", C(0.55f, 0.85f, 1f)); m.SetFloat("_Clear", 2.4f); m.SetFloat("_Calm", 0.75f); UnityEditor.EditorUtility.SetDirty(m); return m; }
 
         /// <summary>Still water in a cave. Falling in costs one Life.</summary>
         private static void Pool(float x0, float x1, float y)
@@ -302,7 +302,7 @@ namespace Arpeggio.Editor
             Land(SanctuaryZone.SummitPath, true, 0.6f, P(880.5f, 73.4f), P(887f, 73.6f)); Wind(877f, 70f, 4.6f, 16f, 15f, "", -1, C(0.70f, 0.76f, 1f)); Land(SanctuaryZone.SummitPath, true, 0.6f, P(866f, 83f), P(874.4f, 83.2f)); BeatStep(879.6f, 84.4f, 0, M); BeatStep(885.2f, 85.4f, 1, M);
             BuildSpiritSaveWell(root, new Vector3(897f, 72f, 0f), "MoonLedgeWell", "Moon Ledge Spirit Spring", false, crystal, mats);
             Heart(ValleyMeshes.TempleBell, 903f, 74.4f, 1.0f, "moon_chime", "THE MOON BELL RINGS", "From now on the wind carries the fallen back up.", 7, C(0.72f, 0.80f, 1f), new[] { Lamp(new Vector3(886f, 60f, -3f), C(0.66f, 0.76f, 1f), 20f, 5f), Lamp(new Vector3(886f, 76f, -3f), C(0.66f, 0.76f, 1f), 20f, 5f) }); Wind(888.8f, 42.4f, 3.8f, 33f, 16f, "moon_chime", -1, C(0.70f, 0.78f, 1f));
-            BuildBeastEnemy(root, new Vector3(900f, 55f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(907f, 55f, 0f), EnemyArchetype.BoarBrute, mats); BuildBeastEnemy(root, new Vector3(870f, 83.1f, 0f), EnemyArchetype.WolfArcher, mats); GoldString(867.4f, 87.6f, 4);
+            BuildBeastEnemy(root, new Vector3(900f, 55f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(911f, 55f, 0f), EnemyArchetype.BoarBrute, mats); BuildBeastEnemy(root, new Vector3(870f, 83.1f, 0f), EnemyArchetype.WolfArcher, mats); GoldString(867.4f, 87.6f, 4);
             foreach (var (x, y, r) in new[] { (896f, 58f, 12f), (905f, 58f, 12f), (914f, 60f, 12f), (914f, 69f, 12f), (906f, 75f, 12f), (895f, 75f, 12f) }) { Lamp(new Vector3(x, y, -1.8f), C(0.66f, 0.70f, 1f), r, 5f); Lamp(new Vector3(x + 2f, y + 1f, 2.6f), C(0.80f, 0.70f, 1f), r * 1.1f, 8f); }
             Hint(886f, 892f, 42f, "The path is gone. The *Moon Wall* is not. Climb with [W|LS]."); Hint(891f, 896f, 72f, "Out over the clouds: rock, wind, drums, wall. Listen for the *beat*.");
         }

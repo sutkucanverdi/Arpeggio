@@ -7,7 +7,8 @@ namespace Arpeggio
     /// Adaptive soundtrack. One 36-second lullaby is split into five synchronized stems:
     /// piano and cello always play, and each recovered voice (Re, Mi, Sol, La) adds its instrument for good.
     /// Every region has a theme of its own on the same clock (72 seconds): first its own melody, then the lullaby
-    /// over the region's instruments, sung by the voices found so far. Drums join while raiders are after the cat.
+    /// over the region's instruments, sung by the voices found so far. In that first half every voice has a part of its own as well
+    /// (Voice_*), so whoever is brought home is heard at once and everywhere. Drums join while raiders are after the cat.
     /// Near the Guardian all of it gives way to the duel track.
     /// </summary>
     public class ArpeggioMusicManager : MonoBehaviour
@@ -45,7 +46,7 @@ namespace Arpeggio
         private static readonly float[] MovementScale = { 261.63f, 293.66f, 329.63f, 392.00f, 440.00f, 523.25f, 659.25f };
 
         // Balance between the stems, relative to musicVolume.
-        private const float BaseMix = 2.2f, LayerMix = 2.7f, DuelMix = 1.3f, ToneGain = 1.8f, RegionMix = 1.85f, BattleMix = 1.55f;
+        private const float BaseMix = 2.2f, LayerMix = 2.7f, StemGain = 0.45f /* the stem files are recorded 7 dB louder than the piano, so a new voice can be heard over a whole region */, DuelMix = 1.3f, ToneGain = 1.8f, RegionMix = 1.85f, BattleMix = 1.55f;
 
         private void Awake()
         {
@@ -75,8 +76,12 @@ namespace Arpeggio
             _layerSources[2] = CreateLoopSource("Stem3_Strings");
             _layerSources[3] = CreateLoopSource("Stem4_Harp");
             _duelSource = CreateLoopSource("Stem5_Duel");
-            _battleSource = CreateLoopSource("Layer_Battle");
-            for (int i = 0; i < 2; i++) { _regionSources[i] = gameObject.AddComponent<AudioSource>(); _regionSources[i].loop = true; _regionSources[i].playOnAwake = false; _regionSources[i].spatialBlend = 0f; _regionSources[i].volume = 0f; }
+            _battleSource = CreateLoopSource("Layer_Battle"); _doSource = CreateLoopSource("Voice_Do");
+            for (int i = 0; i < 2; i++)
+            {
+                var go = new GameObject("Region_" + i); go.transform.SetParent(transform, false); _regionSources[i] = Quiet(go); _muffle[i] = go.AddComponent<AudioLowPassFilter>(); _muffle[i].lowpassResonanceQ = 1f;
+                for (int k = 0; k < 4; k++) _voiceParts[i, k] = Quiet(gameObject);
+            }
 
             // Same order as NoteId.
             string[] tones = { "Re", "Mi", "Sol", "La", "Do" };
@@ -91,6 +96,8 @@ namespace Arpeggio
             if (clip == null) Debug.LogError($"[ArpeggioMusicManager] Missing audio clip Resources/Music/{clipName}");
             return clip;
         }
+
+        private static AudioSource Quiet(GameObject on) { var s = on.AddComponent<AudioSource>(); s.loop = true; s.playOnAwake = false; s.spatialBlend = 0f; s.volume = 0f; return s; }
 
         /// <summary>All stems start on the same audio clock tick, so they stay in time when they fade in.</summary>
         private AudioSource CreateLoopSource(string clipName)
@@ -115,7 +122,7 @@ namespace Arpeggio
         {
             if (!_begun)
             {
-                foreach (var s in new[] { _baseSource, _layerSources[0], _layerSources[1], _layerSources[2], _layerSources[3], _duelSource, _battleSource }) if (s.clip != null && s.clip.loadState == AudioDataLoadState.Loading) { _songStartDsp = AudioSettings.dspTime + 0.25; return false; }
+                foreach (var s in new[] { _baseSource, _layerSources[0], _layerSources[1], _layerSources[2], _layerSources[3], _duelSource, _battleSource, _doSource }) if (s.clip != null && s.clip.loadState == AudioDataLoadState.Loading) { _songStartDsp = AudioSettings.dspTime + 0.25; return false; }
                 _begun = true; RestartSong(0.2f); return true;
             }
             if (Time.unscaledTime < _nextCheck || _baseSource.clip == null || !_baseSource.isPlaying) return true; _nextCheck = Time.unscaledTime + 1f;
@@ -139,25 +146,25 @@ namespace Arpeggio
         private void Update()
         {
             if (_listener == null) { _listener = FindAnyObjectByType<AudioListener>(); if (_listener != null && _listener.GetComponent<MasterLimiter>() == null) _listener.gameObject.AddComponent<MasterLimiter>(); }
-            TickListen(); if (!KeepTime()) return;
+            TickListen(); TickConcert(); if (!KeepTime()) return;
             if (UpdateFilm()) return;
             float bossTension = ComputeBossProximityTension();
             float peaceFactor = _victoryPlayed ? 1.1f : 1f - Mathf.InverseLerp(0.05f, 0.45f, bossTension); // the two are never sung over each other
 
             var gm = GameManager.Instance; bool title = gm != null && gm.SceneRole == ArpeggioSceneRole.MainMenu;
             string theme = gm == null || title || _victoryPlayed ? null : Themes[(int)gm.CurrentZone];
-            UpdateRegion(theme, musicVolume * GameSettings.Music * 1.25f * RegionMix * peaceFactor);
+            TickFeature(); UpdateRegion(theme, musicVolume * GameSettings.Music * 1.25f * RegionMix * peaceFactor);
             UpdateBattle(gm, peaceFactor);
             _lullaby = Mathf.MoveTowards(_lullaby, theme == null || RegionSeconds() >= Half ? 1f : 0f, Time.unscaledDeltaTime * 3f);
 
             _baseLevel = Mathf.MoveTowards(_baseLevel, musicVolume * GameSettings.Music * 1.25f * BaseMix * peaceFactor, Time.deltaTime * 0.7f);
-            _baseSource.volume = Mathf.Min(1f, _baseLevel) * _lullaby;
+            _baseSource.volume = Mathf.Min(1f, _baseLevel) * _lullaby * Behind(-1);
 
             for (int i = 0; i < 4; i++)
             {
-                float target = (_unlockedLayers[i] || _victoryPlayed) ? musicVolume * GameSettings.Music * 1.25f * LayerMix * peaceFactor : title ? musicVolume * GameSettings.Music * 1.25f * LayerMix * 0.8f : 0f;
+                float target = (_unlockedLayers[i] || _victoryPlayed) ? musicVolume * GameSettings.Music * 1.25f * LayerMix * peaceFactor * (_regionName != "" ? 1f : StemGain) : title ? musicVolume * GameSettings.Music * 1.25f * LayerMix * StemGain * 0.8f : 0f;
                 _layerLevels[i] = Mathf.MoveTowards(_layerLevels[i], target, Time.deltaTime * 0.8f);
-                _layerSources[i].volume = Mathf.Min(1f, _layerLevels[i]) * _lullaby;
+                _layerSources[i].volume = Mathf.Min(1f, _layerLevels[i] * Behind(i)) * _lullaby;
             }
 
             float targetBossVol = (_bossDefeated || _victoryPlayed || _duelHushed) ? 0f : musicVolume * GameSettings.Music * 1.25f * DuelMix * Mathf.InverseLerp(0.35f, 1f, bossTension);
@@ -171,6 +178,8 @@ namespace Arpeggio
         private readonly float[] _layerLevels = new float[4];
         private AudioSource _battleSource;
         private ResourceRequest _regionLoad;
+        private readonly AudioSource[,] _voiceParts = new AudioSource[2, 4]; private readonly ResourceRequest[] _partLoad = new ResourceRequest[4]; private readonly float[] _partLevel = new float[4]; private readonly AudioLowPassFilter[] _muffle = new AudioLowPassFilter[2];
+        private readonly float[] _regionLevel = new float[2]; private AudioSource _doSource; private float _doLevel; private const float PartMix = 0.92f, DoMix = 1.25f;
         private string _regionName = "", _wanted = "";
         private float _baseLevel, _lullaby, _wantedFor, _battleUntil = -9f, _shift;
         private int _regionAt;
@@ -192,7 +201,7 @@ namespace Arpeggio
                 _regionName = _wanted; if (_wanted != "") _regionLoad = Resources.LoadAsync<AudioClip>("Music/Region_" + _wanted);
                 _regionAt = 1 - _regionAt; // the old theme is now the one that fades out
             }
-            if (_regionLoad != null && _regionLoad.isDone && _regionSources[_regionAt].volume <= 0.001f)
+            if (_regionLoad != null && _regionLoad.isDone && _regionLevel[_regionAt] <= 0.001f)
             {
                 var clip = _regionLoad.asset as AudioClip;
                 if (clip == null) { Debug.LogError($"[ArpeggioMusicManager] Missing audio clip Resources/Music/Region_{_regionName}"); _regionLoad = null; }
@@ -203,13 +212,51 @@ namespace Arpeggio
             for (int i = 0; i < 2; i++)
             {
                 var s = _regionSources[i]; bool on = i == _regionAt && _regionLoad == null && _regionName != "";
-                s.volume = Mathf.MoveTowards(s.volume, on ? Mathf.Min(1f, level) : 0f, Time.unscaledDeltaTime * (on ? 0.45f : 0.6f));
-                if (!on && s.volume <= 0f && s.isPlaying) { s.Stop(); s.clip = null; }
+                float now = _regionLevel[i] = Mathf.MoveTowards(_regionLevel[i], on ? Mathf.Min(1f, level) : 0f, Time.unscaledDeltaTime * (on ? 0.45f : 0.6f)); s.volume = now * Behind(-1);
+                if (!on && now <= 0f && s.isPlaying) { s.Stop(); s.clip = null; for (int k = 0; k < 4; k++) { _voiceParts[i, k].Stop(); _voiceParts[i, k].clip = null; } }
             }
+            UpdateParts(level);
         }
+
+        // --- What a voice does for the world. Silence has put a blanket over every region's song; each voice that comes home
+        //     lifts it a little and adds an instrument of its own. While it is new, everybody else plays behind it.
+        private int _feature = -1; private float _featureLeft, _behind;
+        /// <summary>Re, Mi, Sol, La = 0 to 3, the drum of Do = 4.</summary>
+        public void Feature(int voice) { _feature = voice; _featureLeft = 11f; if (voice < 4) _partLevel[voice] = 0f; else _doLevel = 0f; }
+        public int Featured => _featureLeft > 0f ? _feature : -1;
+        private void TickFeature() { if (_featureLeft > 0f) _featureLeft -= Time.unscaledDeltaTime; _behind = Mathf.MoveTowards(_behind, _featureLeft > 0f ? 1f : 0f, Time.unscaledDeltaTime * (_featureLeft > 0f ? 1.6f : 0.4f)); }
+        private float Behind(int voice) => Mathf.Lerp(1f, voice == _feature ? 1.45f : 0.42f, _behind);
+
+        private void UpdateParts(float level)
+        {
+            var at = _regionSources[_regionAt]; int home = 0; for (int k = 0; k < 4; k++) if (_unlockedLayers[k]) home++;
+            float open = home >= 4 ? 22000f : 3300f * Mathf.Pow(1.5f, home); foreach (var m in _muffle) m.cutoffFrequency = Mathf.Lerp(m.cutoffFrequency, open, Time.unscaledDeltaTime * 0.8f);
+            for (int k = 0; k < 4; k++)
+            {
+                var s = _voiceParts[_regionAt, k];
+                if (_unlockedLayers[k] && _regionLoad == null && at.clip != null && at.isPlaying && s.clip == null)
+                {
+                    if (_partLoad[k] == null) { _partName[k] = _regionName; _partLoad[k] = Resources.LoadAsync<AudioClip>($"Music/Voice_{_regionName}_{k}"); }
+                    else if (_partLoad[k].isDone)
+                    {
+                        var clip = _partLoad[k].asset as AudioClip; if (clip != null && _partName[k] == _regionName && clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
+                        if (clip == null || _partName[k] != _regionName || clip.loadState == AudioDataLoadState.Failed) { if (clip == null) Debug.LogError($"[ArpeggioMusicManager] Missing audio clip Resources/Music/Voice_{_partName[k]}_{k}"); _partLoad[k] = null; }
+                        else if (clip.loadState == AudioDataLoadState.Loaded) { _partLoad[k] = null; s.clip = clip; Join(s); }
+                    }
+                }
+                _partLevel[k] = Mathf.MoveTowards(_partLevel[k], _unlockedLayers[k] ? 1f : 0f, Time.unscaledDeltaTime * 0.6f);
+                for (int i = 0; i < 2; i++) _voiceParts[i, k].volume = Mathf.Min(1f, _regionLevel[i] * PartMix * _partLevel[k] * Behind(k));
+            }
+            bool drum = ArpeggioSession.HasFlag(DoStoneBridge.Flag); _doLevel = Mathf.MoveTowards(_doLevel, drum && _regionName != "" && level > 0f ? 1f : 0f, Time.unscaledDeltaTime * 0.6f); _doSource.volume = Mathf.Min(1f, Mathf.Max(0f, level) * DoMix * _doLevel * Behind(4));
+        }
+        private readonly string[] _partName = new string[4];
 
         /// <summary>Joins at the very moment the song has reached, so every theme is always in time.</summary>
         private void StartRegion(AudioSource s)
+        {
+            Join(s); int i = s == _regionSources[0] ? 0 : 1; for (int k = 0; k < 4; k++) Join(_voiceParts[i, k]);
+        }
+        private void Join(AudioSource s)
         {
             if (s.clip == null) return; double at = System.Math.Max(AudioSettings.dspTime + 0.12, _songStartDsp);
             s.Stop(); s.timeSamples = (int)(RegionSeconds(at - AudioSettings.dspTime) * s.clip.frequency) % s.clip.samples; s.PlayScheduled(at);
@@ -257,6 +304,32 @@ namespace Arpeggio
         /// <summary>Back to the lullaby's own key, all stems in time again.</summary>
         private void EndDuelKey() { bool raised = _key != 1f; if (_duelHushed) SetWind(0f); _duelHushed = false; if (!raised) return; SetKey(1f); RestartSong(0.05f); }
 
+        // --- The song on the summit: the melody and the band on two tracks, so the melody can fall silent when a note is missed.
+        private AudioSource _concertLead, _concertBand; private float _leadWant = 1f, _leadNow = 1f, _concertFade = 1f, _concertDown; private double _concertStart; private bool _concertOn;
+        private const float ConcertMix = 2.4f, HeardLate = 0.045f; // what is mixed now leaves the speakers a moment later
+        public void ConcertReady()
+        {
+            if (_concertLead == null) { _concertLead = CreateLoopSource("Concert_Lead"); _concertBand = CreateLoopSource("Concert_Band"); _concertLead.loop = _concertBand.loop = false; }
+        }
+        public void ConcertPlay(float from)
+        {
+            ConcertReady(); _concertOn = true; _concertFade = 1f; _concertDown = 0f; _leadWant = _leadNow = 1f; _concertStart = AudioSettings.dspTime + 0.15; _concertFrom = from;
+            foreach (var s in new[] { _concertLead, _concertBand }) { s.Stop(); if (s.clip == null) continue; s.timeSamples = Mathf.Clamp((int)(from * s.clip.frequency), 0, s.clip.samples - 1); s.PlayScheduled(_concertStart); }
+        }
+        private float _concertFrom;
+        /// <summary>Which second of the song is heard now.</summary>
+        public float ConcertSeconds { get { if (_concertBand == null || _concertBand.clip == null) return 0f; double wait = _concertStart - AudioSettings.dspTime; return (wait > 0 ? _concertFrom - (float)wait : _concertBand.timeSamples / (float)_concertBand.clip.frequency) - HeardLate; } }
+        public void ConcertLead(float level) => _leadWant = level;
+        public void ConcertHold(bool on) { if (_concertLead == null || !_concertOn) return; foreach (var s in new[] { _concertLead, _concertBand }) if (on) s.Pause(); else s.UnPause(); }
+        public void ConcertStop(float seconds) { _concertOn = false; _concertDown = 1f / Mathf.Max(0.05f, seconds); }
+        private void TickConcert()
+        {
+            if (_concertLead == null) return; float level = Mathf.Min(1f, musicVolume * GameSettings.Music * 1.25f * ConcertMix); _concertFade = Mathf.MoveTowards(_concertFade, 0f, Time.unscaledDeltaTime * _concertDown); _leadNow = Mathf.MoveTowards(_leadNow, _leadWant, Time.unscaledDeltaTime * (_leadWant > _leadNow ? 40f : 9f));
+            _concertBand.volume = level * _concertFade; _concertLead.volume = level * _concertFade * _leadNow; if (!_concertOn && _concertFade <= 0f && _concertBand.isPlaying) { _concertLead.Stop(); _concertBand.Stop(); }
+        }
+        /// <summary>A string struck when there was nothing to play.</summary>
+        public void PlayDeadString() => Play(_missClip, 0.45f);
+
         // --- Films play the same stems, one by one.
         private float[] _film;
         private float _filmRate = 1f;
@@ -296,8 +369,8 @@ namespace Arpeggio
         public void RestartSong(float delay = 0.1f)
         {
             _songStartDsp = AudioSettings.dspTime + delay; _shift = 0f; _baseLevel = 0f; for (int i = 0; i < 4; i++) _layerLevels[i] = 0f;
-            foreach (var s in new[] { _baseSource, _layerSources[0], _layerSources[1], _layerSources[2], _layerSources[3], _duelSource, _battleSource }) { s.Stop(); s.volume = 0f; s.PlayScheduled(_songStartDsp); }
-            foreach (var s in _regionSources) { s.volume = 0f; if (s.clip != null) StartRegion(s); }
+            foreach (var s in new[] { _baseSource, _layerSources[0], _layerSources[1], _layerSources[2], _layerSources[3], _duelSource, _battleSource, _doSource }) { s.Stop(); s.volume = 0f; s.PlayScheduled(_songStartDsp); }
+            for (int i = 0; i < 2; i++) { _regionLevel[i] = 0f; _regionSources[i].volume = 0f; if (_regionSources[i].clip != null) StartRegion(_regionSources[i]); }
         }
 
         /// <summary>A door of air closing: the moment a voice is taken.</summary>
@@ -319,7 +392,7 @@ namespace Arpeggio
             if (_film == null) return false;
             float level = musicVolume * GameSettings.Music * 1.25f, step = Time.unscaledDeltaTime * _filmRate;
             _baseSource.volume = Mathf.MoveTowards(_baseSource.volume, level * BaseMix * _film[0], step);
-            for (int i = 0; i < 4; i++) _layerSources[i].volume = Mathf.MoveTowards(_layerSources[i].volume, level * LayerMix * _film[i + 1], step);
+            for (int i = 0; i < 4; i++) _layerSources[i].volume = Mathf.MoveTowards(_layerSources[i].volume, level * LayerMix * StemGain * _film[i + 1], step);
             _duelSource.volume = Mathf.MoveTowards(_duelSource.volume, level * DuelMix * _film[5], step);
             _lullaby = 1f; UpdateRegion(_regionName, 0f); _battleSource.volume = Mathf.MoveTowards(_battleSource.volume, 0f, step);
             return true;

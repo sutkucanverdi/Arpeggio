@@ -152,6 +152,16 @@ namespace Arpeggio
         public static bool StoneReplay => Down(Kb?.rKey) || Down(Pad?.buttonNorth);
         /// <summary>1 to 5 play a stone directly: 0 to 4, or -1.</summary>
         public static int StoneNumber => AltarNote >= 0 ? AltarNote : Down(Kb?.digit5Key) ? 4 : -1;
+        // ==================== THE SONG ON THE SUMMIT ====================
+        /// <summary>The five strings, from the left to the right: Do, Re, Mi, Sol, La. The number keys work as well.</summary>
+        public static readonly string[] StringKeys = { "D|LB", "F|X", "Space|A", "J|B", "K|RB" };
+        private static ButtonControl KeyOf(int i) => Kb == null ? null : i == 0 ? Kb.dKey : i == 1 ? Kb.fKey : i == 2 ? Kb.spaceKey : i == 3 ? Kb.jKey : Kb.kKey;
+        private static ButtonControl DigitOf(int i) => Kb == null ? null : i == 0 ? Kb.digit1Key : i == 1 ? Kb.digit2Key : i == 2 ? Kb.digit3Key : i == 3 ? Kb.digit4Key : Kb.digit5Key;
+        private static ButtonControl PadOf(int i) => Pad == null ? null : i == 0 ? Pad.leftShoulder : i == 1 ? Pad.buttonWest : i == 2 ? Pad.buttonSouth : i == 3 ? Pad.buttonEast : Pad.rightShoulder;
+        public static bool StringDown(int i) => Down(KeyOf(i)) || Down(DigitOf(i)) || Down(PadOf(i));
+        public static bool StringHeld(int i) => Held(KeyOf(i)) || Held(DigitOf(i)) || Held(PadOf(i));
+        public static bool StageReady => Down(Kb?.enterKey) || Down(Kb?.numpadEnterKey) || Down(Pad?.buttonNorth);
+
         public static bool Clicked(out Vector2 at) { at = Ms != null ? Ms.position.ReadValue() : Vector2.zero; return Down(Ms?.leftButton); }
 
         // ==================== FEELING IT IN THE HANDS ====================

@@ -25,10 +25,13 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Calm: 0
+    - _Clear: 0.55
     - _Sparkle: 1.1
     m_Colors:
     - _Deep: {r: 0.06, g: 0.1, b: 0.24, a: 0.94}
+    - _Foam: {r: 1, g: 0.92, b: 0.91, a: 1}
     - _Shallow: {r: 0.18, g: 0.36, b: 0.52, a: 0.84}
-    - _Sky: {r: 0.98, g: 0.62, b: 0.62, a: 1}
+    - _Sky: {r: 0.8, g: 0.46, b: 0.52, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

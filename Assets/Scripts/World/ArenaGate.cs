@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Arpeggio
 {
-    /// <summary>The gate between the bell stair and the arena. It folds open when the cat comes up the last wall and shuts behind it.</summary>
+    /// <summary>The gate between the bridge of the song and the arena. It folds open when the cat comes over the bridge and shuts behind it.</summary>
     public class ArenaGate : MonoBehaviour
     {
         private const float From = -12f, Ledge = 0.2f; // where the cat has to be for the gate to notice it
@@ -17,7 +17,7 @@ namespace Arpeggio
 
         private void Update()
         {
-            var way = VoiceAscent.Instance; var cat = GameManager.Instance != null ? GameManager.Instance.Player : null; if (way == null || cat == null) return;
+            var way = SummitConcert.Instance; var cat = GameManager.Instance != null ? GameManager.Instance.Player : null; if (way == null || cat == null) return;
             bool want = !way.Arrived && (_want || cat.transform.position.x > From && cat.transform.position.y > Ledge);
             if (want != _want) { _want = want; _moving = true; if (want) ArpeggioMusicManager.Instance?.PlayGateUnseal(); }
             if (!_moving) return;

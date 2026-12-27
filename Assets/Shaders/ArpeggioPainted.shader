@@ -37,6 +37,7 @@ Shader "Arpeggio/Painted"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include "ArpeggioLighting.hlsl"
 
             struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; float2 uv : TEXCOORD0; };
@@ -84,6 +85,14 @@ Shader "Arpeggio/Painted"
                 half3 mossCol = _MossColor.rgb * lerp(0.72h, 1.28h, mid * 0.6h + fine * 0.4h);
                 col = lerp(col, mossCol, moss);
 
+                // The painted layers and cracks get real relief, so rock catches the light instead of looking poured.
+                {
+                    float height = (layer * 0.050 - crack * 0.028 + stroke * 0.10) * _Strata * steep * (1.0 - moss);
+                    float3 dx = ddx(i.ws), dy = ddy(i.ws), r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1);
+                    float3 grad = sign(det) * (ddx(height) * r1 + ddy(height) * r2); float near_ = saturate(1.5 - i.cs.w * 0.02);
+                    N = normalize(lerp(N, normalize(abs(det) * N - grad), near_));
+                }
+                half corner = ArpCorner(i.cs); half3 tuck = lerp(_ShadowTint.rgb * 0.55h, half3(1, 1, 1), corner); // corners sink into the shade color, never into gray
                 Light sun = GetMainLight();
                 half shadow = ArpSunShadow(i.ws);
                 half nl = smoothstep(0.08h, 0.85h, dot(N, sun.direction) * 0.5h + 0.5h);
@@ -93,7 +102,7 @@ Shader "Arpeggio/Painted"
                 half3 pts = ArpPointLights(i.ws, i.cs, N, 0.35h);
 
                 half rim = pow(1.0h - saturate(dot(N, view)), 3.0h) * saturate(N.y * 0.6h + 0.55h);
-                half3 outc = col * (light * 0.92h + ambient * 0.45h + pts * 0.95h) * (1.0h - 0.8h * i.c.a) + _RimColor.rgb * rim * _RimStrength * (0.35h + 0.65h * lit);
+                half3 outc = col * ((light * 0.92h + ambient * 0.45h) * tuck + pts * 0.95h * lerp(1.0h, corner, 0.6h)) * (1.0h - 0.8h * i.c.a) + _RimColor.rgb * rim * _RimStrength * (0.35h + 0.65h * lit);
                 outc += i.c.rgb * i.c.a * _Glow;
                 outc = lerp(outc, MixFog(outc, i.fog), _FogAmount);
                 return half4(ArpHush(outc, i.ws), 1);
@@ -118,6 +127,44 @@ Shader "Arpeggio/Painted"
                 return ApplyShadowClamping(cs);
             }
             half4 frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+        // Depth and normals for contact shadows, water and everything else that has to know where this stands.
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            struct A { float4 p : POSITION; float3 n : NORMAL; };
+            struct V { float4 cs : SV_POSITION; float3 n : TEXCOORD0; };
+            V vert(A i) { V o; o.cs = TransformWorldToHClip(TransformObjectToWorld(i.p.xyz)); o.n = TransformObjectToWorldNormal(i.n); return o; }
+            half4 frag(V i) : SV_Target { return i.cs.z; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            struct A { float4 p : POSITION; float3 n : NORMAL; };
+            struct V { float4 cs : SV_POSITION; float3 n : TEXCOORD0; };
+            V vert(A i) { V o; o.cs = TransformWorldToHClip(TransformObjectToWorld(i.p.xyz)); o.n = TransformObjectToWorldNormal(i.n); return o; }
+            half4 frag(V i) : SV_Target
+            {
+                float3 n = normalize(i.n);
+                #if defined(_GBUFFER_NORMALS_OCT)
+                float2 o = saturate(PackNormalOctQuadEncode(n) * 0.5 + 0.5); return half4(PackFloat2To888(o), 0);
+                #else
+                return half4(n, 0);
+                #endif
+            }
             ENDHLSL
         }
     }

@@ -80,7 +80,7 @@ namespace Arpeggio
             OpenShore();
             player.ClearNearbyInteractable(this);
             GameFeelManager.Instance?.SpawnSoundRing(player.transform.position + Vector3.up, new Color(1f, 0.88f, 0.45f), 5f, 0.7f);
-            GameManager.Instance?.ShowSubtleToast("The stones remember Do.", 3f);
+            GameManager.Instance?.ShowSubtleToast("The stones remember Do. The *drum* joins the valley's song.", 5f); ArpeggioMusicManager.Instance?.Feature(4);
             StartCoroutine(Raise());
         }
 

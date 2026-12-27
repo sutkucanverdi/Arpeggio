@@ -25,6 +25,7 @@ Shader "Arpeggio/Mist"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor; half _Scale, _Speed, _Shaft, _Dst;
             CBUFFER_END
+            float4 _ArpLake; // the water near the camera: from x, to x, height, 1 = there is one. Set by WaterTouch.cs
             float H(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
             float N2(float2 p) { float2 i = floor(p), f = frac(p); f = f*f*(3-2*f); return lerp(lerp(H(i),H(i+float2(1,0)),f.x), lerp(H(i+float2(0,1)),H(i+1),f.x), f.y); }
             struct A { float4 p : POSITION; float2 uv : TEXCOORD0; };
@@ -48,6 +49,7 @@ Shader "Arpeggio/Mist"
                     half edge = smoothstep(1, 0.35, e.x) * smoothstep(1, 0.15, e.y);
                     a = edge * smoothstep(0.15, 0.85, n + edge * 0.35);
                 }
+                if (_ArpLake.w > 0.5 && i.ws.x > _ArpLake.x - 9 && i.ws.x < _ArpLake.y + 9) a *= smoothstep(0.0, 3.4, i.ws.y - _ArpLake.z); // thins out above the water, so no edge is cut into it
                 return half4(ArpHush(_BaseColor.rgb, i.ws), a * _BaseColor.a);
             }
             ENDHLSL

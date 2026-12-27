@@ -36,6 +36,7 @@ Shader "Arpeggio/Character"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include "ArpeggioLighting.hlsl"
             struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; };
             struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; half4 c : COLOR; float3 os : TEXCOORD2; float fog : TEXCOORD3; };
@@ -59,7 +60,7 @@ Shader "Arpeggio/Character"
                 half3 pts = ArpPointLights(i.ws, i.cs, N, 0.35h);
                 half fres = pow(1.0h - saturate(dot(N, view)), 2.6h);
                 half rim = fres * saturate(N.y * 0.55h + 0.6h);
-                half3 outc = col * (light * 0.95h + SampleSH(N) * 0.5h + pts * 0.9h) * (1.0h - 0.75h * i.c.a);
+                half corner = ArpCorner(i.cs); half3 outc = col * lerp(_ShadowTint.rgb * 0.7h, half3(1, 1, 1), corner) * (light * 0.95h + SampleSH(N) * 0.5h + pts * 0.9h) * (1.0h - 0.75h * i.c.a);
                 outc += _RimColor.rgb * rim * _RimStrength * (0.4h + 0.6h * lit) * (0.35h + col * 0.9h);
                 outc += paint * i.c.a * _Glow;
                 outc = lerp(outc, MixFog(outc, i.fog), 0.45h);
@@ -104,6 +105,44 @@ Shader "Arpeggio/Character"
             struct A { float4 p : POSITION; float3 n : NORMAL; };
             float4 vert(A i) : SV_POSITION { return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(TransformObjectToWorld(i.p.xyz), TransformObjectToWorldNormal(i.n), _LightDirection))); }
             half4 frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+        // Depth and normals for contact shadows, water and everything else that has to know where this stands.
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            struct A { float4 p : POSITION; float3 n : NORMAL; };
+            struct V { float4 cs : SV_POSITION; float3 n : TEXCOORD0; };
+            V vert(A i) { V o; o.cs = TransformWorldToHClip(TransformObjectToWorld(i.p.xyz)); o.n = TransformObjectToWorldNormal(i.n); return o; }
+            half4 frag(V i) : SV_Target { return i.cs.z; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            struct A { float4 p : POSITION; float3 n : NORMAL; };
+            struct V { float4 cs : SV_POSITION; float3 n : TEXCOORD0; };
+            V vert(A i) { V o; o.cs = TransformWorldToHClip(TransformObjectToWorld(i.p.xyz)); o.n = TransformObjectToWorldNormal(i.n); return o; }
+            half4 frag(V i) : SV_Target
+            {
+                float3 n = normalize(i.n);
+                #if defined(_GBUFFER_NORMALS_OCT)
+                float2 o = saturate(PackNormalOctQuadEncode(n) * 0.5 + 0.5); return half4(PackFloat2To888(o), 0);
+                #else
+                return half4(n, 0);
+                #endif
+            }
             ENDHLSL
         }
     }

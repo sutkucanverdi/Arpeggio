@@ -549,7 +549,7 @@ namespace Arpeggio.Editor
             Vector3 Hull(float u, float s) // u along, s across -1..1 around the belly
             {
                 float w = 1.5f * Mathf.Pow(Mathf.Max(0f, 1f - Mathf.Pow(Mathf.Abs(u), 2.6f)), 0.6f), sheer = 0.30f + 0.85f * Mathf.Pow(Mathf.Abs(u), 3f);
-                float a = Mathf.Abs(s); float y = Mathf.Lerp(-0.80f + 0.6f * Mathf.Pow(Mathf.Abs(u), 3f), sheer, Mathf.Pow(a, 2.2f));
+                float a = Mathf.Abs(s); float y = Mathf.Lerp(-1.42f + 1.15f * Mathf.Pow(Mathf.Abs(u), 3f), sheer, Mathf.Pow(a, 2.2f));
                 return new Vector3(u * L, y, Mathf.Sign(s) * w * Mathf.Pow(a, 0.6f));
             }
             for (int inside = 0; inside < 2; inside++)

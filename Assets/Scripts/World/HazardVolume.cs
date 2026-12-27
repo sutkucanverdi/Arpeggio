@@ -15,6 +15,7 @@ namespace Arpeggio
         {
             if (!other.TryGetComponent<SamuraiCatController>(out var cat) || cat.IsCarried) return;
             GameFeelManager.Instance?.SpawnSparkBurst(cat.transform.position + Vector3.up * 0.4f, splashColor, 22, 6.5f, 0.16f);
+            WaterTouch.Drop(cat.transform.position, 1.6f);
             cat.HazardRespawn(gentle);
         }
     }

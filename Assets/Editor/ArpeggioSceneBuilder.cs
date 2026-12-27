@@ -214,7 +214,7 @@ namespace Arpeggio.Editor
             Distance(SanctuaryZone.SummitPath, -14f, 44f, _ => 2f, 77);
 
             var arenaDoor = BuildInvisibleWall(worldRoot.transform, "LeftBound", new Vector3(ArenaGateX - 0.35f, 10f, 0f)); // its inner side is the closed gate
-            BuildVoiceAscent(worldRoot.transform, arenaDoor);
+            BuildSummitStage(worldRoot.transform, arenaDoor);
             BuildInvisibleWall(worldRoot.transform, "RightBound", new Vector3(32.5f, 10f, 0f));
 
             DecorateBossSummitWithQuaternius(worldRoot.transform, mats); BuildArenaGate(worldRoot.transform);
@@ -228,6 +228,7 @@ namespace Arpeggio.Editor
             var boss = BuildWarlordBoss(worldRoot.transform, new Vector3(19.5f, SampleBossY(19.5f), 0f), -1.0f, 29.5f, mats, slashMesh);
 
             var cat = BuildSamuraiCat(new Vector3(3.5f, SampleBossY(3.5f) + 0.1f, 0f), mats);
+            var plays = cat.GetComponent<CharacterMotion>(); GiveFlute(plays); plays.head.Find("Flute").gameObject.SetActive(false); // for the song on the stage
             followCam.Configure(cat.transform, backdrop.transform);
 
             BuildEventSystem();
@@ -476,12 +477,12 @@ namespace Arpeggio.Editor
         private static Material MakeWaterfallMat(string name, Shader shader)
         {
             var mat = MakeMat(name, shader, new Color(0.24f, 0.78f, 0.94f, 0.68f));
-            if (mat.HasProperty("_WaterColor")) mat.SetColor("_WaterColor", new Color(0.24f, 0.78f, 0.94f, 0.68f));
-            if (mat.HasProperty("_FoamColor")) mat.SetColor("_FoamColor", new Color(0.86f, 0.99f, 1.0f, 1.0f));
+            if (mat.HasProperty("_WaterColor")) mat.SetColor("_WaterColor", new Color(0.30f, 0.62f, 0.70f, 0.58f));
+            if (mat.HasProperty("_FoamColor")) mat.SetColor("_FoamColor", new Color(0.90f, 0.98f, 1.0f, 1.0f));
             if (mat.HasProperty("_ScrollSpeed")) mat.SetFloat("_ScrollSpeed", 2.2f);
             if (mat.HasProperty("_StreakDensity")) mat.SetFloat("_StreakDensity", 18.0f);
-            if (mat.HasProperty("_FoamPulse")) mat.SetFloat("_FoamPulse", 1.45f);
-            if (mat.HasProperty("_EdgeSoftness")) mat.SetFloat("_EdgeSoftness", 0.24f);
+            if (mat.HasProperty("_FoamPulse")) mat.SetFloat("_FoamPulse", 1.02f);
+            if (mat.HasProperty("_EdgeSoftness")) mat.SetFloat("_EdgeSoftness", 0.16f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -865,7 +866,7 @@ namespace Arpeggio.Editor
             var go = new GameObject("ResonanceAltar");
             go.transform.SetParent(parent);
             go.transform.position = pos;
-            var bc = go.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.size = new Vector3(7.5f, 4f, 5f); bc.center = new Vector3(0f, 2f, 0f);
+            var bc = go.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.size = new Vector3(4.8f, 4f, 5f); bc.center = new Vector3(0f, 2f, 0f);
 
             Prim(PrimitiveType.Cube, go.transform, new Vector3(0f, 0.25f, 0f), new Vector3(6.8f, 0.5f, 3.2f), mats["TempleStone"], false);
             var peds = new Renderer[4];

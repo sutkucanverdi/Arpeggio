@@ -35,15 +35,17 @@ Windows may show a SmartScreen warning because the game is not signed.
 | Map and travel | M | View |
 | Notebook | N | LB |
 | Pause | Esc | Menu |
+| The five strings of the summit song | D F Space J K | LB X A B RB |
 
 ## What is in version 1.0
 
 - One connected valley with twelve named places, climbs upwards and caves below, side quests, hidden letters and golden strings.
 - English and Turkish. English is the default; the first row of Settings changes the language at once.
 - The five voices are not picked up in passing. Hold the button, hear the phrase to its end, and the note comes along.
-- Music in every region. Each place has its own theme on the same clock as the lullaby, and the voices you have found sing over it. Drums join when raiders are after you.
+- Music in every region. Each place has its own theme on the same clock as the lullaby, and starts out muffled. Every voice you bring home adds its own instrument to all of them. Drums join when raiders are after you.
 - Blows that land on the beat give back more energy, and the Guardian fights on the beat of the duel.
 - Four save places, shown with a picture on the title screen. The game also saves by itself.
+- The song of the five voices at the summit: a rhythm stage with five strings, played with everything you have found. Play it really well and the Guardian loses his armor.
 - A Guardian fight in two movements, and free roaming after the ending.
 
 ## Open the Unity project
@@ -51,7 +53,7 @@ Windows may show a SmartScreen warning because the game is not signed.
 1. Open this folder in Unity Hub with Unity `6000.6.6f1`.
 2. Open `Assets/Scenes/00_MainMenu.unity` and press Play.
 
-The three scenes are generated. Change the code in `Assets/Editor` and rebuild them from the `Arpeggio` menu instead of editing them by hand. `Tools/make_music.py` and `Tools/make_sfx.py` generate the region themes and the sound effects.
+The three scenes are generated. Change the code in `Assets/Editor` and rebuild them from the `Arpeggio` menu instead of editing them by hand. `Tools/make_music.py`, `Tools/make_layers.py`, `Tools/make_concert.py` and `Tools/make_sfx.py` generate the region themes, the instruments of the voices, the summit song and the sound effects.
 
 ## Milestone 2
 

@@ -64,7 +64,7 @@ namespace Arpeggio
             Vector3 c = _cat.transform.position; bool near = gm.IsGameplayActive && _open() && Mathf.Abs(c.x - _home.x) < Reach && Mathf.Abs(c.y - _ground) < 2.4f;
             if (near && !_near) { _near = true; Near = this; _cat.SetNearbyInteractable(this, _prompt); } else if (!near && _near) Leave();
 
-            bool hold = _near && GameInput.UseHeld && (_held || _cat.IsGrounded);
+            bool hold = _near && GameInput.UseHeld && (_held || _cat.IsGrounded && _cat.IsNearest(this));
             if (hold && !_held) Begin(c); else if (!hold && _held) { Free(); if (_near) _cat.SetNearbyInteractable(this, _prompt); }
             if (hold) _p = Mathf.Min(1f, _p + dt / Seconds); else if (_p > 0f) { _p = Mathf.Max(0f, _p - dt / 1.5f); if (_p <= 0f) { ArpeggioMusicManager.Instance?.EndFilm(); _sung = 0; } }
             if (_p <= 0f && _veil <= 0f) { if (_fx != null && _fx.gameObject.activeSelf) _fx.gameObject.SetActive(false); return; }

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Arpeggio
 {
-    /// <summary>One of the five great bells on the way to the summit.</summary>
+    /// <summary>One of the five great bells that hang around the summit stage.</summary>
     public class VoiceBell : MonoBehaviour, IStrikeable
     {
         public static readonly Color[] Tints = { new Color(1f, 0.80f, 0.42f), new Color(0.56f, 0.90f, 1f), new Color(0.66f, 1f, 0.62f), new Color(1f, 0.62f, 0.72f), new Color(0.80f, 0.68f, 1f) };
@@ -20,14 +20,11 @@ namespace Arpeggio
 
         private void Awake() => _signAt = sign.localPosition;
 
-        public void Wake(bool loud) { _awake = true; if (!loud) _k = 1f; }
+        /// <summary>Its part of the song has been played.</summary>
+        public void Wake(bool loud) { _awake = true; if (loud) { _swing = 1f; ArpeggioMusicManager.Instance?.PlayNoteTone(Scale[index], 0.5f); } else _k = 1f; }
 
-        public void OnStruck(SamuraiCatController cat)
-        {
-            _swing = 1f; ArpeggioMusicManager.Instance?.PlayNoteTone(Scale[index], 1f); GameFeelManager.Instance?.SpawnSoundRing(transform.position, Tints[index], _awake ? 4f : 15f, _awake ? 0.6f : 1.3f); if (_awake) return;
-            Wake(true); ArpeggioMusicManager.Instance?.PlayGateUnseal(); var fx = GameFeelManager.Instance; fx?.HitStop(0.07f); fx?.SpawnSparkBurst(transform.position, Tints[index], 36, 9f, 0.17f); fx?.Petals(transform.position, 30, 6f); OriFollowCamera.Instance?.Shake(0.18f, 0.35f);
-            VoiceAscent.Instance?.Ring(index, cat);
-        }
+        public void OnStruck(SamuraiCatController cat) => Swing();
+        private void Swing() { _swing = 1f; ArpeggioMusicManager.Instance?.PlayNoteTone(Scale[index], 0.7f); GameFeelManager.Instance?.SpawnSoundRing(transform.position, Tints[index], 5f, 0.8f); }
 
         private void Update()
         {

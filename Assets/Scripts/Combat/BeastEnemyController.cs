@@ -8,9 +8,11 @@ namespace Arpeggio
     /// The raiders. Each one fights in his own way. Nothing is drawn on the ground (that is the Guardian's own sign):
     /// a raider is read from his pose, the sound he makes and the glint on his weapon just before the blow.
     /// - LynxRonin: one long cut, and every second time a return cut on the next beat
-    /// - WolfArcher: draws his bow and lets go; a Slash sends the arrow back to him
-    /// - BoarBrute: guards his front; when his slam misses, the axe is stuck and he is wide open
-    /// - FerretNinja: rushes straight through the cat and ends up behind it
+    /// - WolfArcher: draws his bow and lets go, later two arrows in a row; a Slash sends them back to him
+    /// - BoarBrute: storms in, guards his front; when his slam misses, the axe is stuck and he is wide open
+    /// - FerretNinja: rushes straight through the cat and ends up behind it, sometimes twice
+    /// Whoever only hammers on a Lynx or a Ferret is answered: after three light blows in a row he strikes back at once.
+    /// The farther the road goes, the tougher and quicker they are.
     /// Blows land on the lullaby's half beats.
     /// </summary>
     public class BeastEnemyController : MonoBehaviour
@@ -39,6 +41,7 @@ namespace Arpeggio
         public event Action<BeastEnemyController> OnEnemyDefeated;
 
         private State _state; private float _hitMin, _hitMax, _firmUntil, _t, _len, _cool, _side = -1f, _aimLen, _flash, _alert, _deadFor;
+        private float _tier, _pressedAt, _answerAt; private int _pressed; // how hard he is, and how long he has let himself be hammered
         private int _hp, _blows; private bool _hasGuard, _again, _dealt, _locked, _glinted;
         private Vector3 _home, _from, _to, _aim, _scale, _fallDir; private Color _tint; private float _tintAmount;
         private SamuraiCatController _player; private CharacterMotion _motion; private Collider _body; private SlashArc _guard; private Material[] _mats;
@@ -50,10 +53,10 @@ namespace Arpeggio
             archetype = type; bodyRenderers = renderers; barHeight = height + 0.50f;
             switch (type)
             {
-                case EnemyArchetype.LynxRonin: maxHp = 7; moveSpeed = 4.2f; attackRange = 3.4f; windup = 0.62f; rest = 1.15f; break;
-                case EnemyArchetype.WolfArcher: maxHp = 5; moveSpeed = 0f; attackRange = 12.5f; windup = 0.95f; rest = 1.7f; break;
-                case EnemyArchetype.BoarBrute: maxHp = 10; moveSpeed = 2.5f; attackRange = 2.9f; windup = 0.90f; rest = 1.3f; break;
-                case EnemyArchetype.FerretNinja: maxHp = 6; moveSpeed = 5.6f; attackRange = 4.4f; windup = 0.52f; rest = 1.25f; break;
+                case EnemyArchetype.LynxRonin: maxHp = 8; moveSpeed = 4.5f; attackRange = 3.4f; windup = 0.56f; rest = 0.95f; break;
+                case EnemyArchetype.WolfArcher: maxHp = 6; moveSpeed = 0f; attackRange = 12.5f; windup = 0.84f; rest = 1.35f; break;
+                case EnemyArchetype.BoarBrute: maxHp = 12; moveSpeed = 2.7f; attackRange = 2.9f; windup = 0.80f; rest = 1.25f; break;
+                case EnemyArchetype.FerretNinja: maxHp = 7; moveSpeed = 5.8f; attackRange = 4.4f; windup = 0.48f; rest = 1.0f; break;
             }
         }
 
@@ -69,7 +72,8 @@ namespace Arpeggio
         {
             var list = new List<Material>(); if (bodyRenderers != null) foreach (var r in bodyRenderers) if (r != null) foreach (var m in r.materials) list.Add(m); _mats = list.ToArray();
             if (archetype == EnemyArchetype.BoarBrute) _guard = SlashArc.Guard(transform, 1.75f, Violet);
-            transform.rotation = Quaternion.Euler(0f, _side * 90f, 0f); Refill();
+            transform.rotation = Quaternion.Euler(0f, _side * 90f, 0f);
+            _tier = Mathf.Clamp01((_home.x - 60f) / 640f); maxHp += Mathf.RoundToInt(maxHp * 0.40f * _tier); rest *= 1f - 0.20f * _tier; windup *= 1f - 0.06f * _tier; Refill();
         }
 
         private void Refill() { _hp = maxHp; _hasGuard = archetype == EnemyArchetype.BoarBrute; if (_guard != null) _guard.gameObject.SetActive(_hasGuard); _player = null; _state = State.Idle; _cool = 0.4f; _blows = 0; _again = false; _tintAmount = 0f; _flash = 0f; }
@@ -95,7 +99,7 @@ namespace Arpeggio
                     if (far > 0.3f) _side = dx > 0f ? 1f : -1f; Turn(dt, 12f);
                     bool level = archetype == EnemyArchetype.WolfArcher || dy > -1.6f && dy < 2.6f;
                     if (far <= attackRange && level) { if (_cool <= 0f) Begin(windup); else if (far < 1.7f && archetype != EnemyArchetype.BoarBrute) Walk(-_side * 0.55f, dt); }
-                    else if (level || far > 2.5f) Walk(_side, dt);
+                    else if (level || far > 2.5f) { bool storm = archetype == EnemyArchetype.BoarBrute && level && far > 4f; Walk(_side * (storm ? 2.1f : 1f), dt); if (storm && Time.time > _dustAt) { _dustAt = Time.time + 0.16f; GameFeelManager.Instance?.Dust(transform.position, -_side, 4, 0.7f, 2.6f); } }
                     break;
                 case State.Windup: Draw(dt, p); break;
                 case State.Strike: Blow(); break;
@@ -105,6 +109,8 @@ namespace Arpeggio
             }
             if (_state != State.Stuck && _motion != null && _motion.kneel > 0f) _motion.kneel = Mathf.MoveTowards(_motion.kneel, 0f, dt * 5f);
         }
+
+        private float _dustAt;
 
         private void Notice()
         {
@@ -161,7 +167,7 @@ namespace Arpeggio
             switch (archetype)
             {
                 case EnemyArchetype.WolfArcher:
-                    _motion?.Strike(0, 0.30f); Projectile.SpawnArrow(Bow, _aim, 17f, this); music?.PlayBow(); _len = 0.35f; _state = State.Recover; break;
+                    _motion?.Strike(0, 0.30f); Projectile.SpawnArrow(Bow, _aim, 17f, this); music?.PlayBow(); _again = !_again && (_tier > 0.35f ? _blows % 2 == 0 : _blows % 3 == 0); _len = 0.35f; _state = State.Recover; break;
                 case EnemyArchetype.BoarBrute:
                 {
                     _motion?.Strike(2, 0.42f); Vector3 at = transform.position + new Vector3(_side * 2.0f, 0.1f, 0f); music?.PlaySlam(); SlashArc.Show(chest + Vector3.up * 0.3f, _side, 2.3f, Red, 0.30f, true, 0f, 1.05f, 0.5f);
@@ -171,10 +177,10 @@ namespace Arpeggio
                     break;
                 }
                 case EnemyArchetype.FerretNinja:
-                    _motion?.Strike(1, 0.26f); music?.PlayRaiderSwing(1); _to = _from + Vector3.right * _side * Mathf.Max(0.3f, _aimLen - 0.5f); _len = 0.17f; feel?.Dust(transform.position, -_side, 7, 0.6f, 3.2f); Strikes(1.7f); break;
+                    _motion?.Strike(1, 0.26f); music?.PlayRaiderSwing(1); _to = _from + Vector3.right * _side * Mathf.Max(0.3f, _aimLen - 0.5f); _len = 0.17f; feel?.Dust(transform.position, -_side, 7, 0.6f, 3.2f); _again = !_again && _blows % 3 == 2; Strikes(1.7f); break;
                 default:
                     _motion?.Strike(_blows % 2, 0.28f); music?.PlayRaiderSwing(0); _to = _from + Vector3.right * _side * Mathf.Max(0f, Mathf.Min(_aimLen - 1.6f, Mathf.Min(2.3f, Gap - 1.15f))); _len = 0.13f; SlashArc.Show(chest + Vector3.right * _side * 1.6f, _side, 1.9f, Rose, 0.24f, _blows % 2 == 0, _blows % 2 == 0 ? -10f : 12f, 0.75f, 0.46f); feel?.Dust(transform.position, -_side, 5, 0.5f, 2.6f);
-                    _again = !_again && _blows % 3 == 2; Strikes(1.9f); break;
+                    _again = !_again && _blows % 2 == 0; Strikes(1.9f); break;
             }
         }
 
@@ -190,7 +196,7 @@ namespace Arpeggio
         {
             float u = Mathf.Clamp01(_t / _len), x = Mathf.Lerp(_from.x, _to.x, 1f - (1f - u) * (1f - u)); if (GroundAt(x, transform.position.y, out float y)) transform.position = new Vector3(x, y, 0f);
             if (archetype == EnemyArchetype.FerretNinja && Time.deltaTime > 0f) GameFeelManager.Instance?.Streak(transform.position + Vector3.up * 0.9f, _side, Amber);
-            if (u < 1f) return; _state = State.Recover; _t = 0f; _len = _again ? 0.10f : archetype == EnemyArchetype.FerretNinja ? 0.62f : 0.45f;
+            if (u < 1f) return; _state = State.Recover; _t = 0f; _len = _again ? archetype == EnemyArchetype.FerretNinja ? 0.22f : 0.10f : archetype == EnemyArchetype.FerretNinja ? 0.62f : 0.45f;
         }
 
         private void DropAttack()
@@ -245,6 +251,11 @@ namespace Arpeggio
             bool brute = archetype == EnemyArchetype.BoarBrute; Slide(transform.position.x + side * (brute ? 0.08f : heavy ? 0.75f : 0.22f), side * 0.4f);
             if ((heavy && !brute && Time.time > _firmUntil || breaksShield) && !open) { DropAttack(); _state = State.Reel; _t = 0f; _len = breaksShield ? 1.1f : 0.42f; _firmUntil = Time.time + 2.6f; } // then he stands firm for a while: hitting without looking is not enough
             else if (_state == State.Idle) { _state = State.Chase; _side = -side; }
+            else if (!heavy && !open && (archetype == EnemyArchetype.LynxRonin || archetype == EnemyArchetype.FerretNinja))
+            {
+                _pressed = Time.time - _pressedAt < 0.9f ? _pressed + 1 : 1; _pressedAt = Time.time;
+                if (_pressed >= 3 && Time.time > _answerAt && (_state == State.Chase || _state == State.Recover)) { _pressed = 0; _answerAt = Time.time + 2.4f; _again = false; _side = -side; music?.PlayShieldClang(); feel?.SpawnSoundRing(chest, Rose, 1.8f, 0.25f); Begin(0.40f); }
+            }
             return true;
         }
 

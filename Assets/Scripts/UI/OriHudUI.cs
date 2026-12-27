@@ -176,7 +176,7 @@ namespace Arpeggio
         private void Update()
         {
             var gm = GameManager.Instance; if (gm == null) return; float dt = Time.unscaledDeltaTime;
-            _group.alpha = Mathf.MoveTowards(_group.alpha, gm.IsGameplayActive ? 1f : 0f, dt * 5f);
+            _group.alpha = Mathf.MoveTowards(_group.alpha, gm.IsGameplayActive && !(SummitConcert.Instance != null && SummitConcert.Instance.Shown) ? 1f : 0f, dt * 5f);
             _calm = Mathf.MoveTowards(_calm, gm.Player != null && gm.Player.Listening ? 0f : 1f, dt * 4f); // while a voice sings, words wait
             _topGroup.alpha = Mathf.MoveTowards(_topGroup.alpha, _calm > 0.99f && (_prompt.Length > 0 || _hint.Length > 0) && !_boss.activeSelf ? 1f : 0f, dt * 6f);
             if (_toastTime > 0f) _toastTime -= dt; float ta = Mathf.Clamp01(_toastTime / 0.5f) * _calm; _toastFade.alpha = ta; _toastBand.color = new Color(0f, 0f, 0.03f, 0.80f * ta); // the group also fades the gold words
