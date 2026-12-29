@@ -370,6 +370,20 @@ namespace Arpeggio
             _wind = gameObject.AddComponent<AudioSource>(); _wind.clip = MakeClip("Wind", loop); _wind.loop = true; _wind.volume = 0f; _wind.spatialBlend = 0f; _wind.Play();
         }
 
+        // --- Master Toker's one stroke has sounds of its own; the low bed lies under them until the blade falls.
+        private AudioSource _bed; private bool _bedOn;
+        public void PlayStrike(string part, float level = 1f) => Sfx("strike_" + part, level);
+        public void StrikeBed(bool on)
+        {
+            _bedOn = on; if (!on) return; if (_bed == null) { _bed = gameObject.AddComponent<AudioSource>(); _bed.playOnAwake = false; _bed.spatialBlend = 0f; _bed.clip = Bank("strike_bed"); }
+            _bed.volume = Mathf.Clamp01(SfxLevel * 0.85f); _bed.Play();
+        }
+        private void TickBed()
+        {
+            if (_bed == null || !_bed.isPlaying && Time.timeScale > 0f && !_bedOn) return; if (Time.timeScale == 0f) { _bed.Pause(); return; } _bed.UnPause(); // the pause menu holds its breath too
+            if (!_bedOn && (_bed.volume = Mathf.MoveTowards(_bed.volume, 0f, Time.unscaledDeltaTime * 12f)) <= 0f) _bed.Stop();
+        }
+
         /// <summary>Every stem starts again from the first bar, together.</summary>
         public void RestartSong(float delay = 0.1f)
         {
@@ -393,6 +407,7 @@ namespace Arpeggio
 
         private bool UpdateFilm()
         {
+            TickBed();
             if (_wind != null) _wind.volume = Mathf.MoveTowards(_wind.volume, _windTarget * GameSettings.Effects, Time.unscaledDeltaTime * 0.5f);
             if (_film == null) return false;
             float level = musicVolume * GameSettings.Music * 1.25f, step = Time.unscaledDeltaTime * _filmRate;

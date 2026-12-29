@@ -40,8 +40,6 @@ Game design, story and development => Oyun tasarımı, hikâye ve geliştirme
 Semih Utku Canverdi  and  Elif Beliz Özçimen => Semih Utku Canverdi  ve  Elif Beliz Özçimen
 Made for => Ders projesi
 SENG216, Group 6 => SENG216, Grup 6
-Lullaby, "Valley Nocturne" => Ninni, "Valley Nocturne"
-Elif Beliz Özçimen, made with OpenAI Codex.  Rendered with FluidSynth and the TimGM6mb soundfont => Elif Beliz Özçimen, OpenAI Codex ile.  FluidSynth ve TimGM6mb ses bankasıyla seslendirildi
 Region themes and sound effects => Bölge müzikleri ve ses efektleri
 Composed in code for this game with a generative AI tool => Bu oyun için, üretken bir yapay zekâ aracıyla kod yazılarak bestelendi
 3D nature models => 3B doğa modelleri
@@ -535,7 +533,7 @@ The valley sings again. => Vadi yeniden şarkı söylüyor.
 Voices  *5*/5 => Sesler  *5*/5
 Quests  *{0}*/{1} => Görevler  *{0}*/{1}
 Golden strings  *{0}*/{1} => Altın teller  *{0}*/{1}
-<size=84>ARPEGGIO</size>\n*The Song the Valley Forgot*\n\n\n*Game design, story and development*\nSemih Utku Canverdi\nElif Beliz Özçimen\n\n*Made for*\nSENG216, Group 6\n\n*Lullaby*\nValley Nocturne\nElif Beliz Özçimen, made with OpenAI Codex\n\n*Instruments*\nFluidSynth and the TimGM6mb soundfont\n\n*Region themes and effects*\nComposed in code with a generative AI tool\n\n*Nature models*\nQuaternius\n\n*Made in*\nUnity 6\n\n\n\nThank you for listening.\n*Wrong notes included.* => <size=84>ARPEGGIO</size>\n*Vadinin Unuttuğu Şarkı*\n\n\n*Oyun tasarımı, hikâye ve geliştirme*\nSemih Utku Canverdi\nElif Beliz Özçimen\n\n*Ders projesi*\nSENG216, Grup 6\n\n*Ninni*\nValley Nocturne\nElif Beliz Özçimen, OpenAI Codex ile\n\n*Çalgılar*\nFluidSynth ve TimGM6mb ses bankası\n\n*Bölge müzikleri ve efektler*\nÜretken bir yapay zekâ aracıyla, kod yazılarak bestelendi\n\n*Doğa modelleri*\nQuaternius\n\n*Oyun motoru*\nUnity 6\n\n\n\nDinlediğin için teşekkürler.\n*Yanlış notalar dahil.*
+<size=84>ARPEGGIO</size>\n*The Song the Valley Forgot*\n\n\n*Game design, story and development*\nSemih Utku Canverdi\nElif Beliz Özçimen\n\n*Made for*\nSENG216, Group 6\n\n*Region themes and effects*\nComposed in code with a generative AI tool\n\n*Nature models*\nQuaternius\n\n*Made in*\nUnity 6\n\n\n\nThank you for listening.\n*Wrong notes included.* => <size=84>ARPEGGIO</size>\n*Vadinin Unuttuğu Şarkı*\n\n\n*Oyun tasarımı, hikâye ve geliştirme*\nSemih Utku Canverdi\nElif Beliz Özçimen\n\n*Ders projesi*\nSENG216, Grup 6\n\n*Bölge müzikleri ve efektler*\nÜretken bir yapay zekâ aracıyla, kod yazılarak bestelendi\n\n*Doğa modelleri*\nQuaternius\n\n*Oyun motoru*\nUnity 6\n\n\n\nDinlediğin için teşekkürler.\n*Yanlış notalar dahil.*
 *Breath of Silence*   Step back! => *Sessizliğin Nefesi*   Geri çekil!
 The bridge is gone. Only the whole song can build it again. => Köprü yok olmuş. Onu ancak şarkının tamamı yeniden kurabilir.
 The *flute* joins the valley's song. => *Flüt* vadinin şarkısına katıldı.

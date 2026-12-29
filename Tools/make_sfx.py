@@ -117,6 +117,30 @@ def debris(sec, seed, count=26, lo=900, hi=5200):
     return out / max(1e-6, np.abs(out).max())
 
 
+def shamisen(freq, sec=1.4, seed=1):
+    """A silk string struck with the big plectrum: skin, slap and the buzz of the sawari."""
+    k = koto(freq, sec, seed, .95, .07, .9955); buzz = band(np.tanh(k * 5), 1400, 6000); buzz /= np.abs(buzz).max(); t = T(sec)[:len(k)]
+    slap = taiko(205, .16, seed + 3, .35, 1.0); x = k + buzz * .30 * np.exp(-t / .28); x[:len(slap)] += slap * .55
+    return x / np.abs(x).max()
+
+
+def blade(sec, freq, seed, ring=1.2):
+    """A sword that leaves or enters its sheath: steel rubbing on wood, and the blade that begins to sing."""
+    n, m = int(SR * sec), int(SR * (sec + ring)); u = np.linspace(0, 1, n); rub = sweep_noise(sec, seed, freq * .9, freq * 2.2, freq * 3.2, 1.3, .8)[:n]; grain = .72 + .28 * np.sin(2 * np.pi * 63 * sec * u ** 1.3)
+    rub = rub / np.abs(rub).max() * u ** 1.4 * grain * np.clip((1 - u) / .04, 0, 1); t = np.arange(m) / SR; song = np.zeros(m); r = rng(seed + 1)
+    for k, ratio in enumerate([1, 1.483, 2.09, 2.76, 3.52, 4.41]):
+        if freq * ratio > 14000: break
+        song += np.sin(2 * np.pi * freq * ratio * t + r.uniform(0, 6)) * (1 + .3 * np.sin(2 * np.pi * (4 + k) * t)) * .78 ** k * np.where(t < sec, (t / sec) ** 3, np.exp(-(t - sec) / (.42 / (1 + .3 * k))))
+    out = song / np.abs(song).max() * .55; out[:n] += rub * .8
+    return out / np.abs(out).max()
+
+
+def oak(freq, seed, d=.012):
+    """Two blocks of oak on a board."""
+    x = np.sin(2 * np.pi * freq * T(.12)) * env(.12, .0004, d) + .55 * np.sin(2 * np.pi * freq * 1.83 * T(.12)) * env(.12, .0004, d * .6) + .5 * band(noise(.12, seed), 1000, 6000) * env(.12, .0004, .005) + .5 * taiko(190, .12, seed + 1, .25, .4)
+    return x / np.abs(x).max()
+
+
 def hall(sec, seed, dark):
     t = T(sec); x = noise(sec, seed) * np.exp(-t * 6.9 / sec) * np.clip(t / 0.004, 0, 1); x = band(x, 160, dark, 1)
     r = rng(seed + 50)
@@ -210,6 +234,28 @@ def build():
         t = T(1.1); bar = sum(g * np.sin(2 * np.pi * f * 2 * m * t) * np.exp(-t / d) for m, g, d in [(1, 1, .26), (3.93, .34, .07), (9.2, .12, .025)]) * np.clip(t / .0015, 0, 1); save(f"board_{i}", mix(1.3, (bar, 0, .9), (taiko(140 + 12 * i, .16, 595 + i, .25, .8), 0, .35)), .24, tail=.45, peak=.66)
     # ---- the cat is hurt: a muffled drum and two strings that rub against each other
     save("hurt", mix(1.0, (taiko(70, .7, 360, .7, .4), 0, 1), (koto(E, .8, 361, .30, .2, .992), .004, .34), (koto(E * 1.0595, .8, 362, .30, .2, .992), .010, .30), (band(noise(.12, 363), 400, 2400) * env(.12, .001, .024), 0, .24)), .16, peak=.80)
+    # ---- the old master's one stroke: a scene of its own, from the first shiver to the string that ends it
+    t = T(11.5); up = np.clip(t / 1.2, 0, 1) * (.42 + .58 * np.clip(t / 8.2, 0, 1) ** 1.5); low = sum(g * np.sin(2 * np.pi * f * t + 1.1 * np.sin(2 * np.pi * v * t)) for f, g, v in [(55, 1, .11), (82.41, .55, .17), (110.4, .30, .23), (164.8, .12, .31)]); bow = band(noise(11.5, 600), 110, 420) * 1.1
+    late = np.clip((t - 3.4) / 5, 0, 1) ** 1.7; high = (np.sin(2 * np.pi * 659.3 * t + .5 * np.sin(2 * np.pi * 5.1 * t)) + .8 * np.sin(2 * np.pi * 698.5 * t + .5 * np.sin(2 * np.pi * 5.7 * t))) * (.62 + .38 * np.sin(2 * np.pi * 8.5 * t)) * late
+    lone = breath(E, 2.2, 601, 4.4) * env(2.2, .35, .75); beats = [(at, .55 + .045 * i) for i, at in enumerate([.55, .86, 2.95, 3.26, 4.45, 4.74, 5.75, 6.00, 6.85, 7.08, 7.75, 8.30, 8.78, 9.20, 9.58, 9.92])]
+    save("strike_bed", mix(11.5, (low / np.abs(low).max() * up, 0, .62), (bow / np.abs(bow).max() * up, 0, .16), (high / np.abs(high).max(), 0, .085), (lone / np.abs(lone).max(), .25, .20), *[(taiko(47, .8, 602 + i, .8, .06), at, g) for i, (at, g) in enumerate(beats)]), .20, True, .74, low=30)
+    f = sweep_noise(.62, 620, 1500, 900, 300, 1.2, .25)[:int(SR * .62)] * np.linspace(.15, 1, int(SR * .62)) ** 1.5 * (.6 + .4 * np.sin(2 * np.pi * 17 * T(.62))); save("strike_drop", mix(.7, (f / np.abs(f).max(), 0, .9)), .14, tail=.2, peak=.52)
+    r = rng(630); tiles = [(sum(np.sin(2 * np.pi * h * q * T(.14)) * env(.14, .0004, d / q) * g for q, g in [(1, 1), (2.41, .5), (4.3, .22)]), at, g) for h, d, at, g in zip(r.uniform(620, 1500, 13), r.uniform(.012, .034, 13), [0, .012, .03, .045, .07, .10, .13, .17, .23, .52, .66, .76, .83], [.6, .5, .55, .4, .42, .34, .30, .24, .2, .26, .20, .15, .11])]
+    save("strike_tiles", mix(1.3, (taiko(72, .7, 631, .7, .5), 0, .95), *tiles), .22, True, .74)
+    save("strike_draw", mix(1.2, (blade(.26, 1900, 640, .9), 0, .8), (taiko(60, .7, 641, .7, .1), .24, .45)), .22, True, .56)
+    save("strike_floor", mix(.9, (taiko(56, .8, 650, .9, .7), 0, 1), (debris(.5, 651, 18, 500, 2600), .01, .22), (band(noise(.2, 652), 200, 1200) * env(.2, .003, .05), 0, .25)), .20, True, .78, low=34)
+    save("strike_run", mix(.9, *[(oak(860 + 60 * (i % 2), 660 + i), at, .45 + .06 * i) for i, at in enumerate([0, .085, .162, .232, .296, .354, .405])], (oak(760, 670, .02), .45, 1.0), (taiko(84, .4, 671, .5, .8), .45, .7)), .24, True, .72)
+    s = sweep_noise(.5, 680, 380, 2300, 800, 1.2, .4) * np.sin(np.pi * np.linspace(0, 1, int(SR * .5))) ** 1.3; save("strike_leap", mix(.6, (s / np.abs(s).max(), 0, .9), (band(noise(.4, 681), 80, 260) * env(.4, .03, .1) * 3, 0, .3)), .14, tail=.25, peak=.60)
+    # Time stands still for 0.89 s: one string, the blade in the light, and all the air drawn in towards the cut.
+    n = int(SR * .89); u = np.linspace(0, 1, n); suck = sweep_noise(.89, 690, 240, 2400, 5200, 1.1, .85)[:n]; suck = suck / np.abs(suck).max() * u ** 3.2; back = steel(A * 4, .89, 691, 0, .34)[:n][::-1] * u ** 1.5; deep = np.sin(2 * np.pi * np.cumsum(np.linspace(41, 74, n)) / SR) * u ** 2
+    save("strike_hold", mix(.89, (shamisen(A / 2, .85, 692), 0, .85), (shamisen(E, .7, 693), .012, .35), (blade(.20, 2350, 694, .6), .05, .62), (suck, 0, .55), (back, 0, .38), (deep, 0, .45)), .16, tail=.05, peak=.80)
+    # The cut: air that tears, steel, a drum below hearing, and then only the blade that goes on singing.
+    t = T(1.3); sub = np.sin(2 * np.pi * np.cumsum(31 + 78 * np.exp(-t / .07)) / SR) * np.exp(-t / .38) * np.clip(t / .002, 0, 1); tear = band(noise(.22, 700), 2200, 13000) * env(.22, .0006, .034); tear /= np.abs(tear).max(); air = sweep_noise(.5, 701, 5200, 2600, 500, 1.1, .10) * env(.5, .004, .11); air /= np.abs(air).max()
+    ring = steel(E * 8, 3.6, 702, 0, 2.1) * np.clip(T(3.6) / .03, 0, 1); ring2 = glass(A * 8, 3.4, 1.3, .02) + .5 * glass(E * 8 * 1.004, 3.4, 1.1, .02)
+    save("strike_cut", mix(4.2, (tear, 0, 1.0), (air, .006, .65), (steel(A * 4, 1.4, 703, 1.0, .42), .004, .62), (steel(D * 4, .7, 704, .6, .14), .002, .32), (sub, 0, 1.05), (taiko(50, 1.4, 705, 1.1, .9), .004, .75), (ring, .05, .15), (ring2, .06, .09)), .30, True, .95, width=.6, low=28)
+    n = int(SR * .56); u = np.linspace(0, 1, n); slide = sweep_noise(.56, 710, 6200, 4200, 2300, 1.4, .3)[:n]; slide = slide / np.abs(slide).max() * np.sin(np.pi * u ** .8) ** .8 * (.7 + .3 * np.sin(2 * np.pi * 41 * u ** .7))
+    save("strike_sheathe", mix(1.3, (slide, 0, .30), (oak(1240, 711, .009), .60, .95), (steel(D * 8, .5, 712, .4, .12), .602, .26), (taiko(150, .2, 713, .3, .4), .602, .4)), .24, True, .62)
+    save("strike_end", mix(2.6, (taiko(49, 1.6, 720, 1.2, .5), 0, .9), (shamisen(C / 2, 2.0, 721), .02, .62), (koto(C, 2.2, 722, .5, .13, .998), .05, .42), (koto(G, 2.0, 723, .5, .13, .998), .11, .26), (koto(C * 2, 2.0, 724, .5, .13, .998), .17, .26), (glass(C * 8, 1.6, .7), .2, .07)), .32, True, .80, low=32)
     # ---- small rewards
     save("gate", mix(3.2, *[(koto(f, 1.9, 380 + i, .6, .13, .998), .14 * i, .5) for i, f in enumerate([C, E, G, A, C * 2, E * 2])], (taiko(58, 1.2, 389, 1.2, .5), 0, .55), (glass(C * 8, 1.6, .6), .72, .16)), .34, True, .76)
     save("victory", mix(4.4, *[(koto(f, 2.3, 390 + i, .6, .13, .998), .15 * i, .5) for i, f in enumerate([C, E, G, A, C * 2, E * 2, G * 2, C * 4])], *[(taiko(58, 1.2, 400 + i, 1.2, .5), t, .55) for i, t in enumerate([0, .6, 1.05])], (glass(C * 8, 2.0, .8), 1.05, .16)), .36, True, .80)

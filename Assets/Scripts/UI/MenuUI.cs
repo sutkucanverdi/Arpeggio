@@ -146,14 +146,13 @@ namespace Arpeggio
             {
                 ("Game design, story and development", "Semih Utku Canverdi  and  Elif Beliz Özçimen"),
                 ("Made for", "SENG216, Group 6"),
-                ("Lullaby, \"Valley Nocturne\"", "Elif Beliz Özçimen, made with OpenAI Codex.  Rendered with FluidSynth and the TimGM6mb soundfont"),
                 ("Region themes and sound effects", "Composed in code for this game with a generative AI tool"),
                 ("3D nature models", "Quaternius, CC0"),
                 ("Engine", "Unity 6")
             };
             for (int i = 0; i < lines.Length; i++)
             {
-                float y = 225f - i * 96f; UiKit.Label("What", page, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(1500f, 32f), lines[i].what, 24, UiKit.Gold);
+                float y = 205f - i * 100f; UiKit.Label("What", page, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(1500f, 32f), lines[i].what, 24, UiKit.Gold);
                 UiKit.Label("Who", page, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 38f), new Vector2(1500f, 42f), lines[i].who, 31, UiKit.Ivory);
             }
             var m = MenuList.Make(page, new Vector2(0.5f, 0f), new Vector2(0f, 96f), 34, 60f, false); m.Add(() => "Back", _ => back()); m.Back = back;

@@ -69,7 +69,7 @@ namespace Arpeggio
             DialogueUI.Instance.Play(this, talk.lines, () =>
             {
                 talk.after?.Invoke();
-                if (GameManager.Instance != null && Vector3.Distance(player.transform.position, transform.position) < 4f)
+                if (GameManager.Instance != null && player.Reaches(this)) // the cat may have slid out of earshot while they talked
                     player.SetNearbyInteractable(this, $"Press [E] to talk to *{DisplayName}*");
             });
         }

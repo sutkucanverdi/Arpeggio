@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Arpeggio
 {
-    /// <summary>Koi Lanterns: at the last pier the giant koi leaps out of the lake and carries the cat to the far shore.</summary>
+    /// <summary>Koi Lanterns: at the last pier the giant koi leaps out of the lake and carries the cat to the far shore. The cat rides low, on one knee, and holds its hat.</summary>
     public class KoiFerry : MonoBehaviour
     {
         [SerializeField] private Transform koi;
@@ -53,11 +53,11 @@ namespace Arpeggio
                 if (wet && koi.position.y > waterY - 2f) { wet = false; Splash(koi.position.x); }
                 hop.position = Vector3.Lerp(stood, seat.position, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 1.6f; yield return null;
             }
-            float r = 0f; const float leave = 0.80f;
-            for (; r < leave; r += Time.deltaTime / duration) { Place(r); hop.position = seat.position; yield return null; }
+            float r = 0f; const float leave = 0.80f; cat.Riding = true; ArpeggioMusicManager.Instance?.PlayLand(0.5f);
+            for (; r < leave; r += Time.deltaTime / duration) { Place(r); hop.position = seat.position; cat.RideTilt = Mathf.DeltaAngle(0f, koi.eulerAngles.z); yield return null; }
 
             // The cat leaps ashore while the fish falls back into its own water.
-            Vector3 off = hop.position; bool riding = true, dry = true; float a = 0f; GameFeelManager.Instance?.SpawnSoundRing(off, new Color(0.75f, 0.95f, 1f), 2.4f, 0.4f);
+            cat.Riding = false; cat.Tumble(); ArpeggioMusicManager.Instance?.PlayHarmonicJump(true); Vector3 off = hop.position; bool riding = true, dry = true; float a = 0f; GameFeelManager.Instance?.SpawnSoundRing(off, new Color(0.75f, 0.95f, 1f), 2.4f, 0.4f);
             while (riding || koi.position.y > waterY - 9f)
             {
                 r += Time.deltaTime / duration; Place(r); if (dry && koi.position.y < waterY + 1.5f) { dry = false; Splash(koi.position.x); }

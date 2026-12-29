@@ -84,8 +84,9 @@ group's own.
 ------------------------------
 Two external playtesters tried the Milestone 2 build. Their findings are in the Milestone 2 report.
 Demirhan Yorulmaz, İnci Sena, Emir Taha Gülcü and Ege Beçin played builds informally and told us what they noticed. Such
-remarks led to clearer guidance in the bamboo and the wind and to the repair of a visible mistake (the hat stayed in the
-cat's paw after defending).
+remarks led to clearer guidance in the bamboo and the wind, to barricades that only the dash breaks, to long falls that
+hurt unless the hat is open, to the removal of the Spirit Spring beside the Guardian, and to the repair of a visible mistake
+(the hat stayed in the cat's paw after defending).
 Nobody outside the group wrote code or made assets for the game.
 
 

@@ -9,9 +9,17 @@ For the testing parts of Milestone 3 and the final report.
 - **Random input test:** an automated script presses random buttons and checks rules that must always hold, for example "the hat is on the head when no button is held" or "the cat is never invisible for long".
 - **Code review:** reading the scripts that control time, menus and damage.
 
-The random input test and the code review were done with an AI assistant. They are automated checks, not playtests with people. Only finding 1 comes from a player outside the team. Finding 24 was noticed by a team member while playing.
+The random input test and the code review were done with an AI assistant. They are automated checks, not playtests with people. Only finding 1 comes from a player outside the team. Findings 24 to 26 were noticed by a team member while playing.
 
 One day earlier, on 26 December 2026, another informal player had stopped in Bamboo Pass: it was not clear that the way leads up, and that the wind throws the cat. That was a question of guidance, not a bug. The arrows, the smiling guide and the text cards we tried first were removed again. Leaves and a strip of cloth now rise with the wind, small lights mark the climb, and there is ground under the first wind. No new player has tried this version yet.
+
+Players from outside the group also told us these things about earlier builds. They were remarks in conversations, and we did not write down who said which one.
+
+| Remark | What the game does now |
+|---|---|
+| The dash is learned, but no place needs it | Four barricades close the road, and only Wind Dash breaks them |
+| The hat can carry the cat down, but there is no reason to use it, because falls do not hurt | Long falls cost life, and the open hat prevents it |
+| The place to save beside the Guardian looks like a bug | It is gone. The last Spirit Spring stands at the summit gate, and a new try starts with full life |
 
 ## Findings
 
@@ -49,7 +57,7 @@ Changed scripts: `CharacterMotion`, `SamuraiCatController`, `SamuraiCatGlide`, `
 
 ## Second round, 29 December 2026
 
-A team member played the current version and wrote down what was wrong or unclear. Items 8 to 16 come from those notes or from the work on them, items 17 to 19 were found while checking the result, items 20 and 21 while filming the backup recording of the demo, item 22 in the last random input test, item 23 while measuring the sound. The causes were found by reading the code, and the fixes were checked with scripts in a copy of the project.
+A team member played the current version and wrote down what was wrong or unclear. Items 8 to 16 come from those notes or from the work on them, items 17 to 19 were found while checking the result, items 20 and 21 while filming the backup recording of the demo, item 22 in the last random input test, item 23 while measuring the sound, items 24 to 26 by a team member while playing the result. The causes were found by reading the code, and the fixes were checked with scripts in a copy of the project.
 
 | # | What went wrong | Found by | Cause | Fix |
 |---|---|---|---|---|
@@ -70,8 +78,10 @@ A team member played the current version and wrote down what was wrong or unclea
 | 22 | On a very slow computer the hurt cat could stay invisible for about a quarter of a second instead of blinking, in the worst case until it could be hurt again | Random input test | The cat blinks ten times a second. With 10 to 12 pictures a second, two or more dark moments could follow each other | Below 25 pictures a second no two dark pictures follow each other. Measured at 12 pictures a second: 250 ms before, 83 ms now |
 | 23 | In a new game and in the short demo the valley began without any music until the first voice was heard | Measuring the sound in a trial copy that runs in the browser | The opening film fades its song out before the valley opens, and nothing told the music that the film was over | The valley tells the music so when it opens. Measured on Windows with the same steps: silence before, music from the first two seconds after, with the film skipped and with the film seen to its end |
 | 24 | With a controller the cat could not walk slowly. The lightest push already gave almost half of the running speed | A team member playing with a controller | The stick was read in a narrow range: 42 % of the running speed at the first touch, all of it at about three quarters of the way | The speed follows the stick from slow steps to a run, and the legs take shorter steps at a walk. Measured with a simulated controller: 1.6 m/s at the lightest push, 3.1 at half, 9.2 at a full push |
+| 25 | At the first barricade the button E opened a talk with Master Toker, who was far away, and the picture showed the roof of a house | A team member while playing | If the cat slid out of his reach while they talked, the end of the talk still gave the button back to him | The button returns only if the cat is still in reach, and whatever is far away lets go of it. Reproduced by a script before the fix, gone after it |
+| 26 | The cat ran on the back of the giant koi | A team member while playing | The legs followed the speed of the fish | The cat rides on one knee, leans with the fish and leaps off at the shore |
 
-Changes that came from the same notes: own key bindings, places that need Wind Dash, more realistic temple gates, arrows that visibly spring off the hat, new lines for Master Toker, a slightly easier final song. The crossing with the crystals in the Echo Caves was replaced: a fallen drum is pushed home and struck, and a lever lets down a bridge of wooden bars. The Short Demo was rebuilt because it jumped from place to place: it is now the first chapter, without jumps, and ends with a film and a page of its own.
+Changes that came from the same notes: own key bindings, places that need Wind Dash, more realistic temple gates, arrows that visibly spring off the hat, new lines for Master Toker, new sounds for his scene with the ninja, a slightly easier final song. The crossing with the crystals in the Echo Caves was replaced: a fallen drum is pushed home and struck, and a lever lets down a bridge of wooden bars. The Short Demo was rebuilt because it jumped from place to place: it is now the first chapter, without jumps, and ends with a film and a page of its own.
 
 | Check after the changes | Result |
 |---|---|
@@ -88,6 +98,8 @@ Changes that came from the same notes: own key bindings, places that need Wind D
 | Random input on the final version, 3 sessions, about 8 minutes: title and valley, summit song, duel | Item 22. Otherwise nothing new |
 | Random input after items 22 and 23 were fixed, 2 sessions, about 4 minutes: title and valley, duel | Nothing new |
 | The steps of the live demo by a script: title, first chapter up to the first climb, change to the summit, 40 seconds of the song | 1 minute 18 seconds without a pause |
+| Everything that answers to E in the valley (33 things, 3 places each) after item 25 | All 99 tries answered |
+| Random input after items 25 and 26, 1 session, 100 seconds | Nothing new |
 | Frames per second on Intel UHD graphics, 8 places | High 16 to 25 (with the new edge smoothing), Medium 30 to 47, Low 59 to 88 |
 
 Not tested: these fixes have not been played by a person yet, and nobody has checked the new sounds by ear.

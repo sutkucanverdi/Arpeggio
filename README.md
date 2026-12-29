@@ -72,6 +72,7 @@ A new instrument steps forward for a few seconds, then it plays along in every r
 - A new chase in Bamboo Pass, and a new crossing in the Echo Caves with a rolling drum and a singing bridge.
 - The summit song is played on a great flute.
 - With a controller the cat walks as slowly or as fast as you push the stick, with steps to match.
+- The scene of Master Toker and the ninja has its own sounds, and the cat rides the giant koi on one knee.
 - A new journey begins with music. Before, the valley stayed silent until the first voice was heard.
 
 What we found while testing, with cause and repair: [Milestone3_Test_Findings.md](Docs/Milestone3_Test_Findings.md). Sources, help from outside the group and known limitations: [ReadMe.txt](ReadMe.txt).
@@ -91,7 +92,6 @@ The playtested Milestone 2 build stays available as its own release: [milestone2
 
 - Game design, story and development: Semih Utku Canverdi and Elif Beliz Özçimen.
 - Thanks to the players from outside the group who tried builds and told us what they noticed: Demirhan Yorulmaz, İnci Sena, Emir Taha Gülcü and Ege Beçin.
-- Lullaby "Valley Nocturne": Elif Beliz Özçimen, made with OpenAI Codex, rendered with FluidSynth and the TimGM6mb soundfont.
-- Region themes and sound effects: computed in code, written with a generative AI tool. Details are in [CREDITS.txt](Assets/Resources/Music/CREDITS.txt).
+- Region themes and sound effects: computed in code, written with a generative AI tool. Details of all the music are in [CREDITS.txt](Assets/Resources/Music/CREDITS.txt).
 - 3D nature models: Quaternius (CC0), see [the licence](Assets/ThirdParty/Quaternius/License_CC0.txt).
 - Generative AI tools were used for code and art during development.

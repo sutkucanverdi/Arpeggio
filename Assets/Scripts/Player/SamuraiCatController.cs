@@ -64,6 +64,11 @@ namespace Arpeggio
         public float CurrentSpeedX => _currentHorizVel;
         public float VerticalVelocity => _verticalVel;
         public bool IsCarried => _carrier != null;
+        /// <summary>Down on one knee on the back of a big animal. While carried without riding, the cat is in the middle of a leap.</summary>
+        public bool Riding { get; set; }
+        /// <summary>Degrees that the back below the cat points upwards.</summary>
+        public float RideTilt { get; set; }
+        public void Tumble() => catAnimator?.Flip();
         public bool IsGrounded => _cc != null && _cc.isGrounded;
         /// <summary>Raised after water, a pit or the spirit put the cat back on solid ground.</summary>
         public event System.Action HazardRespawned;
@@ -366,7 +371,7 @@ namespace Arpeggio
 
         public void BeginCarried(Transform seat)
         {
-            EndClimb(); CloseHat();
+            EndClimb(); CloseHat(); Riding = false; RideTilt = 0f;
             _carrier = seat;
             _isDashing = false;
             _verticalVel = 0f;
@@ -378,7 +383,7 @@ namespace Arpeggio
         public void EndCarried(Vector3 landing)
         {
             _carrier = null;
-            TeleportAndRestore(landing, LifeCells, EnergyCells);
+            TeleportAndRestore(landing, LifeCells, EnergyCells); _invulnTimer = 0f; // a ride is no wound: the cat does not flicker
         }
 
         /// <summary>Costs one Life and returns the cat to the last solid ground.</summary>
@@ -627,7 +632,7 @@ namespace Arpeggio
 
         private void HandleInteractions()
         {
-            if (_inReach.Count > 1) ChooseNearest();
+            LeaveWhatIsFar(); if (_inReach.Count > 1) ChooseNearest();
             if (GameInput.UseDown && _nearbyInteractable != null && (_cc.isGrounded || _coyoteTimer > 0f)) // nobody talks while hanging in the air
             {
                 _nearbyInteractable.Interact(this);
@@ -664,6 +669,16 @@ namespace Arpeggio
         private readonly System.Collections.Generic.List<(IInteractable what, string prompt)> _inReach = new System.Collections.Generic.List<(IInteractable what, string prompt)>();
         private bool Dropped(IInteractable old) { if (_nearbyInteractable == old) _nearbyInteractable = null; return true; }
         public bool IsNearest(IInteractable it) => _nearbyInteractable == it;
+        public bool Reaches(IInteractable it) => _inReach.Exists(r => r.what == it);
+        /// <summary>Whatever lost sight of the cat (a slide during a talk, a dash, a ride) no longer answers to the button.</summary>
+        private void LeaveWhatIsFar()
+        {
+            for (int i = _inReach.Count - 1; i >= 0; i--)
+            {
+                if (_inReach[i].what is VoiceSong || _inReach[i].what is SummitConcert || !(_inReach[i].what is Component c) || c == null || !c.TryGetComponent<Collider>(out var zone) || !zone.isTrigger) continue; // songs and stages watch the distance themselves
+                Vector3 p = transform.position + Vector3.up * 0.9f; if ((zone.bounds.ClosestPoint(p) - p).sqrMagnitude > 1.6f * 1.6f) { ClearNearbyInteractable(_inReach[i].what); return; }
+            }
+        }
         private void ChooseNearest()
         {
             _inReach.RemoveAll(r => !(r.what is Component c) || c == null || !c.gameObject.activeInHierarchy); if (_inReach.Count == 0) return;
@@ -742,7 +757,7 @@ namespace Arpeggio
             EnergyCells = Mathf.Clamp(targetEnergy, 0, MaxEnergyCells);
             _invulnTimer = 0.75f;
             _isDashing = false;
-            _carrier = null; EndClimb(); CloseHat(); _leapTime = 0f;
+            _carrier = null; Riding = false; EndClimb(); CloseHat(); _leapTime = 0f;
             _platform = null;
             _verticalVel = 0f;
             _currentHorizVel = 0f;
