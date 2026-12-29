@@ -124,8 +124,9 @@ namespace Arpeggio
             var m = MenuList.Make(_page, new Vector2(0.5f, 0.5f), new Vector2(0f, 186f), 38, 66f, false); m.Back = () => Show(Page.None, Page.None);
             m.Add(() => "Continue", _ => Show(Page.None, Page.None)).Add(() => "Notebook", _ => Show(Page.Journal, Page.Pause));
             if (gm.SceneRole == ArpeggioSceneRole.MountainSanctuary) m.Add(() => "Map", _ => { Show(Page.None, Page.None); gm.SetMapOpen(true); });
-            m.Add(() => "Controls", _ => Show(Page.Controls, Page.Pause)).Add(() => "Settings", _ => Show(Page.Settings, Page.Pause)).Add(() => "Save to another place", _ => Show(Page.Copy, Page.Pause)).Add(() => GameManager.Instance != null && GameManager.Instance.SceneRole == ArpeggioSceneRole.BossSanctum ? "Begin the duel again" : "Return to the last Spirit Spring", _ => { Show(Page.None, Page.None); gm.ResetRun(); }).Add(() => "Title Screen", _ => { Show(Page.None, Page.None); gm.ReturnToMainMenu(); });
-            UiKit.Label("Note", _page, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1200f, 34f), "What you find is saved by itself. You wake up at the last Spirit Spring you lit.", 22, UiKit.Soft);
+            m.Add(() => "Controls", _ => Show(Page.Controls, Page.Pause)).Add(() => "Settings", _ => Show(Page.Settings, Page.Pause)); if (DemoTour.On) { bool up = gm.SceneRole == ArpeggioSceneRole.BossSanctum; m.Add(() => up ? "Skip this part" : "Challenge the Guardian", _ => { Show(Page.None, Page.None); if (up) DemoTour.SkipPart(); else DemoTour.ToTheSummit(); }); } else m.Add(() => "Save to another place", _ => Show(Page.Copy, Page.Pause));
+            m.Add(() => GameManager.Instance != null && GameManager.Instance.SceneRole == ArpeggioSceneRole.BossSanctum ? "Begin the duel again" : "Return to the last Spirit Spring", _ => { Show(Page.None, Page.None); gm.ResetRun(); }).Add(() => "Title Screen", _ => { Show(Page.None, Page.None); gm.ReturnToMainMenu(); });
+            UiKit.Label("Note", _page, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1200f, 34f), DemoTour.On ? "The short demo is not saved. Your own journeys stay as they are." : "What you find is saved by itself. You wake up at the last Spirit Spring you lit.", 22, UiKit.Soft);
         }
 
         /// <summary>Buttons under a page that can also be clicked.</summary>
@@ -160,10 +161,7 @@ namespace Arpeggio
 
         public static void BuildSettings(Transform page, Action back)
         {
-            Heading(page, "Settings", "Tune it until it feels right."); string Bar(float v) { int n = Mathf.RoundToInt(v * 10f); return "<color=#FFC24D>" + new string('|', n) + "</color><color=#8890A860>" + new string('|', 10 - n) + "</color>"; }
-            var m = MenuList.Make(page, new Vector2(0.5f, 0.5f), new Vector2(0f, 190f), 36, 72f, false); m.Back = back; float Step(float v, int d) => Mathf.Clamp01(Mathf.Round((v + d * 0.1f) * 10f) / 10f);
-            m.Add(() => $"Language / Dil     {(Lang.Turkish ? "Türkçe" : "English")}", _ => Lang.Turkish = !Lang.Turkish, true).Add(() => $"Music     {Bar(GameSettings.Music)}", d => GameSettings.Music = Step(GameSettings.Music, d), true).Add(() => $"Effects     {Bar(GameSettings.Effects)}", d => { GameSettings.Effects = Step(GameSettings.Effects, d); ArpeggioMusicManager.Instance?.PlayCrit(); }, true)
-             .Add(() => $"Screen shake     {(GameSettings.Shake ? "On" : "Off")}", _ => GameSettings.Shake = !GameSettings.Shake, true).Add(() => $"Controller vibration     {(GameSettings.Vibration ? "On" : "Off")}", _ => { GameSettings.Vibration = !GameSettings.Vibration; GameInput.Rumble(0.5f, 0.5f, 0.25f); }, true).Add(() => $"Display     {(Screen.fullScreen ? "Fullscreen" : "Window")}", _ => GameSettings.ToggleFullscreen(), true).Add(() => "Back", _ => back());
+            Heading(page, "Settings", "Tune it until it feels right."); UiKit.Fill("Body", page).gameObject.AddComponent<SettingsPage>().Begin(back);
         }
 
         // ------------------------------------------------------------ notebook
@@ -240,7 +238,8 @@ namespace Arpeggio
     public static class GameSettings
     {
         private static float Get(string k, float d) => PlayerPrefs.GetFloat("arpeggio_" + k, d);
-        private static void Set(string k, float v) { PlayerPrefs.SetFloat("arpeggio_" + k, v); PlayerPrefs.Save(); }
+        private static void Set(string k, float v) => PlayerPrefs.SetFloat("arpeggio_" + k, v); // written to the disk when the page closes
+        public static void Keep() => PlayerPrefs.Save();
         public static float Music { get => Get("music", 0.8f); set => Set("music", value); }
         public static float Effects { get => Get("effects", 0.8f); set => Set("effects", value); }
         public static bool Vibration { get => Get("vibration", 1f) > 0.5f; set => Set("vibration", value ? 1f : 0f); }

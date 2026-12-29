@@ -4,12 +4,12 @@ A 2.5D action platformer about harmony, made in Unity 6 by Group 6 for SENG216.
 
 The Guardian of Silence has stolen a voice from each town in a sakura valley. You are Kuro-Neko, a samurai cat with a flute and one note left. Every voice you bring home adds its instrument to the music for good, until the whole valley plays again.
 
-![Title screen](Docs/Screenshots/v1/title.jpg)
+![Title screen](Docs/Screenshots/m3/title.jpg)
 
 | | |
 |---|---|
-| ![Koi Lanterns](Docs/Screenshots/v1/koi.jpg) | ![Waterfall Temple](Docs/Screenshots/v1/falls.jpg) |
-| ![Pillow Town](Docs/Screenshots/v1/pillow.jpg) | ![The Guardian of Silence](Docs/Screenshots/v1/guardian.jpg) |
+| ![Koi Lanterns](Docs/Screenshots/m3/koi.jpg) | ![Waterfall Temple](Docs/Screenshots/m3/falls.jpg) |
+| ![Pillow Town](Docs/Screenshots/m3/pillow.jpg) | ![The song of the five voices](Docs/Screenshots/m3/song.jpg) |
 
 ## Play (Windows)
 
@@ -18,6 +18,10 @@ The Guardian of Silence has stolen a voice from each town in a sakura valley. Yo
 3. Open `Arpeggio.exe`. Unity is not needed.
 
 Windows may show a SmartScreen warning because the game is not signed.
+
+Short of time? *Short Demo* on the title screen is the first chapter, from the opening to the first voice that comes home. From its last page you can walk on, or go straight to the summit.
+
+All keys can be changed in the settings. On a slow computer the game lowers the picture quality by itself; the settings can change it too.
 
 | Action | Keyboard and mouse | Xbox controller |
 |---|---|---|
@@ -48,6 +52,13 @@ Windows may show a SmartScreen warning because the game is not signed.
 - Four save places, shown with a picture on the title screen. The game also saves by itself.
 - The song of the five voices at the summit: a rhythm stage with five strings, played with everything you have found. Play it really well and the Guardian loses his armor.
 - A Guardian fight in two movements, and free roaming after the ending.
+
+## New since version 1.0
+
+- The Short Demo, own key bindings, and three picture qualities with smooth edges.
+- Raiders have closed the road in four places. Only Wind Dash breaks through.
+- A new chase in Bamboo Pass, and a new crossing in the Echo Caves with a rolling drum and a singing bridge.
+- The summit song is played on a great flute.
 
 ## Open the Unity project
 

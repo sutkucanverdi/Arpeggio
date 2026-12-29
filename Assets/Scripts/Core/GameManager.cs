@@ -121,7 +121,7 @@ namespace Arpeggio
             {
                 IsTitleOpen = true;
                 CurrentZone = SanctuaryZone.Courtyard;
-                ArpeggioSession.ResetNewRun();
+                DemoTour.End(); ArpeggioSession.ResetNewRun();
             }
             else if (sceneRole == ArpeggioSceneRole.MountainSanctuary)
             {
@@ -166,6 +166,7 @@ namespace Arpeggio
 
             if (sceneRole == ArpeggioSceneRole.MountainSanctuary)
             {
+                ArpeggioMusicManager.Instance?.EndFilm(); // the opening film fades its song out for the way here; without this the valley stays silent until the first voice
                 if (ArpeggioSession.SpawnAtCheckpointOnNextLoad && ArpeggioSession.HasCheckpoint && player != null)
                 {
                     ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
@@ -263,7 +264,7 @@ namespace Arpeggio
             bool gold = ArpeggioSession.GoldHarmonyAchieved; ArpeggioSession.SetFlag(SummitConcert.DoneFlag);
             ArpeggioSession.DiscoverZone(SanctuaryZone.BossSanctum); if (gold) player.RestoreFullVitals();
             ArpeggioSession.SaveCheckpointToDisk(SceneBossSanctum, ArpeggioSession.SummitId, ArpeggioSession.SummitName, ArenaStart, player.LifeCells, player.EnergyCells); // kept quietly: the song never has to be played twice
-            ShowTitle("THE SUMMIT", "Five voices sing together. Something here wants them quiet."); NotifyStateChanged();
+            NotifyStateChanged();
             StartCoroutine(MeetGuardian());
         }
 
@@ -273,7 +274,7 @@ namespace Arpeggio
 
         private System.Collections.IEnumerator MeetGuardian()
         {
-            yield return new WaitForSeconds(3.4f); while (!IsGameplayActive) yield return null;
+            yield return new WaitForSeconds(0.25f); while (!IsGameplayActive) yield return null; // the gate falls shut behind the cat, and he is already there
             if (!_preBossCutscenePlayed && boss != null && !boss.IsDead) { _preBossCutscenePlayed = true; PlayCutscene(CutsceneId.PreBoss, BeginDuel); }
         }
 
@@ -324,6 +325,16 @@ namespace Arpeggio
             }
         }
 
+        /// <summary>The short demo: the first chapter of the real journey. It is not saved unless the player walks on from its last page.</summary>
+        public void BeginDemo()
+        {
+            ArpeggioSession.ResetNewRun(); ArpeggioSession.PlayNowhere(); DemoTour.Begin(); PullFromSession(); ArpeggioMusicManager.Instance?.SyncWithSession(); IsTitleOpen = false; NotifyStateChanged();
+            PlayCutscene(CutsceneId.Intro, () => LoadSceneWithFade(SceneMountainSanctuary));
+        }
+
+        /// <summary>The demo carries the cat to another place: nothing can be pressed on the way.</summary>
+        public void SetTravelling(bool on) { IsTransitioning = on; if (!on) _resumeFrame = Time.frameCount + 1; NotifyStateChanged(); }
+
         /// <summary>-1 = the journey that was played last.</summary>
         public void ContinueSavedGame(int slot = -1)
         {
@@ -367,7 +378,7 @@ namespace Arpeggio
             ArpeggioMusicManager.Instance?.PlayShrineChime();
             GameFeelManager.Instance?.SpawnSoundRing(well.transform.position + Vector3.up * 1.4f, new Color(1f, 0.88f, 0.36f), 4.4f, 0.55f);
             GameFeelManager.Instance?.SpawnSparkBurst(well.transform.position + Vector3.up * 1.5f, new Color(1f, 0.92f, 0.55f), 22, 5.4f, 0.14f);
-            ShowSubtleToast(ArpeggioSession.HasFlag("knows_spring") ? "*Saved.*   Life and Energy are full" : "*Saved.*   Life and Energy are full. If you fall, you wake up here", ArpeggioSession.HasFlag("knows_spring") ? 3f : 5f); ArpeggioSession.SetFlag("knows_spring");
+            ShowSubtleToast(DemoTour.On ? "Life and Energy are full" : ArpeggioSession.HasFlag("knows_spring") ? "*Saved.*   Life and Energy are full" : "*Saved.*   Life and Energy are full. If you fall, you wake up here", ArpeggioSession.HasFlag("knows_spring") ? 3f : 5f); ArpeggioSession.SetFlag("knows_spring");
             NotifyStateChanged();
         }
 
@@ -377,6 +388,7 @@ namespace Arpeggio
 
             if (sceneRole == ArpeggioSceneRole.BossSanctum)
             {
+                if (DemoTour.On && boss != null && boss.IsActive) DemoTour.BossHp = boss.CurrentHp;
                 ArpeggioSession.ResetVitalsForBossRetry();
                 ArpeggioSession.SpawnAtCheckpointOnNextLoad = true;
                 ShowSubtleToast("The song breaks off. Once more!", 1.4f);

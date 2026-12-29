@@ -12,11 +12,10 @@ using UnityEngine.UI;
 namespace Arpeggio.Editor
 {
     /// <summary>
-    /// Builds the complete 3-Scene Unity 6 URP 2.5D Ori-inspired Arpeggio game:
-    /// 0. Assets/Scenes/00_MainMenu.unity         — Live animated painted valley backdrop, petals, koto music, Title + 3-panel Manga Prologue
-    /// 1. Assets/Scenes/01_MountainSanctuary.unity — Sculpted mountain climb, Valley -> Chime Gorge Waterfall parallax crossfade,
-    ///                                               animated waterfalls, Quaternius 3D props, HD-2D heroes & enemies, Shrines, Notes, Gate + Portal
-    /// 2. Assets/Scenes/02_BossSanctum.unity       — Moonlit Boss Summit backed by Bg_03_MoonlitBossSummit, Shogun Kurokiba, Resonance Altar, Cutscenes
+    /// Builds the three scenes of the game from code. Never edit them by hand: change the builder and run it again from the Arpeggio menu.
+    /// 0. 00_MainMenu:          the living title screen, the save places and the opening film.
+    /// 1. 01_MountainSanctuary: the whole valley (see ValleyWorldBuilder), its people, voices, skills and side quests, and the short demo.
+    /// 2. 02_BossSanctum:       the summit with the song of the five voices, the Guardian of Silence and the ending.
     /// </summary>
     public static partial class ArpeggioSceneBuilder
     {
@@ -70,7 +69,7 @@ namespace Arpeggio.Editor
             BuildBossSanctumScene(slashMesh, crystalMesh, mats);
             ValleyMeshes.End();
 
-            // Register all 3 scenes in exact order, removing obsolete MainGame.unity / SampleScene.unity
+            // Register the three scenes in their order
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(MainMenuScenePath, true),
@@ -171,7 +170,9 @@ namespace Arpeggio.Editor
             BuildOriHud(canvasObj.transform, font);
             var mapUi = BuildOriWorldMap(canvasObj.transform, isBossScene: false);
 
-            gm.ConfigureSceneRefs(cat, gate, null, null, BuildCinema(null, mats), mapUi);
+            BuildVictoryOverlay(canvasObj.transform); // the last page of the short demo
+            _route = null; // the film locations are no part of the road
+            gm.ConfigureSceneRefs(cat, gate, null, null, BuildCinema(m => { LanternTown(1500f, m); SummitSet(1700f, m); }, mats), mapUi);
 
             EditorSceneManager.SaveScene(scene, MountainScenePath);
         }

@@ -158,18 +158,18 @@ namespace Arpeggio
             UpdateBattle(gm, peaceFactor);
             _lullaby = Mathf.MoveTowards(_lullaby, theme == null || RegionSeconds() >= Half ? 1f : 0f, Time.unscaledDeltaTime * 3f);
 
-            _baseLevel = Mathf.MoveTowards(_baseLevel, musicVolume * GameSettings.Music * 1.25f * BaseMix * peaceFactor, Time.deltaTime * 0.7f);
+            _baseLevel = Mathf.MoveTowards(_baseLevel, musicVolume * GameSettings.Music * 1.25f * BaseMix * peaceFactor, Time.unscaledDeltaTime * 0.7f);
             _baseSource.volume = Mathf.Min(1f, _baseLevel) * _lullaby * Behind(-1);
 
             for (int i = 0; i < 4; i++)
             {
                 float target = (_unlockedLayers[i] || _victoryPlayed) ? musicVolume * GameSettings.Music * 1.25f * LayerMix * peaceFactor * (_regionName != "" ? 1f : StemGain) : title ? musicVolume * GameSettings.Music * 1.25f * LayerMix * StemGain * 0.8f : 0f;
-                _layerLevels[i] = Mathf.MoveTowards(_layerLevels[i], target, Time.deltaTime * 0.8f);
+                _layerLevels[i] = Mathf.MoveTowards(_layerLevels[i], target, Time.unscaledDeltaTime * 0.8f);
                 _layerSources[i].volume = Mathf.Min(1f, _layerLevels[i] * Behind(i)) * _lullaby;
             }
 
             float targetBossVol = (_bossDefeated || _victoryPlayed || _duelHushed) ? 0f : musicVolume * GameSettings.Music * 1.25f * DuelMix * Mathf.InverseLerp(0.35f, 1f, bossTension);
-            _duelSource.volume = Mathf.MoveTowards(_duelSource.volume, targetBossVol, Time.deltaTime * 1.1f);
+            _duelSource.volume = Mathf.MoveTowards(_duelSource.volume, targetBossVol, Time.unscaledDeltaTime * 1.1f);
         }
 
         // --- One theme per region. Two sources, so that one can leave while the next comes in.
@@ -522,6 +522,17 @@ namespace Arpeggio
         public void PlayRaiderSwing(int kind) => Sfx("raider_" + kind, 0.90f, 0.05f);
         public void PlayBow() => Sfx("bow", 0.95f, 0.03f);
         public void PlayArrowHit() => Sfx("arrow_hit", 0.60f, 0.06f);
+        public void PlayRoar(float level = 1f) => Sfx("roar", 1.2f * level, 0.05f);
+        /// <summary>One hole of the great flute, tried before the song.</summary>
+        public void PlayFlute(int hole) => Sfx("fue_" + hole, 0.85f, 0f);
+        public void PlaySnap() => Sfx("snap", 1f, 0.06f);
+        /// <summary>The great drum of the caves, higher with every beat.</summary>
+        public void PlayTaiko(int beat, float level) => Sfx("taiko_" + Mathf.Clamp(beat, 0, 2), 1.2f * level);
+        public void PlayRumble(float level) => Sfx("rumble", Mathf.Lerp(0.35f, 1f, level), 0.06f);
+        public void PlayLever() => Sfx("lever", 1f);
+        /// <summary>A board of the singing bridge.</summary>
+        public void PlayBoard(int i) => Sfx("board_" + Mathf.Clamp(i, 0, 4), 0.95f);
+        public void PlaySplinter() => Sfx("splinter", 1.2f, 0.03f);
         public void PlaySlam() => Sfx("slam", 1.15f, 0.03f);
         public void PlayShieldClang() => Sfx("block_" + Next(3), 0.90f, 0.01f);
         public void PlayGuardBreak() => Sfx("break", 1.2f);

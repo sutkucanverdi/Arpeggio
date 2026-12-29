@@ -289,16 +289,21 @@ namespace Arpeggio.Editor
             return pen;
         });
 
-        public static (Mesh wood, Mesh leaves) Bamboo(int seed, float height)
+        public const int Stalks = 7;
+        /// <summary>Where the stalks of a clump leave the ground, before it is scaled.</summary>
+        public static readonly Dictionary<int, Vector3[]> BambooRoots = new Dictionary<int, Vector3[]>();
+
+        /// <summary>keep: one bit for every stalk that is there. deep: stalks whose foot goes four metres further down.</summary>
+        public static (Mesh wood, Mesh leaves) Bamboo(int seed, float height, int keep = 127, int deep = 0)
         {
-            string id = $"Bamboo_{seed}";
+            string id = $"Bamboo_{seed}" + (keep == 127 && deep == 0 ? "" : $"_{keep:X2}_{deep:X2}"); if (!BambooRoots.TryGetValue(seed, out var roots)) BambooRoots[seed] = roots = new Vector3[Stalks];
             if (Cache.ContainsKey(id + "_wood")) return (Cache[id + "_wood"], Cache[id + "_leaves"]);
             var g = new System.Random(seed * 101 + 5); var wood = new MeshPen(); var leaf = new MeshPen();
-            int stalks = 7;
+            const int stalks = Stalks;
             for (int s = 0; s < stalks; s++)
             {
                 float h = height * R(g, 0.72f, 1.1f), r = R(g, 0.10f, 0.17f), lean = R(g, -1f, 1f) * height * 0.10f;
-                Vector3 root = new Vector3((s - (stalks - 1) * 0.5f) * 0.78f + R(g, -.3f, .3f), -0.5f, R(g, -1.2f, 1.2f));
+                Vector3 root = new Vector3((s - (stalks - 1) * 0.5f) * 0.78f + R(g, -.3f, .3f), -0.5f, R(g, -1.2f, 1.2f)); roots[s] = root; bool here = (keep >> s & 1) == 1;
                 Color c0 = Color.Lerp(Rgb(0.30f, 0.42f, 0.20f), Rgb(0.52f, 0.62f, 0.28f), R(g, 0f, 1f));
                 const int nodes = 13;
                 var path = new List<Vector3>(); var rad = new List<float>(); var col = new List<Color>();
@@ -311,14 +316,14 @@ namespace Arpeggio.Editor
                     path.Add(P(Mathf.Lerp(a, b, 0.07f))); rad.Add(r * taper * 0.95f); col.Add(c0 * 0.72f);
                     path.Add(P(Mathf.Lerp(a, b, 0.93f))); rad.Add(r * taper * 0.92f); col.Add(c0 * 1.08f);
                 }
-                int cnt = path.Count;
-                wood.Tube(path, t => rad[Mathf.Clamp(Mathf.RoundToInt(t * (cnt - 1)), 0, cnt - 1)], 7, t => col[Mathf.Clamp(Mathf.RoundToInt(t * (cnt - 1)), 0, cnt - 1)], false);
+                int cnt = path.Count; if (here && (deep >> s & 1) == 1) { wood.Ink(c0 * 0.72f); wood.Rod(root + Vector3.down * 4f, root, r * 1.25f, r * 1.18f, 7); }
+                if (here) wood.Tube(path, t => rad[Mathf.Clamp(Mathf.RoundToInt(t * (cnt - 1)), 0, cnt - 1)], 7, t => col[Mathf.Clamp(Mathf.RoundToInt(t * (cnt - 1)), 0, cnt - 1)], false);
                 for (int k = 0; k < 7; k++)
                 {
                     float t = R(g, 0.60f, 1f), size = R(g, 1.3f, 2.2f), sd = g.Next(2) == 0 ? 1f : -1f;
                     Vector3 p = P(t) + new Vector3(sd * size * 0.42f, R(g, -0.4f, 0.15f), R(g, -0.4f, 0.4f));
                     Color cc = MeshPen.Mix(Rgb(0.26f, 0.44f, 0.26f), Rgb(0.74f, 0.88f, 0.44f), (t - 0.5f) * 1.6f + R(g, -.25f, .25f));
-                    leaf.Card(p, size * sd, size * 0.8f, Quaternion.Euler(R(g, -15f, 15f), R(g, -30f, 30f), sd * R(g, -34f, -4f)), new Vector3(sd * 0.3f, 0.9f, -0.35f), cc * 0.85f, cc, 0.9f, 1f);
+                    float tilt = R(g, -15f, 15f), turn = R(g, -30f, 30f), hang = R(g, -34f, -4f); if (here) leaf.Card(p, size * sd, size * 0.8f, Quaternion.Euler(tilt, turn, sd * hang), new Vector3(sd * 0.3f, 0.9f, -0.35f), cc * 0.85f, cc, 0.9f, 1f);
                 }
             }
             return (Keep(wood.Build(id + "_wood")), Keep(leaf.Build(id + "_leaves")));
@@ -382,7 +387,7 @@ namespace Arpeggio.Editor
                 for (int i = 0; i < cols; i++)
                 for (int k = 0; k < rows; k++) { int a = start + i * (rows + 1) + k; pen.Quad(a, a + 1, a + rows + 2, a + rows + 1); }
                 // Eave board and rafters
-                pen.Ink(DarkWood);
+                pen.Ink(DarkWood).Wood();
                 Vector3 e0 = P(-half, 1f, side), e1 = P(half, 1f, side), em = P(0f, 1f, side);
                 var eave = new List<Vector3>(); for (int i = 0; i <= 14; i++) eave.Add(P(Mathf.Lerp(-half, half, i / 14f), 1f, side) + Vector3.down * 0.07f);
                 pen.Tube(eave, _ => 0.10f, 6);
@@ -390,11 +395,11 @@ namespace Arpeggio.Editor
             }
             if (closed) for (int side = -1; side <= 1; side += 2) // seen from its ends too: an underside, boards on the rims and a plastered gable
             {
-                Vector3 In(float x, float s, float down) => P(x, s, side) + Vector3.down * down; pen.Ink(DarkWood * 1.25f);
+                Vector3 In(float x, float s, float down) => P(x, s, side) + Vector3.down * down; pen.Ink(DarkWood * 1.25f).Wood();
                 for (int i = 0; i < 12; i++) for (int k = 0; k < rows; k++) { float a = Mathf.Lerp(-half, half, i / 12f), b = Mathf.Lerp(-half, half, (i + 1) / 12f), s = k / (float)rows, t = (k + 1f) / rows; pen.Face(In(a, s, 0.10f), In(b, s, 0.10f), In(b, t, 0.10f), In(a, t, 0.10f), new Vector3(0f, -0.8f, -side * 0.6f).normalized); }
                 foreach (float sx in new[] { -1f, 1f })
                 {
-                    var rim = new List<Vector3>(); for (int k = 0; k <= rows; k++) rim.Add(In(sx * half, k / (float)rows, 0.05f)); pen.Ink(DarkWood); pen.Tube(rim, _ => 0.13f, 8); pen.Ink(Plaster); float gx = sx * (half - 0.42f);
+                    var rim = new List<Vector3>(); for (int k = 0; k <= rows; k++) rim.Add(In(sx * half, k / (float)rows, 0.05f)); pen.Ink(DarkWood).Wood(); pen.Tube(rim, _ => 0.13f, 8); pen.Ink(Plaster); float gx = sx * (half - 0.42f);
                     for (int k = 0; k < rows; k++) { float s = k / (float)rows, t = (k + 1f) / rows; Vector3 a = In(gx, s, 0.08f), b = In(gx, t, 0.08f); if (Mathf.Abs(b.z) > 1.15f) break; var c = new Vector3(gx, -drop - 0.12f, b.z); var d = new Vector3(gx, -drop - 0.12f, a.z); pen.Face(a, b, c, d, Vector3.right * sx); }
                     pen.Face(In(gx, 0f, 0.08f), new Vector3(gx, -0.08f, 0f), new Vector3(gx, -drop - 0.12f, 0f), new Vector3(gx, -drop - 0.12f, side * 0.42f), Vector3.right * sx);
                 }
@@ -422,7 +427,7 @@ namespace Arpeggio.Editor
             pen.Ink(Plaster); // gable triangles
             foreach (float sx in new[] { -1f, 1f }) pen.Box(new Vector3(sx * (wallW * 0.5f - 0.1f), -1.36f, 0f), new Vector3(0.2f, 0.7f, 2.2f));
             float zf = -wallZ + 0.2f;
-            pen.Ink(DarkWood);
+            pen.Ink(DarkWood).Wood();
             for (float x = -wallW * 0.5f; x <= wallW * 0.5f + 0.01f; x += wallW / Mathf.Round(wallW / 2.4f)) pen.Box(new Vector3(x, (wallTop - height) * 0.5f, zf - 0.04f), new Vector3(0.22f, height + wallTop, 0.22f), 0.03f);
             for (float y = wallTop - 0.15f; y > -height; y -= 2.9f) pen.Box(new Vector3(0f, y, zf - 0.05f), new Vector3(wallW + 0.2f, 0.20f, 0.24f), 0.03f);
             int bays = Mathf.RoundToInt(wallW / 2.4f); float bay = wallW / bays;
@@ -432,10 +437,10 @@ namespace Arpeggio.Editor
                 float x = -wallW * 0.5f + (b + 0.5f) * bay; bool lit = g.NextDouble() < 0.72;
                 pen.Ink(lit ? Paper : Rgb(0.40f, 0.36f, 0.44f), lit ? 0.42f : 0f);
                 pen.Box(new Vector3(x, y, zf), new Vector3(bay - 0.55f, 1.75f, 0.10f));
-                pen.Ink(DarkWood * 1.2f);
+                pen.Ink(DarkWood * 1.2f).Wood();
                 for (int k = -1; k <= 1; k++) pen.Box(new Vector3(x + k * (bay - 0.55f) * 0.25f, y, zf - 0.08f), new Vector3(0.05f, 1.75f, 0.05f));
                 for (int k = -1; k <= 1; k++) pen.Box(new Vector3(x, y + k * 0.46f, zf - 0.08f), new Vector3(bay - 0.55f, 0.05f, 0.05f));
-                if (b % 2 == 0) { pen.Ink(Wood); pen.Box(new Vector3(x, y - 1.05f, zf - 0.35f), new Vector3(bay - 0.2f, 0.10f, 0.7f), 0.02f); pen.Box(new Vector3(x, y - 0.62f, zf - 0.66f), new Vector3(bay - 0.2f, 0.07f, 0.07f)); }
+                if (b % 2 == 0) { pen.Ink(Wood).Wood(); pen.Box(new Vector3(x, y - 1.05f, zf - 0.35f), new Vector3(bay - 0.2f, 0.10f, 0.7f), 0.02f); pen.Box(new Vector3(x, y - 0.62f, zf - 0.66f), new Vector3(bay - 0.2f, 0.07f, 0.07f)); }
             }
             foreach (float sx in new[] { -0.36f, 0.12f, 0.40f }) Lantern(pen, new Vector3(sx * width, -2.35f, -3.05f), 0.36f, Rgb(1f, 0.42f, 0.24f));
             return pen;
@@ -446,7 +451,7 @@ namespace Arpeggio.Editor
         {
             var keep = pen.M;
             pen.M = keep * Matrix4x4.Translate(top + Vector3.down * r * 1.7f);
-            pen.Ink(DarkWood); pen.Rod(new Vector3(0f, r * 1.0f, 0f), new Vector3(0f, r * 1.7f, 0f), 0.025f, 0.025f, 5);
+            pen.Ink(DarkWood).Wood(); pen.Rod(new Vector3(0f, r * 1.0f, 0f), new Vector3(0f, r * 1.7f, 0f), 0.025f, 0.025f, 5);
             pen.Ellipsoid(Vector3.zero, new Vector3(r, r * 1.12f, r), 14, 12, d =>
             {
                 float rib = Mathf.Abs(Mathf.Sin(d.y * 14f)); Color k = Color.Lerp(c, Rgb(1f, 0.86f, 0.50f), (1f - Mathf.Abs(d.y)) * 0.28f) * Mathf.Lerp(0.8f, 1f, rib); k.a = 0.50f; return k;
@@ -463,7 +468,7 @@ namespace Arpeggio.Editor
             var pen = new MeshPen(); var g = new System.Random(seed); float sag = span * 0.09f;
             Vector3 P(float t) => new Vector3((t - 0.5f) * span, -4f * sag * t * (1f - t), 0f);
             var path = new List<Vector3>(); for (int i = 0; i <= 24; i++) path.Add(P(i / 24f));
-            pen.Ink(DarkWood); pen.Tube(path, _ => 0.025f, 5);
+            pen.Ink(DarkWood).Wood(); pen.Tube(path, _ => 0.025f, 5);
             Color[] cs = { Rgb(1f, 0.44f, 0.26f), Rgb(1f, 0.68f, 0.30f), Rgb(1f, 0.52f, 0.50f), Rgb(0.98f, 0.82f, 0.56f) };
             for (int i = 0; i < count; i++) Lantern(pen, P((i + 0.5f) / count), R(g, 0.26f, 0.38f), cs[g.Next(cs.Length)]);
             return pen;
@@ -471,7 +476,7 @@ namespace Arpeggio.Editor
 
         public static Mesh Post(float h) => Get($"Post_{h:F0}", () =>
         {
-            var pen = new MeshPen(); pen.Ink(Rgb(0.62f, 0.20f, 0.18f)); pen.Rod(new Vector3(0f, -1f, 0f), new Vector3(0f, h, 0f), 0.16f, 0.12f, 10);
+            var pen = new MeshPen(); pen.Ink(Rgb(0.62f, 0.20f, 0.18f)).Lacquer(); pen.Rod(new Vector3(0f, -1f, 0f), new Vector3(0f, h, 0f), 0.16f, 0.12f, 10);
             pen.Ink(Rgb(0.20f, 0.14f, 0.14f)); pen.Rod(new Vector3(0f, -1f, 0f), new Vector3(0f, 0.7f, 0f), 0.20f, 0.20f, 10); pen.Box(new Vector3(0f, h, 0f), new Vector3(0.42f, 0.14f, 0.42f), 0.03f);
             return pen;
         });
@@ -479,13 +484,13 @@ namespace Arpeggio.Editor
         public static Mesh Pagoda(int tiers) => Get($"Pagoda_{tiers}", () =>
         {
             var pen = new MeshPen(); float y = 0f, w = 3.3f;
-            pen.Ink(Rgb(0.52f, 0.48f, 0.52f)); pen.Box(new Vector3(0f, 0f, 0f), new Vector3(w * 2.5f, 1.2f, w * 2.5f), 0.1f); y = 0.6f;
+            pen.Ink(Rgb(0.52f, 0.48f, 0.52f)).Stone(); pen.Box(new Vector3(0f, 0f, 0f), new Vector3(w * 2.5f, 1.2f, w * 2.5f), 0.1f); y = 0.6f;
             for (int i = 0; i < tiers; i++)
             {
                 float h = 2.5f - i * 0.18f;
-                pen.Ink(Rgb(0.66f, 0.26f, 0.22f)); pen.Box(new Vector3(0f, y + h * 0.5f, 0f), new Vector3(w * 1.5f, h, w * 1.5f), 0.05f);
+                pen.Ink(Rgb(0.66f, 0.26f, 0.22f)).Lacquer(); pen.Box(new Vector3(0f, y + h * 0.5f, 0f), new Vector3(w * 1.5f, h, w * 1.5f), 0.05f);
                 pen.Ink(Paper, 0.45f); pen.Box(new Vector3(0f, y + h * 0.48f, -w * 0.76f), new Vector3(w * 0.9f, h * 0.5f, 0.06f));
-                pen.Ink(DarkWood); foreach (float sx in new[] { -0.72f, -0.24f, 0.24f, 0.72f }) pen.Box(new Vector3(sx * w, y + h * 0.5f, -w * 0.78f), new Vector3(0.14f, h, 0.14f));
+                pen.Ink(DarkWood).Wood(); foreach (float sx in new[] { -0.72f, -0.24f, 0.24f, 0.72f }) pen.Box(new Vector3(sx * w, y + h * 0.5f, -w * 0.78f), new Vector3(0.14f, h, 0.14f));
                 y += h; float r = w * 1.85f;
                 var prof = new List<Vector2> { new Vector2(r * 0.98f, y - 0.62f) };
                 for (int k = 0; k <= 7; k++) { float s = k / 7f; prof.Add(new Vector2(Mathf.Lerp(r, w * 0.62f, s), y - 0.5f + 1.35f * Mathf.Pow(s, 1.7f))); }
@@ -498,46 +503,21 @@ namespace Arpeggio.Editor
             return pen;
         });
 
-        public static Mesh Torii => Get("Torii", () =>
-        {
-            var pen = new MeshPen(); Color red = Rgb(0.80f, 0.23f, 0.17f), black = Rgb(0.17f, 0.13f, 0.16f);
-            foreach (float s in new[] { -1f, 1f })
-            {
-                pen.Ink(red); pen.Rod(new Vector3(s * 3.0f, -0.6f, 0f), new Vector3(s * 2.72f, 6.3f, 0f), 0.36f, 0.30f, 14);
-                pen.Ink(black); pen.Rod(new Vector3(s * 3.0f, -0.6f, 0f), new Vector3(s * 2.97f, 0.7f, 0f), 0.44f, 0.42f, 14);
-            }
-            pen.Ink(red); pen.Box(new Vector3(0f, 5.0f, 0f), new Vector3(7.0f, 0.42f, 0.36f), 0.05f);
-            for (int layer = 0; layer < 2; layer++)
-            {
-                var beam = new List<Vector3>(); float half = 4.15f + layer * 0.35f;
-                for (int i = 0; i <= 12; i++) { float t = i / 6f - 1f; beam.Add(new Vector3(t * half, 6.45f + layer * 0.42f + 0.42f * t * t * t * t, 0f)); }
-                pen.Ink(layer == 0 ? red : black); pen.Tube(beam, _ => layer == 0 ? 0.27f : 0.24f, 8, null, true, layer == 0 ? 1.1f : 1.9f);
-            }
-            pen.Ink(black); pen.Box(new Vector3(0f, 5.72f, -0.1f), new Vector3(0.75f, 0.95f, 0.22f), 0.04f);
-            pen.Ink(Rgb(0.98f, 0.78f, 0.36f), 0.2f); pen.Box(new Vector3(0f, 5.72f, -0.24f), new Vector3(0.48f, 0.68f, 0.05f));
-            pen.Ink(Rgb(0.86f, 0.78f, 0.58f)); // straw rope
-            var rope = new List<Vector3>(); for (int i = 0; i <= 14; i++) { float t = i / 7f - 1f; rope.Add(new Vector3(t * 2.75f, 4.35f - 0.55f * (1f - t * t), -0.32f)); }
-            pen.Tube(rope, t => 0.10f + 0.05f * Mathf.Sin(t * Mathf.PI), 7);
-            pen.Ink(Rgb(0.98f, 0.96f, 0.92f), 0.08f);
-            foreach (float x in new[] { -1.5f, -0.5f, 0.5f, 1.5f }) { float yy = 4.35f - 0.55f * (1f - x * x / 7.5f); pen.Box(new Vector3(x, yy - 0.34f, -0.36f), new Vector3(0.24f, 0.34f, 0.02f)); pen.Box(new Vector3(x + 0.12f, yy - 0.64f, -0.36f), new Vector3(0.24f, 0.32f, 0.02f)); }
-            return pen;
-        });
-
         public static Mesh StoneLantern => Get("StoneLantern", () =>
         {
             var pen = new MeshPen(); Color st = Rgb(0.60f, 0.58f, 0.62f);
-            pen.Ink(st * 0.8f, 0f, 0.35f); pen.Lathe(new[] { new Vector2(0.62f, -0.4f), new Vector2(0.60f, 0.16f), new Vector2(0.42f, 0.26f), new Vector2(0.20f, 0.40f), new Vector2(0.17f, 1.05f), new Vector2(0.30f, 1.22f), new Vector2(0.52f, 1.30f), new Vector2(0.52f, 1.42f), new Vector2(0f, 1.42f) }, 6, true);
+            pen.Ink(st * 0.8f, 0f, 0.35f).Stone(); pen.Lathe(new[] { new Vector2(0.62f, -0.4f), new Vector2(0.60f, 0.16f), new Vector2(0.42f, 0.26f), new Vector2(0.20f, 0.40f), new Vector2(0.17f, 1.05f), new Vector2(0.30f, 1.22f), new Vector2(0.52f, 1.30f), new Vector2(0.52f, 1.42f), new Vector2(0f, 1.42f) }, 6, true);
             pen.Ink(Rgb(1f, 0.74f, 0.36f), 0.85f); pen.Box(new Vector3(0f, 1.68f, 0f), new Vector3(0.46f, 0.46f, 0.46f));
-            pen.Ink(st); foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f }) pen.Box(new Vector3(sx * 0.27f, 1.68f, sz * 0.27f), new Vector3(0.11f, 0.52f, 0.11f), 0.02f);
-            pen.Ink(st, 0f, 0.8f); pen.Lathe(new[] { new Vector2(0.62f, 1.90f), new Vector2(0.80f, 1.96f), new Vector2(0.50f, 2.16f), new Vector2(0.20f, 2.36f), new Vector2(0.12f, 2.40f), new Vector2(0.17f, 2.52f), new Vector2(0f, 2.74f) }, 6, true);
+            pen.Ink(st).Stone(); foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f }) pen.Box(new Vector3(sx * 0.27f, 1.68f, sz * 0.27f), new Vector3(0.11f, 0.52f, 0.11f), 0.02f);
+            pen.Ink(st, 0f, 0.8f).Stone(); pen.Lathe(new[] { new Vector2(0.62f, 1.90f), new Vector2(0.80f, 1.96f), new Vector2(0.50f, 2.16f), new Vector2(0.20f, 2.36f), new Vector2(0.12f, 2.40f), new Vector2(0.17f, 2.52f), new Vector2(0f, 2.74f) }, 6, true);
             return pen;
         });
 
         public static Mesh Pier(float len) => Get($"Pier_{len:F0}", () =>
         {
             var pen = new MeshPen(); var g = new System.Random(5);
-            for (float x = -len * 0.5f + 0.2f; x < len * 0.5f; x += 0.42f) { pen.Ink(Wood * R(g, 0.75f, 1.2f)); pen.Box(new Vector3(x, -0.09f + R(g, -0.015f, 0.015f), -0.1f), new Vector3(0.38f, 0.18f, 4.4f), 0.03f); }
-            pen.Ink(DarkWood); foreach (float z in new[] { -2.0f, 1.8f }) { pen.Box(new Vector3(0f, -0.30f, z), new Vector3(len, 0.24f, 0.24f)); for (float x = -len * 0.5f + 0.4f; x <= len * 0.5f; x += 2.6f) pen.Rod(new Vector3(x, -9f, z), new Vector3(x, z > 0f ? 0.75f : 0.18f, z), 0.17f, 0.15f, 8); }
+            for (float x = -len * 0.5f + 0.2f; x < len * 0.5f; x += 0.42f) { pen.Ink(Wood * R(g, 0.75f, 1.2f)).Wood(); pen.Box(new Vector3(x, -0.09f + R(g, -0.015f, 0.015f), -0.1f), new Vector3(0.38f, 0.18f, 4.4f), 0.03f); }
+            pen.Ink(DarkWood).Wood(); foreach (float z in new[] { -2.0f, 1.8f }) { pen.Box(new Vector3(0f, -0.30f, z), new Vector3(len, 0.24f, 0.24f)); for (float x = -len * 0.5f + 0.4f; x <= len * 0.5f; x += 2.6f) pen.Rod(new Vector3(x, -9f, z), new Vector3(x, z > 0f ? 0.75f : 0.18f, z), 0.17f, 0.15f, 8); }
             pen.Ink(Rgb(0.80f, 0.70f, 0.50f)); for (float x = -len * 0.5f + 0.4f; x < len * 0.5f - 2.5f; x += 2.6f) { var r = new List<Vector3>(); for (int i = 0; i <= 8; i++) { float t = i / 8f; r.Add(new Vector3(x + t * 2.6f, 0.62f - 1.1f * t * (1f - t), 1.8f)); } pen.Tube(r, _ => 0.04f, 5); }
             return pen;
         });
@@ -565,10 +545,10 @@ namespace Arpeggio.Editor
                 }
                 for (int i = 0; i < cols; i++) for (int k = 0; k < ring; k++) { int a = start + i * (ring + 1) + k; pen.Quad(a, a + 1, a + ring + 2, a + ring + 1); }
             }
-            foreach (float s in new[] { -1f, 1f }) { var rail = new List<Vector3>(); for (int i = 0; i <= 20; i++) rail.Add(Hull(Mathf.Lerp(-0.985f, 0.985f, i / 20f), s)); pen.Ink(DarkWood * 1.3f); pen.Tube(rail, _ => 0.07f, 6); }
+            foreach (float s in new[] { -1f, 1f }) { var rail = new List<Vector3>(); for (int i = 0; i <= 20; i++) rail.Add(Hull(Mathf.Lerp(-0.985f, 0.985f, i / 20f), s)); pen.Ink(DarkWood * 1.3f).Wood(); pen.Tube(rail, _ => 0.07f, 6); }
             var g = new System.Random(2); // deck
-            for (float x = -2.5f; x <= 2.51f; x += 0.40f) { pen.Ink(Wood * R(g, 0.95f, 1.35f)); pen.Box(new Vector3(x, -0.06f, 0f), new Vector3(0.37f, 0.10f, 2.35f * Mathf.Pow(1f - Mathf.Pow(Mathf.Abs(x) / 3.6f, 2.6f), 0.6f)), 0.02f); }
-            pen.Ink(DarkWood); pen.Tube(new[] { new Vector3(-2.6f, 0f, 0.75f), new Vector3(-2.65f, 1.6f, 0.75f), new Vector3(-2.35f, 2.5f, 0.75f), new Vector3(-1.75f, 2.75f, 0.75f) }, t => Mathf.Lerp(0.08f, 0.045f, t), 7);
+            for (float x = -2.5f; x <= 2.51f; x += 0.40f) { pen.Ink(Wood * R(g, 0.95f, 1.35f)).Wood(); pen.Box(new Vector3(x, -0.06f, 0f), new Vector3(0.37f, 0.10f, 2.35f * Mathf.Pow(1f - Mathf.Pow(Mathf.Abs(x) / 3.6f, 2.6f), 0.6f)), 0.02f); }
+            pen.Ink(DarkWood).Wood(); pen.Tube(new[] { new Vector3(-2.6f, 0f, 0.75f), new Vector3(-2.65f, 1.6f, 0.75f), new Vector3(-2.35f, 2.5f, 0.75f), new Vector3(-1.75f, 2.75f, 0.75f) }, t => Mathf.Lerp(0.08f, 0.045f, t), 7);
             Lantern(pen, new Vector3(-1.75f, 2.72f, 0.75f), 0.40f, Rgb(1f, 0.50f, 0.26f));
             Lantern(pen, new Vector3(3.15f, 0.85f, 0f), 0.22f, Rgb(1f, 0.72f, 0.36f));
             pen.Ink(Rgb(0.88f, 0.84f, 0.76f)); pen.Tube(new[] { new Vector3(1.9f, 0.10f, 0.9f), new Vector3(2.4f, 0.14f, 0.7f), new Vector3(2.5f, 0.15f, 0.3f), new Vector3(2.0f, 0.13f, 0.35f), new Vector3(1.95f, 0.18f, 0.75f) }, _ => 0.055f, 6);
@@ -784,7 +764,7 @@ namespace Arpeggio.Editor
         {
             var pen = new MeshPen(); pen.Ink(Rgb(0.70f, 0.22f, 0.18f)); // top beam at y = 1.45, posts go down
             foreach (float x in new[] { -1.75f, 1.75f }) pen.Rod(new Vector3(x * 1.12f, -drop - 1f, 0.9f), new Vector3(x, 1.5f, 0.9f), 0.17f, 0.14f, 10);
-            pen.Box(new Vector3(0f, 1.42f, 0.9f), new Vector3(4.4f, 0.24f, 0.24f), 0.04f); pen.Ink(DarkWood); pen.Box(new Vector3(0f, 1.32f, 0.45f), new Vector3(0.26f, 0.2f, 1.4f), 0.03f);
+            pen.Box(new Vector3(0f, 1.42f, 0.9f), new Vector3(4.4f, 0.24f, 0.24f), 0.04f); pen.Ink(DarkWood).Wood(); pen.Box(new Vector3(0f, 1.32f, 0.45f), new Vector3(0.26f, 0.2f, 1.4f), 0.03f);
             var keep = pen.M; pen.M = Matrix4x4.Translate(new Vector3(0f, 2.25f, 0.7f)); TiledRoof(pen, 5.0f, 1.7f, 0.85f, Rgb(0.26f, 0.40f, 0.44f), Rgb(0.15f, 0.24f, 0.28f)); pen.M = keep;
             return pen;
         });
@@ -800,7 +780,7 @@ namespace Arpeggio.Editor
                 pen.Ink(black); pen.Rod(new Vector3(0f, 0.3f, z), new Vector3(0f, 0.95f, z), 0.24f, 0.24f, 14); pen.Ink(Rgb(1f, 0.78f, 0.34f)); pen.Rod(new Vector3(0f, 4.78f, z), new Vector3(0f, 4.88f, z), 0.22f, 0.22f, 14);
                 pen.Ink(red); pen.Box(new Vector3(0f, 5.15f, z), new Vector3(1.9f, 0.22f, 0.24f), 0.04f);
             }
-            pen.Ink(red); pen.Box(new Vector3(0f, 5.0f, 0.15f), new Vector3(0.28f, 0.34f, 5.5f), 0.04f); pen.Ink(DarkWood); pen.Box(new Vector3(0f, 5.42f, 0.15f), new Vector3(0.24f, 0.26f, 5.9f), 0.04f);
+            pen.Ink(red); pen.Box(new Vector3(0f, 5.0f, 0.15f), new Vector3(0.28f, 0.34f, 5.5f), 0.04f); pen.Ink(DarkWood).Wood(); pen.Box(new Vector3(0f, 5.42f, 0.15f), new Vector3(0.24f, 0.26f, 5.9f), 0.04f);
             var keep = pen.M; pen.M = Matrix4x4.TRS(new Vector3(0f, 6.35f, 0.15f), Quaternion.Euler(0f, 90f, 0f), Vector3.one); TiledRoof(pen, 6.4f, 1.75f, 0.85f, Rgb(0.26f, 0.40f, 0.44f), Rgb(0.15f, 0.24f, 0.28f), true); pen.M = keep;
             return pen;
         });
@@ -867,26 +847,6 @@ namespace Arpeggio.Editor
         });
 
         public static Mesh Cushion => Get("Cushion", () => { var pen = new MeshPen(); pen.Ellipsoid(new Vector3(0f, 0.05f, 0f), new Vector3(1.15f, 0.20f, 0.95f), 26, 10, d => Mathf.Sin(d.x * 12f) * Mathf.Sin(d.z * 12f) > 0f ? Rgb(0.60f, 0.42f, 0.78f) : Rgb(0.76f, 0.58f, 0.90f), 0.5f); return pen; });
-
-        /// <summary>Hollow spirit: a cracked white mask in a torn shadow.</summary>
-        public static Mesh Spirit => Get("Spirit", () =>
-        {
-            var pen = new MeshPen(); var g = new System.Random(77); Color dark = Rgb(0.025f, 0.012f, 0.05f), edge = Rgb(0.09f, 0.04f, 0.17f);
-            pen.Ellipsoid(new Vector3(-0.5f, 0.1f, 0f), new Vector3(1.5f, 2.3f, 1.1f), 20, 14, d => Color.Lerp(dark, edge, Mathf.Clamp01(d.y)));
-            for (int k = 0; k < 26; k++)
-            {
-                float y = Mathf.Lerp(-2.6f, 2.9f, k / 25f), len = R(g, 3.4f, 9.5f), z = R(g, -0.8f, 0.8f), wv = R(g, 0f, 6f); var p = new List<Vector3>();
-                for (int i = 0; i <= 9; i++) { float t = i / 9f; p.Add(new Vector3(-0.7f - len * t, y * (1f + t * 0.35f) + Mathf.Sin(t * 5f + wv) * 0.55f * t, z)); }
-                for (int i = 0; i < p.Count; i++) p[i] += new Vector3(0f, 0f, Mathf.Sin(i * 0.9f + k) * 0.3f);
-                pen.Tube(p, t => 0.62f * Mathf.Pow(1f - t, 0.75f) * (0.8f + 0.2f * Mathf.Sin(t * 17f + wv)) + 0.01f, 7, t => Color.Lerp(edge, dark, t), false, 0.6f);
-            }
-            pen.Ink(Rgb(0.95f, 0.92f, 0.96f), 0.10f); pen.Ellipsoid(new Vector3(0.85f, 0.60f, -0.55f), new Vector3(0.66f, 1.18f, 0.62f), 20, 14);
-            Color eye = Rgb(0.92f, 0.26f, 0.95f); pen.Ink(Rgb(0.08f, 0.03f, 0.12f)); foreach (float x in new[] { 0.60f, 1.14f }) pen.Tube(new[] { new Vector3(x - 0.17f, x < 1f ? 0.98f : 0.70f, -1.02f), new Vector3(x, 0.80f, -1.12f), new Vector3(x + 0.17f, x < 1f ? 0.70f : 0.98f, -1.02f) }, _ => 0.15f, 8);
-            pen.Ink(eye, 1f); foreach (float x in new[] { 0.61f, 1.13f }) pen.Ellipsoid(new Vector3(x, 0.80f, -1.22f), new Vector3(0.13f, 0.09f, 0.09f), 9, 7);
-            pen.Ink(Rgb(0.74f, 0.20f, 0.30f), 0.15f); foreach (float x in new[] { 0.60f, 1.14f }) pen.Tube(new[] { new Vector3(x, 0.60f, -1.10f), new Vector3(x + 0.02f, 0.02f, -1.02f) }, t => 0.05f * (1f - t) + 0.01f, 6);
-            pen.Ink(Rgb(0.08f, 0.03f, 0.12f)); pen.Tube(new[] { new Vector3(0.62f, 0.10f, -1.06f), new Vector3(0.78f, -0.04f, -1.10f), new Vector3(0.88f, 0.08f, -1.12f), new Vector3(1.00f, -0.04f, -1.10f), new Vector3(1.14f, 0.12f, -1.05f) }, _ => 0.035f, 6);
-            return pen;
-        });
 
         public static Mesh Cloud(int seed) => Get($"Cloud_{seed}", () =>
         {

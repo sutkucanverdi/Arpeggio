@@ -84,14 +84,19 @@ namespace Arpeggio.Editor
         }
 
         // ==================== LOCATIONS ====================
-        private static void FourTowns(float x, Dictionary<string, Material> mats)
+        /// <summary>Lantern town: Ponta and the flute.</summary>
+        private static void LanternTown(float x, Dictionary<string, Material> mats)
         {
-            // Lantern town: Ponta and the flute
             FilmSet("koi", x, 1, C(0.78f, 0.70f, 0.98f), true, SanctuaryZone.KoiLanterns, mats); const SanctuaryZone K = SanctuaryZone.KoiLanterns;
             Water(-43f, 45f, -0.9f); Land(K, false, 0f, P(-7f, 0f), P(0f, 0.1f), P(6f, 0.05f)); StoneLamp(K, 1.9f, 0.1f, 1.3f); LanternRow(-9f, 7f, 4.4f, 4.9f, 4.5f, 8, 1, false); Tree(_looks[K], -4.8f, 0.1f, 3.4f, 2, 0.8f, 10f);
             foreach (var (hx, hz, st) in new[] { (7f, 13f, 1), (-9f, 17f, 0), (18f, 19f, 2) }) { Place(ValleyMeshes.House(12f, 7f, st), _vm["Prop"], new Vector3(hx, 4.2f, hz), hx, 1f); Lamp(new Vector3(hx, 1.6f, hz - 4.5f), C(1f, 0.56f, 0.30f), 9f, 5f); }
             foreach (var (bx, bz) in new[] { (8f, 5f), (-1f, 10f) }) Place(ValleyMeshes.Boat, _vm["Prop"], new Vector3(bx, -0.1f, bz), bx * 9f).AddComponent<SwayingBoat>().Scenery().Configure(0.4f, 0.10f, 0.5f, bx);
             var ponta = Actor("Player", CharacterFactory.Cast.LanternMaker, new Vector3(0f, 0.1f, 0f), 196f); GiveFlute(ponta); ponta.act = CharacterMotion.Act.Flute; VoiceGlyph("Voice", new Vector3(-0.7f, 2.3f, 0f));
+        }
+
+        private static void FourTowns(float x, Dictionary<string, Material> mats)
+        {
+            LanternTown(x, mats);
 
             // Waterfall temple: Kame and the viola
             FilmSet("temple", x + 100f, 2, C(1f, 1f, 1f), false, SanctuaryZone.WaterfallTemple, mats); const SanctuaryZone W = SanctuaryZone.WaterfallTemple;

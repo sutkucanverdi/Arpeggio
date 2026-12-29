@@ -89,6 +89,10 @@ namespace Arpeggio
         public void Focus(Vector3 middle, float back = 10.2f) { _focus = middle; _back = back; }
         public void Release() => _focus = null;
 
+        private Vector3 _vista; private float _vistaBack, _vistaUntil = -9f;
+        /// <summary>Shows what a deed has changed: for a moment the picture opens to the whole place, and the cat stays free to move.</summary>
+        public void Vista(Vector3 middle, float back, float seconds) { _vista = middle; _vistaBack = back; _vistaUntil = Mathf.Max(_vistaUntil, Time.time + seconds); }
+
         // On a stage the camera stands still, wherever the stage wants it.
         private Vector3? _pose; private Quaternion _poseTurn;
         public void Hold(Vector3 at, Quaternion turn) { _pose = at; _poseTurn = turn; }
@@ -107,10 +111,10 @@ namespace Arpeggio
             if (target == null) return; if (_pose.HasValue) { StandStill(); return; }
 
             float dir = _cat != null ? _cat.FacingSign : 1f;
-            _curLookAhead = Mathf.Lerp(_curLookAhead, dir * lookAheadX, Time.deltaTime * 4.2f);
+            bool hunted = SpiritChaser.Hunting; _curLookAhead = Mathf.Lerp(_curLookAhead, hunted ? -1.4f : dir * lookAheadX, Time.deltaTime * (hunted ? 2.6f : 4.2f)); // what is behind the cat matters more now
 
             // Subtle zoom-out during boss fight for full arena readability
-            float extraZ = _cat != null && _cat.IsCarried ? -5.5f : 0f;
+            float extraZ = _cat != null && _cat.IsCarried ? -5.5f : hunted ? -4.6f : 0f;
 
             // Look where the cat is going when it climbs or falls, and keep up with long drops.
             float vy = _cat != null ? _cat.VerticalVelocity : 0f, fall = Mathf.InverseLerp(-9f, -24f, vy); bool holds = _cat != null && _cat.IsClimbing;
@@ -120,8 +124,9 @@ namespace Arpeggio
                 target.position.y + baseOffset.y + _lookY,
                 baseOffset.z + extraZ);
 
+            bool vista = !_focus.HasValue && Time.time < _vistaUntil; if (vista) desired = new Vector3(_vista.x, _vista.y + 3.1f, -_vistaBack);
             if (_focus.HasValue) desired = new Vector3(_focus.Value.x, _focus.Value.y + 3.1f, -_back);
-            float newX = Mathf.SmoothDamp(transform.position.x, desired.x, ref _velocity.x, _focus.HasValue ? 0.45f : smoothTimeX);
+            float newX = Mathf.SmoothDamp(transform.position.x, desired.x, ref _velocity.x, _focus.HasValue || vista ? 0.45f : smoothTimeX);
             float newY = Mathf.SmoothDamp(transform.position.y, desired.y, ref _velocity.y, _focus.HasValue ? smoothTimeY : Mathf.Lerp(smoothTimeY, 0.10f, fall));
             float newZ = Mathf.SmoothDamp(transform.position.z, desired.z, ref _velocity.z, 0.4f);
 

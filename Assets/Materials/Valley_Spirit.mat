@@ -31,7 +31,7 @@ Material:
     - _Strata: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _MossColor: {r: 0, g: 0, b: 0, a: 1}
+    - _MossColor: {r: 0.13, g: 0.03, b: 0.2, a: 1}
     - _RimColor: {r: 1, g: 0.86, b: 0.8399999, a: 1}
     - _ShadowTint: {r: 0.41999996, g: 0.39999998, b: 0.62, a: 1}
   m_BuildTextureStacks: []

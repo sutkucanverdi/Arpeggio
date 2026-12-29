@@ -188,6 +188,26 @@ def build():
     save("slam", mix(1.7, (taiko(46, 1.4, 330, 1.2, .9), 0, 1), (debris(1.0, 331, 60, 300, 2600), .01, .42), (band(noise(.4, 332), 80, 480) * env(.4, .002, .09) * 2.5, 0, .45), (steel(D, .6, 333, .5, .15), 0, .14)), .22, True, .92, low=32)
     save("bow", mix(.7, (koto(D, .5, 340, .75, .3, .985), 0, .75), (sweep_noise(.28, 341, 700, 3600, 1800, 1.5, .25) * env(.28, .004, .07) * .6, .005, .75), (wood[:2000], 0, .18)), .12, tail=.3, peak=.62)
     save("arrow_hit", mix(.4, (taiko(170, .18, 350, .25, .9), 0, .8), (band(noise(.05, 351), 900, 4200) * env(.05, .0006, .009), 0, .45)), .10, tail=.2, peak=.52)
+    # ---- the hollow dragon: a throat of rubbing low tones, shaped by three openings, over a chest like a big drum
+    def roar(sec, seed):
+        r = rng(seed); t = T(sec); n = len(t); wob = np.interp(t, np.linspace(0, sec, 40), r.uniform(-1, 1, 40)); f = np.interp(t, [0, .18, .7, sec], [52, 88, 70, 34]) * (1 + .05 * wob); ph = 2 * np.pi * np.cumsum(f) / SR
+        voice = sum(np.sin(k * ph + r.uniform(0, 6)) / k ** .7 for k in range(1, 26)); rough = .55 + .45 * np.sin(2 * np.pi * np.cumsum(23 + 6 * wob) / SR) ** 2; voice = voice * rough + .9 * noise(sec, seed + 1)[:n] * rough
+        open_ = np.interp(t, [0, .2, .8, sec], [.3, 1, .8, .2]); y = band(voice, 150, 420) * 1.0 + band(voice, 480, 900) * .8 * open_ + band(voice, 1100, 2100) * .5 * open_ ** 2 + band(voice, 40, 140) * 1.2
+        return y / np.abs(y).max() * np.interp(t, [0, .10, .55, sec * .8, sec], [0, 1, .85, .30, 0])
+    save("roar", mix(2.4, (np.tanh(roar(2.1, 500) * 2.2), 0, .95), (roar(1.9, 503), .05, .5), (taiko(41, 1.4, 505, 1.3, .1), .02, .7), (sweep_noise(1.6, 506, 300, 900, 200, 1.0, .3) * env(1.6, .12, .5), 0, .35)), .30, True, .92, low=30)
+    clack = np.sin(2 * np.pi * 820 * T(.09)) * env(.09, .0004, .012) + .6 * np.sin(2 * np.pi * 1510 * T(.09)) * env(.09, .0004, .008)
+    save("snap", mix(.6, (clack, 0, .9), (clack, .016, .6), (taiko(120, .3, 510, .4, 1.0), 0, .9), (band(noise(.08, 511), 700, 3800) * env(.08, .0005, .012), 0, .7)), .14, tail=.3, peak=.72)
+    # ---- stakes that break: many short cracks of dry wood, one gust, one drum
+    r = rng(520); cracks = [(np.sin(2 * np.pi * h * T(.10)) * env(.10, .0004, d) + .5 * band(noise(.10, 530 + i), 500, 3500) * env(.10, .0004, d * .7), at, g) for i, (h, d, at, g) in enumerate(zip(r.uniform(260, 1100, 22), r.uniform(.006, .022, 22), np.sort(r.beta(1.1, 3.2, 22)) * .8, r.uniform(.3, .9, 22)))]
+    save("splinter", mix(1.8, (taiko(66, 1.0, 521, 1, .8), 0, 1), *cracks, (sweep_noise(.5, 522, 500, 3200, 900, 1.2, .25) * env(.5, .02, .14), 0, .8), (debris(1.1, 523, 40, 250, 1500), .12, .40)), .22, True, .90, low=36)
+    # ---- the great drum of the caves, the wheel of wood under it, a lever with its rope, and the five sounding boards of the bridge
+    for i, f in enumerate([55, 65.4, 82.4]): save(f"taiko_{i}", mix(2.2, (taiko(f, 1.7, 540 + i, 1.35, .75), 0, 1), (taiko(f * 2, .6, 545 + i, .7, .3), .003, .30), (band(noise(.05, 548 + i), 900, 4200) * env(.05, .0005, .008), 0, .30)), .34, True, .92, low=32)
+    r = rng(560); t = T(1.0); knocks = [(taiko(r.uniform(60, 96), .22, 561 + i, .35, .25), .085 * i + r.uniform(0, .03), r.uniform(.35, .9)) for i in range(10)]; low = band(noise(1.0, 575), 45, 240) * 4 * np.sin(np.pi * t) ** .7; grit = band(noise(1.0, 576), 300, 1300) * np.sin(np.pi * t) * (.4 + .6 * np.abs(np.sin(2 * np.pi * 5.5 * t)))
+    save("rumble", mix(1.2, (low / np.abs(low).max(), 0, .8), (grit / np.abs(grit).max(), 0, .16), *knocks), .16, tail=.3, peak=.60, low=36)
+    clicks = [(np.sin(2 * np.pi * h * T(.05)) * env(.05, .0004, .007) + .4 * band(noise(.05, 580 + i), 900, 5000) * env(.05, .0004, .006), .045 * i + .002 * i * i, .55) for i, h in enumerate(np.linspace(620, 980, 9))]
+    save("lever", mix(1.6, *clicks, (taiko(88, .5, 590, .7, 1.0), .42, 1), (sweep_noise(.9, 591, 250, 900, 400, 1.2, .4) * env(.9, .05, .30), .40, .6)), .22, tail=.5, peak=.74)
+    for i, f in enumerate(SCALE):
+        t = T(1.1); bar = sum(g * np.sin(2 * np.pi * f * 2 * m * t) * np.exp(-t / d) for m, g, d in [(1, 1, .26), (3.93, .34, .07), (9.2, .12, .025)]) * np.clip(t / .0015, 0, 1); save(f"board_{i}", mix(1.3, (bar, 0, .9), (taiko(140 + 12 * i, .16, 595 + i, .25, .8), 0, .35)), .24, tail=.45, peak=.66)
     # ---- the cat is hurt: a muffled drum and two strings that rub against each other
     save("hurt", mix(1.0, (taiko(70, .7, 360, .7, .4), 0, 1), (koto(E, .8, 361, .30, .2, .992), .004, .34), (koto(E * 1.0595, .8, 362, .30, .2, .992), .010, .30), (band(noise(.12, 363), 400, 2400) * env(.12, .001, .024), 0, .24)), .16, peak=.80)
     # ---- small rewards

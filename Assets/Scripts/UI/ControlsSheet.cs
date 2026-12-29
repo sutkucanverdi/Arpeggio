@@ -29,7 +29,7 @@ namespace Arpeggio
             for (int i = 0; i < 7; i++) { Row(left[i].k, left[i].t, -460f, 186f - i * 64f); Row(right[i].k, right[i].t, 330f, 186f - i * 64f); }
             // The last line needs more room.
             var five = _all.GetComponentsInChildren<KeyLine>(); foreach (var k in five) if (k.Width > 200f) ((RectTransform)k.transform).anchoredPosition += Vector2.left * 60f;
-            UiKit.Box("PadNote", _all, Mid, new Vector2(0f, -276f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set("Mouse buttons also slash and shoot. An Xbox controller works too: just pick it up.", 23, UiKit.Soft);
+            UiKit.Box("PadNote", _all, Mid, new Vector2(0f, -276f), Vector2.zero).gameObject.AddComponent<KeyLine>().Set("Every key can be changed in the Settings. An Xbox controller works too: just pick it up.", 23, UiKit.Soft);
         }
 
         private void Controller()

@@ -31,7 +31,7 @@ namespace Arpeggio
             float dt = Time.deltaTime; Vector3 p = cat.transform.position;
             if (!ArpeggioSession.HasFlag(Climbed))
             {
-                if (cat.IsClimbing && GameInput.Climb > 0.5f && (_hold += dt) > 0.45f) ArpeggioSession.SetFlag(Climbed); else if (cat.IsClimbing || Near(p) != null) return "W|LS";
+                if (cat.IsClimbing && GameInput.Climb > 0.5f && (_hold += dt) > 0.45f) ArpeggioSession.SetFlag(Climbed); else if (cat.IsClimbing || Near(p) != null) return "W";
             }
             _fall = cat.InWind && !cat.IsGliding && !cat.IsClimbing ? _fall + dt : 0f; if (_fall > 0.25f) return "F"; // the wind waits for the hat
             if (cat.FallWillHurt && ArpeggioSession.Count(SamuraiCatController.SavedCount) < 5) return "F";

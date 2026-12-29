@@ -52,14 +52,6 @@ namespace Arpeggio.Editor
             return pen;
         });
 
-        /// <summary>A plate of frozen sound: thin crystal with rings in it.</summary>
-        public static Mesh EchoSlab => Get("EchoSlab", () =>
-        {
-            var pen = new MeshPen(); Color a = Rgb(0.30f, 0.46f, 0.92f), b = Rgb(0.76f, 0.90f, 1f); pen.M = Matrix4x4.Scale(new Vector3(1.75f, 1f, 1.5f));
-            pen.Lathe(new[] { new Vector2(0f, -0.95f), new Vector2(0.55f, -0.50f), new Vector2(0.95f, -0.16f), new Vector2(1f, -0.04f), new Vector2(0.94f, 0f), new Vector2(0f, 0f) }, 7, true, y => { var c = Color.Lerp(a, b, (y + 0.9f) / 0.9f); c.a = 0.30f; return c; });
-            for (int r = 1; r <= 3; r++) { pen.Ink(Rgb(0.90f, 0.98f, 1f), 0.8f); float q = r * 0.26f; pen.Lathe(new[] { new Vector2(q - 0.02f, 0f), new Vector2(q, 0.02f), new Vector2(q + 0.02f, 0f) }, 28); } return pen;
-        });
-
         public static Mesh EchoCluster(int seed) => Get($"EchoCluster_{seed}", () =>
         {
             var pen = new MeshPen(); var g = new System.Random(seed + 60); Color a = seed % 2 == 0 ? Rgb(0.18f, 0.30f, 0.78f) : Rgb(0.46f, 0.24f, 0.74f), b = seed % 2 == 0 ? Rgb(0.60f, 0.90f, 1f) : Rgb(0.90f, 0.72f, 1f);

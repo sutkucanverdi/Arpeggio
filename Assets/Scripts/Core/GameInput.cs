@@ -54,7 +54,7 @@ namespace Arpeggio
                 Vector2 d = p.dpad.ReadValue(); if (d.sqrMagnitude < 0.2f) { d = p.leftStick.ReadValue(); if (d.magnitude < (_held == Vector2Int.zero ? 0.55f : 0.38f)) d = Vector2.zero; }
                 if (d != Vector2.zero) dir = Mathf.Abs(d.x) > Mathf.Abs(d.y) ? new Vector2Int(d.x > 0f ? 1 : -1, 0) : new Vector2Int(0, d.y > 0f ? 1 : -1);
             }
-            _nav = Vector2Int.zero;
+            _nav = Vector2Int.zero; if (KeyBinds.Quiet) { _held = dir; _repeat = 0.42f; dir = _held; }
             if (dir != _held) { _held = dir; _nav = dir; _repeat = 0.42f; }
             else if (dir != Vector2Int.zero && (_repeat -= dt) <= 0f) { _nav = dir; _repeat = 0.13f; }
 
@@ -67,8 +67,10 @@ namespace Arpeggio
             || p.leftStick.ReadValue().sqrMagnitude > 0.16f || p.rightStick.ReadValue().sqrMagnitude > 0.16f;
 
         // ==================== SMALL HELPERS ====================
-        private static bool Down(ButtonControl b) => b != null && b.wasPressedThisFrame;
-        private static bool Held(ButtonControl b) => b != null && b.isPressed;
+        private static bool Down(ButtonControl b) => b != null && b.wasPressedThisFrame && !KeyBinds.Quiet;
+        private static bool Held(ButtonControl b) => b != null && b.isPressed && !KeyBinds.Quiet;
+        /// <summary>The player has moved a button: every name on the screen is drawn again.</summary>
+        public static void NamesChanged() => OnDeviceChanged?.Invoke();
 
         // ==================== PLAYING ====================
         /// <summary>-1 to 1. A light push on the stick walks, a full push runs.</summary>
@@ -76,48 +78,49 @@ namespace Arpeggio
         {
             get
             {
-                float x = 0f; if (Kb != null) { if (Held(Kb.dKey) || Held(Kb.rightArrowKey)) x += 1f; if (Held(Kb.aKey) || Held(Kb.leftArrowKey)) x -= 1f; }
-                if (Pad == null || x != 0f) return x;
+                float x = (KeyBinds.KeyHeld(GameAction.Right) ? 1f : 0f) - (KeyBinds.KeyHeld(GameAction.Left) ? 1f : 0f); if (Pad == null || x != 0f) return x;
                 float d = Pad.dpad.ReadValue().x; if (Mathf.Abs(d) > 0.4f) return Mathf.Sign(d);
                 float s = Pad.leftStick.ReadValue().x, a = Mathf.Abs(s); return a < 0.25f ? 0f : Mathf.Sign(s) * Mathf.Lerp(0.42f, 1f, Mathf.InverseLerp(0.25f, 0.72f, a));
             }
         }
 
-        public static bool JumpDown => Down(Kb?.spaceKey) || Down(Kb?.wKey) || Down(Kb?.upArrowKey) || Down(Pad?.buttonSouth);
-        public static bool JumpHeld => Held(Kb?.spaceKey) || Held(Kb?.wKey) || Held(Kb?.upArrowKey) || Held(Pad?.buttonSouth);
+        public static bool JumpDown => KeyBinds.Down(GameAction.Jump) || KeyBinds.Down(GameAction.Climb);
+        public static bool JumpHeld => KeyBinds.Held(GameAction.Jump) || KeyBinds.Held(GameAction.Climb);
         /// <summary>Up and down along something the cat holds on to: -1 to 1.</summary>
         public static float Climb
         {
             get
             {
-                float y = (Held(Kb?.wKey) || Held(Kb?.upArrowKey) ? 1f : 0f) - (Held(Kb?.sKey) || Held(Kb?.downArrowKey) ? 1f : 0f); if (Pad == null || y != 0f) return y;
+                float y = (KeyBinds.KeyHeld(GameAction.Climb) ? 1f : 0f) - (KeyBinds.KeyHeld(GameAction.Lower) ? 1f : 0f); if (Pad == null || y != 0f) return y;
                 float d = Pad.dpad.ReadValue().y; if (Mathf.Abs(d) > 0.4f) return Mathf.Sign(d); float s = Pad.leftStick.ReadValue().y; return Mathf.Abs(s) < 0.42f ? 0f : Mathf.Sign(s) * Mathf.InverseLerp(0.30f, 0.80f, Mathf.Abs(s));
             }
         }
         /// <summary>Letting go of a wall: only the jump button, because W climbs.</summary>
-        public static bool LeapDown => Down(Kb?.spaceKey) || Down(Pad?.buttonSouth);
+        public static bool LeapDown => KeyBinds.Down(GameAction.Jump);
         /// <summary>The straw hat: a parachute in the air, a shield on the ground, for as long as it is held.</summary>
-        public static bool GlideDown => Down(Kb?.fKey) || Down(Pad?.leftTrigger);
-        public static bool GlideHeld => Held(Kb?.fKey) || Held(Pad?.leftTrigger);
+        public static bool GlideDown => KeyBinds.Down(GameAction.Hat);
+        public static bool GlideHeld => KeyBinds.Held(GameAction.Hat);
         /// <summary>Calls Do, the little note that knows the way.</summary>
-        public static bool GuideDown => Down(Kb?.gKey) || Down(Pad?.rightStickButton);
-        public static bool SlashDown => Down(Ms?.leftButton) || Down(Kb?.jKey) || Down(Pad?.buttonWest);
-        public static bool ArcDown => Down(Ms?.rightButton) || Down(Kb?.kKey) || Down(Pad?.buttonEast);
-        public static bool DashDown => Down(Kb?.leftShiftKey) || Down(Kb?.rightShiftKey) || Down(Kb?.lKey) || Down(Pad?.rightTrigger);
-        public static bool SmashDown => Down(Kb?.qKey) || Down(Pad?.rightShoulder);
-        public static bool UseDown => Down(Kb?.eKey) || Down(Pad?.buttonNorth);
+        public static bool GuideDown => KeyBinds.Down(GameAction.Guide);
+        public static bool SlashDown => KeyBinds.Down(GameAction.Slash);
+        public static bool ArcDown => KeyBinds.Down(GameAction.Arc);
+        public static bool DashDown => KeyBinds.Down(GameAction.Dash);
+        public static bool SmashDown => KeyBinds.Down(GameAction.Smash);
+        public static bool UseDown => KeyBinds.Down(GameAction.Use);
         /// <summary>Listening to a voice: the same button, for as long as it is held.</summary>
-        public static bool UseHeld => Held(Kb?.eKey) || Held(Pad?.buttonNorth);
+        public static bool UseHeld => KeyBinds.Held(GameAction.Use);
         public static bool PauseDown => Down(Kb?.escapeKey) || Down(Pad?.startButton);
-        public static bool MapDown => Down(Kb?.mKey) || Down(Kb?.tabKey) || Down(Pad?.selectButton);
-        public static bool JournalDown => Down(Kb?.nKey) || Down(Pad?.leftShoulder);
-        public static bool HelpDown => Down(Kb?.hKey);
+        public static bool MapDown => KeyBinds.Down(GameAction.Map);
+        public static bool JournalDown => KeyBinds.Down(GameAction.Journal);
+        public static bool HelpDown => Down(Kb?.hKey) && KeyBinds.Free("H");
 
         // ==================== MENUS AND TALKING ====================
-        public static bool Up => Down(Kb?.wKey) || Down(Kb?.upArrowKey) || _nav.y > 0;
-        public static bool DownStep => Down(Kb?.sKey) || Down(Kb?.downArrowKey) || _nav.y < 0;
-        public static bool Left => Down(Kb?.aKey) || Down(Kb?.leftArrowKey) || _nav.x < 0;
-        public static bool Right => Down(Kb?.dKey) || Down(Kb?.rightArrowKey) || _nav.x > 0;
+        public static bool Up => Down(Kb?.wKey) || Down(Kb?.upArrowKey) || KeyBinds.MenuDown(GameAction.Climb) || _nav.y > 0;
+        public static bool DownStep => Down(Kb?.sKey) || Down(Kb?.downArrowKey) || KeyBinds.MenuDown(GameAction.Lower) || _nav.y < 0;
+        public static bool Left => Down(Kb?.aKey) || Down(Kb?.leftArrowKey) || KeyBinds.MenuDown(GameAction.Left) || _nav.x < 0;
+        public static bool Right => Down(Kb?.dKey) || Down(Kb?.rightArrowKey) || KeyBinds.MenuDown(GameAction.Right) || _nav.x > 0;
+        /// <summary>From one tab of a page to the next.</summary>
+        public static int TabStep => Down(Kb?.tabKey) || Down(Pad?.rightShoulder) ? 1 : Down(Pad?.leftShoulder) ? -1 : 0;
         public static bool Confirm => Down(Kb?.enterKey) || Down(Kb?.spaceKey) || Down(Kb?.eKey) || Down(Pad?.buttonSouth);
         public static bool ConfirmHeld => Held(Kb?.enterKey) || Held(Kb?.eKey) || Held(Pad?.buttonSouth);
         public static bool Back => Down(Kb?.escapeKey) || Down(Pad?.buttonEast) || Down(Pad?.startButton);
@@ -127,7 +130,7 @@ namespace Arpeggio
         public static bool LeaveStones => Down(Kb?.escapeKey) || Down(Pad?.buttonEast);
         public static bool SkipTalk => Down(Pad?.buttonEast);
 
-        public static bool SkipHeld => Held(Kb?.eKey) || Held(Kb?.spaceKey) || Held(Kb?.enterKey) || Held(Ms?.leftButton)
+        public static bool SkipHeld => UseHeld || Held(Kb?.eKey) || Held(Kb?.spaceKey) || Held(Kb?.enterKey) || Held(Ms?.leftButton)
             || Pad != null && (Held(Pad.buttonSouth) || Held(Pad.buttonEast) || Held(Pad.buttonWest) || Held(Pad.buttonNorth));
         public static bool AnyDown => Kb != null && Kb.anyKey.wasPressedThisFrame || Down(Ms?.leftButton)
             || Pad != null && (Down(Pad.buttonSouth) || Down(Pad.buttonEast) || Down(Pad.buttonWest) || Down(Pad.buttonNorth) || Down(Pad.startButton) || Down(Pad.selectButton));
@@ -166,6 +169,8 @@ namespace Arpeggio
         public static bool StageReady => Down(Kb?.enterKey) || Down(Kb?.numpadEnterKey) || Down(Pad?.buttonNorth);
 
         public static bool Clicked(out Vector2 at) { at = Ms != null ? Ms.position.ReadValue() : Vector2.zero; return Down(Ms?.leftButton); }
+        public static bool ClickHeld => Held(Ms?.leftButton);
+        public static bool PointerMoved => Ms != null && Ms.delta.ReadValue().sqrMagnitude > 0f;
 
         // ==================== FEELING IT IN THE HANDS ====================
         /// <summary>low = heavy motor, high = light motor, both 0 to 1.</summary>
@@ -177,17 +182,16 @@ namespace Arpeggio
         private static void StopRumble() { _rumble = _low = _high = 0f; foreach (var g in Gamepad.all) g.ResetHaptics(); }
 
         // ==================== WHAT THE SCREEN CALLS THEM ====================
-        // Texts are written with keyboard names: "Press [E] to talk". "[Esc|B]" gives the controller name by hand.
+        // Texts are written with the keyboard names a fresh game has: "Press [E] to talk". KeyBinds knows which button that is today. "[Esc|B]" gives the controller name by hand.
         private static readonly Dictionary<string, string> PadNames = new Dictionary<string, string>
         {
-            { "Space", "A" }, { "SPACE", "A" }, { "J", "X" }, { "LMB / J", "X" }, { "K", "B" }, { "RMB / K", "B" }, { "L", "RT" }, { "Shift / L", "RT" }, { "Q", "RB" }, { "E", "Y" },
-            { "M", "View" }, { "N", "LB" }, { "Esc", "Menu" }, { "Enter", "A" }, { "R", "Y" }, { "C", "X" }, { "F", "LT" }, { "G", "RS" }
+            { "Esc", "Menu" }, { "Enter", "A" }, { "R", "Y" }, { "C", "X" }
         };
 
         public static string Name(string token)
         {
             int bar = token.IndexOf('|'); if (bar >= 0) return PadActive ? token.Substring(bar + 1) : token.Substring(0, bar);
-            return PadActive && PadNames.TryGetValue(token, out var n) ? n : token;
+            if (KeyBinds.Of(token, out var a)) return KeyBinds.Name(token, a, PadActive); return PadActive && PadNames.TryGetValue(token, out var n) ? n : token;
         }
 
         /// <summary>Two walking keys become one stick.</summary>

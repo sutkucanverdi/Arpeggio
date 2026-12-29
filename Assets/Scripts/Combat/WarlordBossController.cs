@@ -140,6 +140,7 @@ namespace Arpeggio
                 GameFeelManager.Instance?.SpawnSparkBurst(transform.position + Vector3.up * 1.6f, Gold, 24, 6.2f);
             }
             if (ArpeggioSession.ReachedSecondMovement) { SecondMovement = true; _hp = maxHp / 2; SetArmor(4); ArpeggioMusicManager.Instance?.RaiseDuel(); }
+            if (DemoTour.On && DemoTour.BossHp > 0) _hp = Mathf.Min(_hp, DemoTour.BossHp); // in the short demo a second try goes on where the first one ended
             Say(HasShield ? ArmorLine : "Your song broke his *Silence Armor*");
             Begin(Fight(1.6f));
         }

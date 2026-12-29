@@ -27,11 +27,11 @@ namespace Arpeggio.Editor
 
         private static void Tidy(Transform root)
         {
-            string[] names = { "Torii", "StoneLantern", "Post", "LanternPost", "BellFrame", "GoldenBell", "Lanterns_", "Boat", "SanctumPortal", "SanctumGate", "Deck", "BeatStep", "WindDrum", "Instrument", "GoldenString", "Pier", "House" };
+            string[] names = { "Torii", "StoneLantern", "Post", "LanternPost", "BellFrame", "GoldenBell", "Lanterns_", "Boat", "SanctumPortal", "SanctumGate", "Deck", "BeatStep", "WindDrum", "Instrument", "GoldenString", "Pier", "House", "WindBarricade", "DrumStand", "DrumStone", "MokkinBoard" };
             var keys = new List<Bounds>();
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
             {
-                bool known = t.GetComponent<SpiritSaveWell>() || t.GetComponent<AbilityShrine>() || t.GetComponent<ClimbSurface>() || t.GetComponent<Villager>() || t.GetComponent<EchoCrystal>() || t.GetComponent<EchoChime>() || t.GetComponent<EchoStep>() || t.GetComponent<HeartBell>() || t.GetComponent<VoiceBell>() || t.GetComponent<SleepingKitten>() || t.GetComponent<SongStone>() || t.GetComponent<SongLetter>() || t.GetComponent<SleepingLantern>();
+                bool known = t.GetComponent<SpiritSaveWell>() || t.GetComponent<AbilityShrine>() || t.GetComponent<ClimbSurface>() || t.GetComponent<Villager>() || t.GetComponent<EchoCrystal>() || t.GetComponent<RollingDrum>() || t.GetComponent<MokkinBridge>() || t.GetComponent<HeartBell>() || t.GetComponent<VoiceBell>() || t.GetComponent<SleepingKitten>() || t.GetComponent<SongStone>() || t.GetComponent<SongLetter>() || t.GetComponent<SleepingLantern>();
                 if (!known && !names.Any(n => t.name.StartsWith(n)) || t.position.z > 4.5f || t.GetComponentsInChildren<MeshRenderer>(true).Length == 0 || _scatter.Any(s => s.go == t.gameObject)) continue;
                 var b = Whole(t.gameObject); if (t.GetComponent<ClimbSurface>() is ClimbSurface c && c.Side == 0) b = new Bounds(new Vector3(t.position.x, b.center.y, 0f), new Vector3(1f, b.size.y, 1.2f)); keys.Add(b);
             }

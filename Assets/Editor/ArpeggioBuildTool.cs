@@ -70,6 +70,7 @@ namespace Arpeggio.Editor
 
             if (summary.result == BuildResult.Succeeded)
             {
+                string readMe = Path.Combine(projectRoot, "ReadMe.txt"); if (File.Exists(readMe)) File.Copy(readMe, Path.Combine(buildDir, "ReadMe.txt"), true); // the course wants it next to the game as well
                 Debug.Log($"[ArpeggioBuildTool] Windows build succeeded: {exePath} ({summary.totalSize / (1024f * 1024f):F1} MB, {summary.totalTime.TotalSeconds:F1}s)");
                 if (openFolderWhenDone)
                     EditorUtility.RevealInFinder(exePath);

@@ -115,6 +115,17 @@ namespace Arpeggio
             _mat.SetColor("_BaseColor", gold * 1.5f); NoteId[] scale = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La }; ArpeggioMusicManager.Instance?.PlayNoteTone(scale[_answers++ % 5], 1.2f);
             GameFeelManager.Instance?.SpawnSoundRing(transform.position, gold, 2.8f, 0.35f); GameFeelManager.Instance?.SpawnSparkBurst(transform.position, gold, 14, 5.5f, 0.13f); GameFeelManager.Instance?.HitStop(0.06f); OriFollowCamera.Instance?.Shake(0.12f, 0.10f);
         }
+        /// <summary>The hat held: the arrow springs off the straw, spins through the air and hurts nobody any more.</summary>
+        private void Bounce(float side)
+        {
+            _stuck = _loose = true; Answerable = false; _speed = 0f; _life = 1.15f; _fly = new Vector3(side * Random.Range(4.2f, 6.2f), Random.Range(6.5f, 8.5f), -1.6f); _spin = side * Random.Range(-1150f, -850f);
+            foreach (Transform s in transform) s.gameObject.SetActive(false); if (_trail != null) { _trail.time = 0.12f; _trail.startWidth = 0.12f; var c = new Color(1f, 0.90f, 0.66f, 0.6f); _trail.startColor = c; c.a = 0f; _trail.endColor = c; }
+            ArpeggioMusicManager.Instance?.PlayArrowHit(); GameFeelManager.Instance?.Glint(transform.position, new Color(1f, 0.88f, 0.56f), 0.9f);
+        }
+        private bool _loose; private Vector3 _fly; private float _spin;
+        /// <summary>For tests: thrown off by the hat and harmless.</summary>
+        public bool IsLoose => _loose;
+
         private bool _back; private float _grow = 1f; // waves start slowly, so that they can be read up close
 
         public static void ClearHostile() { foreach (var p in FindObjectsByType<Projectile>()) if (!p._fromPlayer) Destroy(p.gameObject); }
@@ -126,6 +137,7 @@ namespace Arpeggio
             if (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive) return;
 
             _grow = Mathf.MoveTowards(_grow, 1f, Time.deltaTime * 1.5f); transform.position += _dir * (_speed * _grow * Time.deltaTime);
+            if (_loose) { _fly += Vector3.down * (24f * Time.deltaTime); transform.position += _fly * Time.deltaTime; transform.Rotate(0f, 0f, _spin * Time.deltaTime, Space.World); }
             _life -= Time.deltaTime;
             if (_life <= 0f) Destroy(gameObject); else if (_stuck) transform.localScale = Vector3.one * Mathf.Clamp01(_life / 0.25f);
         }
@@ -138,6 +150,12 @@ namespace Arpeggio
                 if (other.TryGetComponent<ResonanceBellTarget>(out var bell))
                 {
                     bell.RingTargetBell();
+                    Destroy(gameObject);
+                    return;
+                }
+                if (other.TryGetComponent<IStrikeable>(out var thing) && (thing is EchoCrystal || thing is RollingDrum || thing is MokkinBridge || thing is SleepingLantern || thing is HeartBell)) // what a sword can wake, an arc can wake; melodies are played by hand
+                {
+                    thing.OnStruck(GameManager.Instance != null ? GameManager.Instance.Player : null);
                     Destroy(gameObject);
                     return;
                 }
@@ -161,7 +179,7 @@ namespace Arpeggio
                     if (Answerable && cat.SlashedJustNow && cat.FacingSign * _dir.x < 0f) { cat.AnswerWave(this); return; } // a little early still counts
                     var guard = cat.Meet(transform.position.x - Mathf.Sign(_dir.x) * 3f);
                     if (guard == Guard.Perfect && Answerable) { bool arrow = _isArrow; Answer(cat.FacingSign); if (!arrow) cat.Heal(1); return; }
-                    if (guard == Guard.None) cat.TakeDamage(_damage);
+                    if (guard == Guard.None) cat.TakeDamage(_damage); else if (_isArrow) { Bounce(cat.FacingSign); return; }
                     Destroy(gameObject);
                     return;
                 }

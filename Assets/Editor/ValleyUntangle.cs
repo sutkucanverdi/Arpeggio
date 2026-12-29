@@ -140,6 +140,22 @@ namespace Arpeggio.Editor
             return best;
         }
 
+        /// <summary>Every bamboo stalk stands on something. Where a clump hangs over an edge, the stalks out there go; where the ground only drops a little, their feet follow it down.</summary>
+        private static void RootBamboo(Transform root)
+        {
+            var clumps = new List<Transform>(); var earth = new List<Thing>(); _drawn.Clear();
+            foreach (Transform c in root) { if (c.name == "Bamboo") clumps.Add(c); else if (c.name == "Rock" || Starts(c.name, _earth)) { var t = Read(c); if (t != null) earth.Add(t); } }
+            int cutBack = 0, longer = 0, gone = 0;
+            foreach (var c in clumps)
+            {
+                var mf = c.GetComponent<MeshFilter>(); int kind = int.Parse(mf.sharedMesh.name.Split('_')[1]), keep = 0, deep = 0, n = 0; var roots = ValleyMeshes.BambooRoots[kind]; float s = c.localScale.x;
+                for (int i = 0; i < roots.Length; i++) { Vector3 foot = c.TransformPoint(roots[i]); float y = GroundUnder(earth, null, foot.x, foot.z, foot.y + 6f * s, foot.y - 3.6f * s); if (float.IsNaN(y)) continue; keep |= 1 << i; n++; if (y < foot.y + 0.12f) { deep |= 1 << i; longer++; } }
+                if (n < 2) { UnityEngine.Object.DestroyImmediate(c.gameObject); gone++; continue; } if (keep == 127 && deep == 0) continue; cutBack += roots.Length - n;
+                var (wood, leaves) = ValleyMeshes.Bamboo(kind, BambooTall(kind), keep, deep); mf.sharedMesh = wood; c.GetChild(0).GetComponent<MeshFilter>().sharedMesh = leaves;
+            }
+            Debug.Log($"[ArpeggioSceneBuilder] Bamboo {root.name}: {clumps.Count} clumps, {cutBack} stalks without ground cut, {longer} grown down, {gone} clumps removed"); _drawn.Clear();
+        }
+
         private static void Untangle(Transform root)
         {
             var all = new List<Thing>(); _drawn.Clear();
@@ -150,7 +166,7 @@ namespace Arpeggio.Editor
             // Glowing scenery never stands behind something the player has to recognise, nor behind its own kind.
             bool Covers(Thing a, Thing b, float air) => a.b.min.x < b.b.max.x + air && a.b.max.x > b.b.min.x - air && a.b.min.y < b.b.max.y + air && a.b.max.y > b.b.min.y - air;
             var glow = all.Where(t => t.loose && !t.gone && t.b.min.z < 6f && (t.name.StartsWith("EchoCluster") || t.name.StartsWith("Mushrooms"))).OrderByDescending(t => t.size).ToList();
-            foreach (var t in glow) foreach (var k in placed) if (k.b.min.z < 5f && (k.name.StartsWith("SpiritSaveWell") || k.name == "GoldenBell" || k.name == "HeartBell" || k.name.StartsWith("EchoChime") || k.name.Contains("Shrine") || k.name.Contains("Heart_") || k.name.StartsWith("ClimbPole") || k.name.StartsWith("EchoCrystal")) && Covers(t, k, 0.15f)) { t.gone = true; break; }
+            foreach (var t in glow) foreach (var k in placed) if (k.b.min.z < 5f && (k.name.StartsWith("SpiritSaveWell") || k.name == "GoldenBell" || k.name == "HeartBell" || k.name.StartsWith("DrumStand") || k.name.StartsWith("RollingDrum") || k.name.StartsWith("MokkinB") || k.name.Contains("Shrine") || k.name.Contains("Heart_") || k.name.StartsWith("ClimbPole") || k.name.StartsWith("EchoCrystal")) && Covers(t, k, 0.15f)) { t.gone = true; break; }
             for (int i = 0; i < glow.Count; i++) for (int j = 0; j < i && !glow[i].gone; j++) if (!glow[j].gone && Covers(glow[i], glow[j], -0.1f)) glow[i].gone = true;
             gone += all.Count(t => t.gone); foreach (var t in all.Where(t => t.loose && !t.gone).OrderBy(Turn).ThenByDescending(t => t.size))
             {

@@ -141,7 +141,7 @@ namespace Arpeggio
             }
 
             TickTimers();
-            if (Listening) { _verticalVel = _currentHorizVel = 0f; IsGliding = false; LowerShield(); if (!_cc.isGrounded) { _cc.Move(Vector3.down * 6f * Time.deltaTime); LockZ(); } return; }
+            if (Listening || Working) { _verticalVel = _currentHorizVel = 0f; IsGliding = false; LowerShield(); if (!_cc.isGrounded) { _cc.Move(Vector3.down * 6f * Time.deltaTime); LockZ(); } return; }
             if (_carrier != null)
             {
                 transform.position = _carrier.position;
@@ -188,7 +188,7 @@ namespace Arpeggio
                 if (_comboResetTimer <= 0f) _comboStep = 0;
             }
 
-            Flicker(_invulnTimer > 0f && Mathf.FloorToInt(Time.unscaledTime * 20f) % 2 != 0); // real time: slow motion must not hide the cat
+            Flicker(_invulnTimer > 0f && Mathf.FloorToInt(Time.unscaledTime * 20f) % 2 != 0 && !(_flicker && Time.unscaledDeltaTime > 0.04f)); // real time: slow motion must not hide the cat, and a slow computer never hides it for two pictures in a row
         }
 
         /// <summary>A card or a talk that opens in the middle of a jump: the cat comes down first instead of hanging in the air.</summary>
@@ -234,7 +234,7 @@ namespace Arpeggio
             Heading(inputX, dt);
 
             // Instant crisp horizontal response (NO sluggish ramp-up!)
-            _currentHorizVel = inputX * runSpeed * (_shield ? ShieldPace : 1f) + _shove;
+            _currentHorizVel = inputX * (IsPushing ? 3.4f : runSpeed) * (_shield ? ShieldPace : 1f) + _shove;
             // Smoothly rotate 3D Samurai Cat (+Z local forward) between East (+90 Y) and West (-90 Y)
             Quaternion targetRot = Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * 18f);
@@ -313,6 +313,10 @@ namespace Arpeggio
             float d = transform.position.x - bodyX, deep = room - Mathf.Abs(d); if (deep <= 0.01f || _isDashing || _carrier != null || _cc == null || !_cc.enabled) return;
             float side = Mathf.Abs(d) > 0.05f ? Mathf.Sign(d) : -_facingSign; bool through = _currentHorizVel * side < -1f; _cc.Move(new Vector3(side * Mathf.Min(deep, (through ? 1.5f : 3f + deep * 9f) * dt), 0f, 0f)); LockZ();
         }
+        private float _leanUntil = -9f;
+        /// <summary>Both paws and the shoulder against something heavy.</summary>
+        public bool IsPushing => Time.time < _leanUntil && _cc != null && _cc.isGrounded;
+        public void LeanOn() => _leanUntil = Time.time + 0.12f;
         /// <summary>A stroke with the sword that hits nothing.</summary>
         public void Gesture() => catAnimator?.Strike(0, 0.24f);
 
@@ -645,6 +649,9 @@ namespace Arpeggio
 
         /// <summary>The cat stands still and hears a voice. Nothing can hurt it meanwhile.</summary>
         public bool Listening { get; set; }
+        /// <summary>Both paws are busy, with a lever for example: no steps and no blows until it is done.</summary>
+        public bool Working { get => _working; set { _working = value; if (value) _isDashing = false; } }
+        private bool _working;
 
         public void SetNearbyInteractable(IInteractable interactable, string prompt)
         {
@@ -779,7 +786,7 @@ namespace Arpeggio
 
         public void TakeDamage(int amount, bool bypassInvuln = false)
         {
-            if (!bypassInvuln && (_invulnTimer > 0f || Time.time < _safeUntil) || Listening) return;
+            if (!bypassInvuln && (_invulnTimer > 0f || Time.time < _safeUntil) || Listening || Working) return;
             if (GameManager.Instance != null && GameManager.Instance.Boss != null && GameManager.Instance.Boss.IsDead) return; // a won duel cannot be lost any more
 
             LifeCells = Mathf.Max(0, LifeCells - amount);

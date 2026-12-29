@@ -144,8 +144,8 @@ namespace Arpeggio
                     return Say(dojo, "Good. You heard it, did you not? The stones were not under the water. They were under the *silence*.", "Bring me the *echoes* you gather, and I will turn them into technique.");
                 case 1:
                     if (first) return Say(() => { Quests.Start("raiders"); dojo(); },
-                        "He came in on the wrong beat.",
-                        "Do not look so surprised. A teacher always takes the shorter road.",
+                        "He spent years learning to leap. He never spent one day learning to *listen*.",
+                        "I did not see him, little one. I heard the moment the song *held its breath*.",
                         "The raiders were musicians once. Now every sound hurts them, so they strike at it.",
                         "Teach *eight* of them to listen. When they fall, their voices return as *echoes*. Bring those to me.");
                     return Say(dojo, Quests.IsDone("raiders") ? "Eight raiders, and the road is quieter in the right way. Well played." : "Strike on the beat, not on the anger. What shall we practise?");

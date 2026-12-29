@@ -92,7 +92,7 @@ namespace Arpeggio
     {
         public static void Take(int slot)
         {
-            var cam = Camera.main; if (cam == null) return; var rt = RenderTexture.GetTemporary(640, 360, 24, RenderTextureFormat.ARGB32); var old = cam.targetTexture; var act = RenderTexture.active; Texture2D shot = null;
+            var cam = Camera.main; if (cam == null || DemoTour.On) return; var rt = RenderTexture.GetTemporary(640, 360, 24, RenderTextureFormat.ARGB32); var old = cam.targetTexture; var act = RenderTexture.active; Texture2D shot = null;
             try { cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt; shot = new Texture2D(640, 360, TextureFormat.RGB24, false); shot.ReadPixels(new Rect(0, 0, 640, 360), 0, 0); shot.Apply(); File.WriteAllBytes(ArpeggioSession.PictureOf(slot), shot.EncodeToJPG(88)); }
             catch (Exception ex) { Debug.LogWarning($"[SavePicture] {ex.Message}"); }
             finally { cam.targetTexture = old; RenderTexture.active = act; RenderTexture.ReleaseTemporary(rt); if (shot != null) UnityEngine.Object.Destroy(shot); }

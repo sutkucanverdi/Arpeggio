@@ -56,7 +56,7 @@ Shader "Arpeggio/Strings"
                 // borders between the strings, and the golden rails
                 float edge = saturate((0.012 - (0.5 - abs(inside))) / px + 0.5); col += half3(0.45, 0.42, 0.75) * edge * 0.16;
                 float rail = min(i.uv.x, 1 - i.uv.x) * 5; float r = saturate((0.055 - rail) / fwidth(rail) + 0.5); col = lerp(col, lerp(half3(0.9, 0.22, 0.34), half3(1.25, 0.82, 0.36), _Mood) * (0.8 + 0.5 * exp(-8 * frac(_Beat))), r); a = max(a, r);
-                float near = smoothstep(-3.0, -1.6, dz); a *= far * near; return half4(col * a, a);
+                float near = smoothstep(0.15, 0.95, dz); a *= far * near; return half4(col * a, a);
             }
             ENDHLSL
         }

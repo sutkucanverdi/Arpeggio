@@ -36,16 +36,30 @@ namespace Arpeggio.Editor
             var l = Lamp(new Vector3(0f, 0.8f, -1.2f), group == 0 ? C(1f, 0.46f, 0.36f) : C(0.36f, 0.76f, 1f), 6f, 3f, go.transform); go.AddComponent<BeatPlatform>().Configure(group, col, vis.transform, vis.GetComponent<Renderer>(), l); Way(x - 1.5f, x + 1.5f, y, zone);
         }
 
-        private static EchoChime Chime(float x, float y, float seconds, int pitch, SanctuaryZone zone, params Vector2[] slabs)
+        /// <summary>The drum lies on top of a slope, its stand waits at the foot of it, and the stones sleep under the water behind.</summary>
+        private static void DrumCrossing(Collider ground, float drumX, float drumY, float slopeX, float standX, float standY, float water, SanctuaryZone zone, params Vector2[] tops)
         {
-            var steps = new EchoStep[slabs.Length];
-            for (int i = 0; i < slabs.Length; i++)
+            var stones = new Transform[tops.Length];
+            for (int i = 0; i < tops.Length; i++)
             {
-                var s = new GameObject("EchoStep"); s.transform.SetParent(_valley, false); s.transform.localPosition = new Vector3(slabs[i].x, slabs[i].y, 0f); var v = Place(ValleyMeshes.EchoSlab, _vm["Prop"], Vector3.zero, 0f, 1f, s.transform, false);
-                var c = Solid("Top", new Vector3(0f, -0.2f, 0f), new Vector3(3.4f, 0.4f, 2f), s.transform); var l = Lamp(new Vector3(0f, 0.9f, -1f), BlueGlow, 7f, 3f, s.transform); steps[i] = s.AddComponent<EchoStep>(); steps[i].Configure(c, v.transform, v.GetComponent<Renderer>(), l); Way(slabs[i].x - 1.7f, slabs[i].x + 1.7f, slabs[i].y, zone);
+                float len = tops[i].y - water + 2.2f; var s = new GameObject("DrumStone"); s.transform.SetParent(_valley, false); s.transform.localPosition = new Vector3(tops[i].x, tops[i].y, 0f); Place(ValleyMeshes.DrumStone(i, len), _vm["Prop"], Vector3.zero, 0f, 1f, s.transform);
+                Solid("Top", new Vector3(0f, -len * 0.5f, 0f), new Vector3(3.0f, len, 2f), s.transform); Lamp(new Vector3(0f, -0.6f, -2.2f), BlueGlow, 6f, 2.6f, s.transform); stones[i] = s.transform; Way(tops[i].x - 1.6f, tops[i].x + 1.6f, tops[i].y, zone);
             }
-            var go = new GameObject("EchoChime"); go.transform.SetParent(_valley, false); go.transform.localPosition = new Vector3(x, y, 0f); var t = go.AddComponent<SphereCollider>(); t.isTrigger = true; t.radius = 1.3f; t.center = new Vector3(0f, 1.1f, 0f);
-            var body = Place(ValleyMeshes.EchoCluster(pitch), _vm["Prop"], new Vector3(0f, 0f, 1.75f), 0f, 1.15f, go.transform); var g = Lamp(new Vector3(0f, 1.6f, -0.6f), BlueGlow, 10f, 4f, go.transform); var chime = go.AddComponent<EchoChime>(); chime.Configure(seconds, pitch, steps, body.GetComponent<Renderer>(), g); return chime;
+            const float r = ValleyMeshes.DrumRadius; Place(ValleyMeshes.DrumStand, _vm["Prop"], new Vector3(standX, standY, 1.75f)).name = "DrumStand"; Lamp(new Vector3(standX, standY + 2.2f, -0.6f), C(1f, 0.80f, 0.48f), 9f, 4f);
+            var go = new GameObject("RollingDrum"); go.transform.SetParent(_valley, false); go.transform.localPosition = new Vector3(drumX, drumY + r, 0f); var hit = go.AddComponent<SphereCollider>(); hit.isTrigger = true; hit.radius = r + 0.55f;
+            var wheel = new GameObject("Wheel").transform; wheel.SetParent(go.transform, false); Place(ValleyMeshes.GreatDrum, _vm["Prop"], Vector3.zero, 0f, 1f, wheel); var body = Solid("Body", Vector3.zero, new Vector3(r * 1.7f, r * 1.96f, 2f), go.transform); var glow = Lamp(new Vector3(0f, 0.3f, -2.0f), C(1f, 0.80f, 0.48f), 8f, 3f, go.transform);
+            go.AddComponent<RollingDrum>().Configure(wheel, body, ground, r, slopeX, new Vector3(standX, standY + r + 0.30f, 1.75f), stones, water, glow);
+        }
+
+        /// <summary>Five boards between x0 and x1 that a lever lets down.</summary>
+        private static void SingingBridge(float leverX, float leverY, float x0, float x1, float y0, float y1, SanctuaryZone zone)
+        {
+            const int n = 5; float each = (x1 - x0) / n, half = each * 0.5f - 0.14f; var boards = new Transform[n]; var lights = new Light[n];
+            for (int i = 0; i < n; i++) { float x = x0 + each * (i + 0.5f), y = Mathf.Lerp(y0, y1, (i + 0.5f) / n); var b = new GameObject("MokkinBoard").transform; b.SetParent(_valley, false); b.localPosition = new Vector3(x, y, 0f); Place(ValleyMeshes.MokkinBoard(i, half), _vm["Prop"], Vector3.zero, 0f, 1f, b); lights[i] = Lamp(new Vector3(0f, 1.0f, -1.2f), VoiceBell.Tints[i], 5f, 1.8f, b); boards[i] = b; }
+            var go = new GameObject("MokkinBridge"); go.transform.SetParent(_valley, false); go.transform.localPosition = new Vector3(leverX, leverY, 0f); var t = go.AddComponent<SphereCollider>(); t.isTrigger = true; t.radius = 1.7f; t.center = new Vector3(0f, 1.1f, 0.4f);
+            Place(ValleyMeshes.LeverFoot, _vm["Prop"], new Vector3(0f, 0f, 1.45f), 0f, 1f, go.transform); var arm = new GameObject("Lever").transform; arm.SetParent(go.transform, false); arm.localPosition = new Vector3(0f, 0.78f, 1.45f); Place(ValleyMeshes.LeverArm, _vm["Prop"], Vector3.zero, 0f, 1f, arm); Lamp(new Vector3(0f, 1.8f, -0.4f), C(1f, 0.80f, 0.48f), 7f, 3.4f, go.transform);
+            var deck = Solid("Deck", new Vector3((x0 + x1) * 0.5f - leverX, (y0 + y1) * 0.5f - 0.25f - leverY, 0f), new Vector3(x1 - x0 + 0.7f, 0.5f, 2f), go.transform); deck.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(y1 - y0, x1 - x0) * Mathf.Rad2Deg);
+            go.AddComponent<MokkinBridge>().Configure(arm, boards, deck, lights, half, 9f); Way(x0, x1, (y0 + y1) * 0.5f, zone);
         }
 
         /// <summary>Wind between y and y + height. Speed below zero makes a soft fall.</summary>
@@ -265,14 +279,14 @@ namespace Arpeggio.Editor
             Carve(m, "EchoCaves", new Rect(338f, -58f, 120f, 84f), look.rock, 7, 1);
             foreach (var (a, b, y) in new[] { (390f, 411f, -22f), (378f, 390f, -24.5f), (373f, 380f, -27f), (352f, 357.4f, -23f), (346f, 364f, -43f), (367.4f, 374f, -42.4f), (389.4f, 396.6f, -42f), (400.4f, 418f, -42.6f), (416f, 424f, -42.6f), (424f, 444f, -22f), (409f, 416f, -22f) }) Way(a, b, y, Q);
             WellOfEchoes(); BuildSpiritSaveWell(root, new Vector3(396f, -22f, 0f), "EchoHallWell", "Echo Hall Spirit Spring", false, crystal, mats); BuildSpiritSaveWell(root, new Vector3(355.5f, -43f, 0f), "DeepStageWell", "Sunken Stage Spirit Spring", false, crystal, mats);
-            Chime(376.8f, -27f, 8f, 2, Q, P(369.4f, -26f), P(364.8f, -24.9f), P(360.4f, -23.9f)); Pool(357.4f, 373f, -31.6f); GoldString(365f, -18.6f, 2); ClimbPole(348.6f, -42.9f, 22.5f, 1, 0f);
-            Chime(368.9f, -42.4f, 8.6f, 5, Q, P(377.2f, -41.4f), P(381.8f, -39.8f), P(386.2f, -40.8f)); Pool(364.4f, 400.4f, -45.2f);
-            Place(ValleyMeshes.Instrument(1), _vm["Prop"], new Vector3(384f, -37.6f, 2.6f), 0f, 4.6f).name = "SunkenBiwa"; Place(ValleyMeshes.Instrument(2), _vm["Prop"], new Vector3(372.2f, -40.7f, 2.3f), 0f, 1.8f).name = "SunkenTaiko"; Place(ValleyMeshes.Instrument(0), _vm["Prop"], new Vector3(394f, -35f, 3.8f), 0f, 3.4f).name = "SunkenFlute";
+            DrumCrossing(_valley.Find("EchoCaves").GetComponent<MeshCollider>(), 392.6f, -22f, 391.4f, 376.2f, -27f, -31.6f, Q, P(369.4f, -26f), P(364.8f, -24.9f), P(360.4f, -23.9f)); Pool(357.4f, 373f, -31.6f); GoldString(365f, -18.6f, 2); ClimbPole(348.6f, -42.9f, 22.5f, 1, 0f);
+            SingingBridge(371.4f, -42.4f, 373.2f, 390.2f, -42.36f, -42.04f, Q); Pool(364.4f, 400.4f, -45.2f);
+            Place(ValleyMeshes.Instrument(1), _vm["Prop"], new Vector3(384f, -37.6f, 2.6f), 0f, 4.6f).name = "SunkenBiwa"; Place(ValleyMeshes.Instrument(2), _vm["Prop"], new Vector3(368.7f, -40.75f, 2.5f), 0f, 1.7f).name = "SunkenTaiko"; Place(ValleyMeshes.Instrument(0), _vm["Prop"], new Vector3(394f, -35f, 3.8f), 0f, 3.4f).name = "SunkenFlute";
             ClimbPole(418.4f, -42.5f, 9.6f, 1, 0f); BeatStep(422f, -33.2f, 0, Q); BeatStep(418.2f, -30.8f, 1, Q); ClimbWall(424f, -30.4f, 8.4f, -1, false, true, Q);
             BuildAbilityShrine(root, new Vector3(435f, -22f, 0f), AbilityType.SpiritArc, "[E] Learn Spirit Arc", crystal, mats); HangingBell(420.2f, -14.4f, 6f, "cave_bell", "The bell opens the way back.", out var bell); Curtain(412.6f, -22f, bell, 5.6f); Wind(400.5f, -22f, 4.6f, 48.5f, 17f, "", (int)AbilityType.SpiritArc, BlueGlow);
             BuildBeastEnemy(root, new Vector3(407f, -22f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(361f, -43f, 0f), EnemyArchetype.FerretNinja, mats); BuildBeastEnemy(root, new Vector3(393f, -42f, 0f), EnemyArchetype.WolfArcher, mats); BuildBeastEnemy(root, new Vector3(409f, -42.6f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(429.5f, -22f, 0f), EnemyArchetype.LynxRonin, mats);
             foreach (var (x, y, c, r) in new[] { (400.5f, 14f, 1, 14f), (400.5f, 0f, 1, 14f), (400f, -16f, 1, 15f), (384f, -21f, 0, 10f), (355f, -20f, 0, 10f), (348.6f, -30f, 0, 12f), (354f, -40f, 1, 12f), (372f, -38f, 0, 14f), (384f, -35f, 1, 20f), (394f, -37f, 0, 14f), (410f, -40f, 0, 12f), (420f, -36f, 1, 12f), (420f, -20f, 0, 14f), (435f, -18f, 1, 14f), (412f, -19f, 0, 9f) }) { var k = c == 0 ? C(0.62f, 0.54f, 1f) : C(0.44f, 0.80f, 1f); Lamp(new Vector3(x, y, -1.8f), k, r, 5f); Lamp(new Vector3(x + 3f, y + 1f, 2.6f), k, r * 1.1f, 8f); MistSheet(_vm["ShaftCool"], x + 1f, y + 2f, 3.4f, 5f, 12f, 16f); }
-            Hint(395f, 407f, 18f, "A *new skill* waits below. Drop in and hold [F] to *fall slowly*.", "", -1); Hint(373.4f, 380f, -27f, "Too dark to cross. Strike the *crystal* with [J] and run while it sings."); Hint(425f, 431f, -22f, "The round gate keeps an old biwa. Learn its *skill* with [E].", "", (int)AbilityType.SpiritArc, "The round gate keeps an old biwa. Learn its *skill* with [E]."); Hint(424f, 440f, -22f, "The way back is behind water. Send a *Spirit Arc* at the high bell with [K].", "cave_bell", (int)AbilityType.SpiritArc, ""); Hint(395f, 406f, -22f, "The wind has woken in the well. Stand in it and hold [F]: it lifts the *open hat*.", "bell_2", (int)AbilityType.SpiritArc, "");
+            Hint(395f, 407f, 18f, "A *new skill* waits below. Drop in and hold [F] to *fall slowly*.", "cave_bell", -1); Hint(366.5f, 373.4f, -42.4f, "Five boards hang under the ceiling. The *lever* lets them down.", MokkinBridge.Flag); Hint(425f, 431f, -22f, "The round gate keeps an old biwa. Learn its *skill* with [E].", "", (int)AbilityType.SpiritArc, "The round gate keeps an old biwa. Learn its *skill* with [E]."); Hint(424f, 440f, -22f, "The way back is behind water. Send a *Spirit Arc* at the high bell with [K].", "cave_bell", (int)AbilityType.SpiritArc, ""); Hint(395f, 406f, -22f, "The wind has woken in the well. Stand in it and hold [F]: it lifts the *open hat*.", "bell_2", (int)AbilityType.SpiritArc, "");
         }
 
         private static DoGuide.Step S(DoGuide.Kind k, float fx, float fy, float tx, float ty, float x, float y, int g = 0) => new DoGuide.Step(k, fx, fy, tx, ty, x, y, g);

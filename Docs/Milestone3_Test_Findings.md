@@ -11,6 +11,8 @@ For the testing parts of Milestone 3 and the final report.
 
 The random input test and the code review were done with an AI assistant. They are automated checks, not playtests with people. Only finding 1 comes from a player.
 
+One day earlier, on 26 December 2026, another informal player had stopped in Bamboo Pass: it was not clear that the way leads up, and that the wind throws the cat. That was a question of guidance, not a bug. The arrows, the smiling guide and the text cards we tried first were removed again. Leaves and a strip of cloth now rise with the wind, small lights mark the climb, and there is ground under the first wind. No new player has tried this version yet.
+
 ## Findings
 
 | # | What went wrong | Found by | Cause | Fix |
@@ -44,3 +46,47 @@ Changed scripts: `CharacterMotion`, `SamuraiCatController`, `SamuraiCatGlide`, `
 - The fixed version has not been played by a person yet.
 - Nobody has checked the sound and music by ear in this round.
 - The boss results come from very few duels, so they are only a first hint about difficulty.
+
+## Second round, 29 December 2026
+
+A team member played the current version and wrote down what was wrong or unclear. Items 8 to 16 come from those notes or from the work on them, items 17 to 19 were found while checking the result, items 20 and 21 while filming the backup recording of the demo, item 22 in the last random input test, item 23 while measuring the sound. The causes were found by reading the code, and the fixes were checked with scripts in a copy of the project.
+
+| # | What went wrong | Found by | Cause | Fix |
+|---|---|---|---|---|
+| 8 | Spirit Arc did not break the yellow echo crystals | Player | Only sword blows were passed on to crystals | The arc now breaks crystals and lights sleeping lanterns |
+| 9 | The monster in Bamboo Pass was so far behind that nobody saw it | Player | It started off screen and was slower than the cat | A new monster with a new chase: it stays about 5 to 6 metres behind and catches a cat that stops |
+| 10 | Some bamboo stalks hung in the air | Player | Stalks were placed without looking for ground below them | Stalks without ground are extended down, cut or removed when the scene is built |
+| 11 | The music volume did not react in the settings during a pause | Player | The volume followed game time, which stands still in a pause | It follows real time. The settings page was also rebuilt with sliders |
+| 12 | The boss story started late after the gate | Player | A fixed wait of several seconds before the film | The film starts right after the gate |
+| 13 | Two notes of the final song needed X and B together, which is hard with one thumb | Player | The chart had chords on these two buttons | Those chords are single notes now |
+| 14 | Players did not understand what the song score is for | Player | The game never said it | The song shows the share of notes played, and the result says what it changes |
+| 15 | After a failed part of the song, long notes could be counted twice | Script | The counter was not reduced for long notes that were let go too early | Every note remembers whether it was counted |
+| 16 | Hane, the bird who carries letters, could not be seen any more | Player asked what had happened to the bird | Hane stood inside the trunk of the Elder Sakura, which was added later | Hane stands on the pier now. A script checks that no person or item is hidden inside scenery |
+| 17 | On a laptop's built-in graphics (Intel UHD, 1920x1080) the game ran at 19 to 31 frames per second | Measurement on such a card | One picture quality for all computers, and no limit on the frame rate | Three picture qualities. The game guesses the level from the graphics card and goes down by itself when it is too slow |
+| 18 | Edges looked jagged on every computer | Comparison of screenshots | No edge smoothing was switched on | Smoothing on all three levels |
+| 19 | An old saved journey without Wind Dash could stand behind the new barricades with no way back to learn it | Code review | The barricades are newer than the save | A barricade opens for a cat that stands behind it without the dash |
+| 20 | The tip about returning arrows showed "[J]" as plain text | Filming the demo | Short messages were drawn as text only. The key pictures existed only for the line at the top | Short messages use the same line with drawn keys, so they also follow changed keys and the controller |
+| 21 | The tip at the Well of Echoes still promised "a new skill waits below" after the skill was learned | Filming the demo | The tip had no condition for its end | It goes away when the bell in the caves has been rung |
+| 22 | On a very slow computer the hurt cat could stay invisible for about a quarter of a second instead of blinking, in the worst case until it could be hurt again | Random input test | The cat blinks ten times a second. With 10 to 12 pictures a second, two or more dark moments could follow each other | Below 25 pictures a second no two dark pictures follow each other. Measured at 12 pictures a second: 250 ms before, 83 ms now |
+| 23 | In a new game and in the short demo the valley began without any music until the first voice was heard | Measuring the sound in a trial copy that runs in the browser | The opening film fades its song out before the valley opens, and nothing told the music that the film was over | The valley tells the music so when it opens. Measured on Windows with the same steps: silence before, music from the first two seconds after, with the film skipped and with the film seen to its end |
+
+Changes that came from the same notes: own key bindings, places that need Wind Dash, more realistic temple gates, arrows that visibly spring off the hat, new lines for Master Toker, a slightly easier final song. The crossing with the crystals in the Echo Caves was replaced: a fallen drum is pushed home and struck, and a lever lets down a bridge of wooden bars. The Short Demo was rebuilt because it jumped from place to place: it is now the first chapter, without jumps, and ends with a film and a page of its own.
+
+| Check after the changes | Result |
+|---|---|
+| Settings and key bindings with mouse, keyboard and gamepad, 29 checks | All passed |
+| Spirit Arc against the crystals of the valley | 33 of 34 tried broke. The last try was stopped by a story scene, and one more crystal could not be reached by the script |
+| Full valley walk by a scripted bot | Reached the boss with 5 of 5 notes, no falls, 4 of 4 barricades broken with the dash |
+| Final song by a script | 150 of 150 notes. With about one note in five left out, 119 of 150, and the song was not interrupted |
+| Random input, 2 sessions, about 5 minutes | Nothing new |
+| Full valley walk with a gamepad, by a scripted bot, in two parts | Reached the boss with 5 of 5 notes and no falls |
+| New crossing: push, strike, fall into the water, save and load again | As designed |
+| Short Demo by a scripted bot, English and Turkish | Reached its last page; walking on, the summit and the way back to the title work. The bot needed 2:50, a new player will need longer |
+| Landing place of all 14 Spirit Springs (Milestone 2 finding P1-2) | The cat stood on solid ground at all 14, nothing overlapped |
+| Random input after the changes to the crossing and the demo, 2 sessions, about 5 minutes | Nothing new |
+| Random input on the final version, 3 sessions, about 8 minutes: title and valley, summit song, duel | Item 22. Otherwise nothing new |
+| Random input after items 22 and 23 were fixed, 2 sessions, about 4 minutes: title and valley, duel | Nothing new |
+| The steps of the live demo by a script: title, first chapter up to the first climb, change to the summit, 40 seconds of the song | 1 minute 18 seconds without a pause |
+| Frames per second on Intel UHD graphics, 8 places | High 16 to 25 (with the new edge smoothing), Medium 30 to 47, Low 59 to 88 |
+
+Not tested: these fixes have not been played by a person yet, and nobody has checked the new sounds by ear.

@@ -10,7 +10,7 @@ namespace Arpeggio
     [DefaultExecutionOrder(100)] // after the camera, so the key sits still above the cat
     public class OriHudUI : MonoBehaviour
     {
-        private const int MaxCells = 10;
+        private const int MaxCells = 10; private const float LineY = -150f; // where the guiding line stands: below the edge of the screen, where the eye is
         private CanvasGroup _group, _topGroup, _zoneGroup, _questGroup;
         private readonly Image[] _ring = new Image[4], _glyph = new Image[4], _voice = new Image[5]; private RectTransform _badge, _face; private KotoStrings _strings; private Image _badgeGlow; private float _hop;
         /// <summary>One bead of Life or Energy. It jumps when it fills and bursts when it is lost.</summary>
@@ -32,7 +32,7 @@ namespace Arpeggio
             }
         }
         private readonly Cell[] _life = new Cell[MaxCells], _energy = new Cell[MaxCells]; private Image _pain; private float _painNow, _bossShown = 1f, _bossPop, _bossHold; private int _lifeWas = -1, _energyWas = -1;
-        private GameObject _boss; private RectTransform _bossBar; private Image _bossFill, _bossGhost, _bossTip, _bossLineBand, _toastBand; private readonly Image[] _armor = new Image[2]; private KeyLine _bossLine; private Text _toast, _echo, _zoneTitle, _zoneLine, _questKind, _questTitle, _questGoal;
+        private GameObject _boss; private RectTransform _bossBar; private Image _bossFill, _bossGhost, _bossTip, _bossLineBand, _toastBand, _topBand; private readonly Image[] _armor = new Image[2]; private KeyLine _bossLine, _toast; private Text _echo, _zoneTitle, _zoneLine, _questKind, _questTitle, _questGoal;
         private Image _echoOrb; private KeyLine _top, _catKey; private RectTransform _catKeyRt, _questRt;
         private string _prompt = "", _hint = ""; private CanvasGroup _toastFade; private float _toastTime, _zoneAge = 99f, _questAge = 99f, _echoShown, _echoPulse, _calm = 1f;
 
@@ -67,12 +67,12 @@ namespace Arpeggio
             _echo = UiKit.Label("EchoCount", transform, tr, new Vector2(-84f, -108f), new Vector2(160f, 36f), "0", 30, UiKit.Gold);
 
             // Guiding line, top center
-            var line = UiKit.Box("TopLine", transform, top, new Vector2(0f, -92f), new Vector2(1500f, 90f)); _topGroup = line.gameObject.AddComponent<CanvasGroup>(); _topGroup.alpha = 0f;
-            UiKit.Picture("Band", line, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500f, 150f), ProceduralUiIcons.SoftGlow, new Color(0f, 0f, 0.02f, 0.93f));
+            var line = UiKit.Box("TopLine", transform, top, new Vector2(0f, LineY), new Vector2(1500f, 90f)); _topGroup = line.gameObject.AddComponent<CanvasGroup>(); _topGroup.alpha = 0f;
+            _topBand = UiKit.Picture("Band", line, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500f, 150f), ProceduralUiIcons.SoftGlow, new Color(0f, 0f, 0.02f, 0.93f));
             _top = UiKit.Box("Line", line, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject.AddComponent<KeyLine>();
             _catKeyRt = UiKit.Box("CatKey", transform, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero); _catKey = _catKeyRt.gameObject.AddComponent<KeyLine>(); _catKey.KeysOnly = true;
-            _toastBand = UiKit.Picture("ToastBand", transform, top, new Vector2(0f, -176f), new Vector2(1300f, 120f), ProceduralUiIcons.SoftGlow, Color.clear);
-            _toast = UiKit.Label("Toast", transform, top, new Vector2(0f, -176f), new Vector2(1300f, 46f), "", 28, new Color(1f, 0.93f, 0.78f)); _toastFade = _toast.gameObject.AddComponent<CanvasGroup>(); _toastFade.alpha = 0f;
+            _toastBand = UiKit.Picture("ToastBand", transform, top, new Vector2(0f, LineY - 84f), new Vector2(1300f, 120f), ProceduralUiIcons.SoftGlow, Color.clear);
+            _toast = UiKit.Box("Toast", transform, top, new Vector2(0f, LineY - 84f), Vector2.zero).gameObject.AddComponent<KeyLine>(); _toastFade = _toast.gameObject.AddComponent<CanvasGroup>(); _toastFade.alpha = 0f;
 
             // Region title
             var z = UiKit.Box("ZoneTitle", transform, new Vector2(0.5f, 0.66f), Vector2.zero, new Vector2(1400f, 200f)); _zoneGroup = z.gameObject.AddComponent<CanvasGroup>(); _zoneGroup.alpha = 0f;
@@ -148,8 +148,8 @@ namespace Arpeggio
 
         private void Prompt(string s) { _prompt = s ?? ""; Guide(); }
         private void Hint(string s) { _hint = s ?? ""; Guide(); }
-        private void Guide() { string s = _prompt.Length > 0 ? _prompt : _hint; if (s.Length > 0) { _top.Set(s, 36, UiKit.Ivory); _top.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(Mathf.Max(0f, 560f - (960f - _top.Width * 0.5f)), -92f); } _catKey.Set(_prompt, 24, UiKit.Ivory); }
-        private void Toast(string s, float t) { _toast.text = UiKit.Shine(s); _toastTime = t; _toastBand.rectTransform.sizeDelta = new Vector2(_toast.preferredWidth * 1.5f + 200f, 120f); }
+        private void Guide() { string s = _prompt.Length > 0 ? _prompt : _hint; if (s.Length > 0) { _top.Set(s, 36, UiKit.Ivory); if (_top.Width > 1240f) _top.Set(s, Mathf.FloorToInt(36f * 1240f / _top.Width), UiKit.Ivory); _top.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(Mathf.Max(0f, 560f - (960f - _top.Width * 0.5f)), LineY); _topBand.rectTransform.sizeDelta = new Vector2(_top.Width * 1.5f + 260f, 170f); } _catKey.Set(_prompt, 24, UiKit.Ivory); }
+        private void Toast(string s, float t) { _toast.Set(s, 28, new Color(1f, 0.93f, 0.78f)); _toastTime = t; _toastBand.rectTransform.sizeDelta = new Vector2(_toast.Width * 1.5f + 200f, 120f); }
         /// <summary>How much of a region's name is on screen right now.</summary>
         public float TitleShown => _zoneGroup.alpha;
         private void Zone(string a, string b) { _zoneTitle.text = a; _zoneLine.text = b; _zoneAge = 0f; }

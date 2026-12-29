@@ -46,6 +46,14 @@ namespace Arpeggio
             return t;
         }
 
+        /// <summary>Draws one key of the keyboard and returns the width it needs.</summary>
+        public static float KeyCap(string k, Transform parent, int size, out RectTransform rt)
+        {
+            float h = size * 1.5f, w = Mathf.Max(h, k.Length * size * 0.62f * (k.Length > 6 ? 0.80f : 1f) + size * 0.75f);
+            var cap = Picture("Key", parent, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, h), ProceduralUiIcons.KeyCap, Color.white); cap.type = Image.Type.Sliced; cap.pixelsPerUnitMultiplier = 64f / h; rt = cap.rectTransform;
+            Label("K", cap.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, size * 0.02f), new Vector2(w, h), k, Mathf.RoundToInt(size * (k.Length > 1 ? 0.72f : 0.94f)), Ivory, TextAnchor.MiddleCenter, false, true).horizontalOverflow = HorizontalWrapMode.Overflow; return w;
+        }
+
         /// <summary>*word* becomes gold, and [key] gets the name on the device in use.</summary>
         public static string Shine(string s)
         {
@@ -83,7 +91,7 @@ namespace Arpeggio
 
         public void Set(string s, int size, Color color)
         {
-            _asked = s; _askedSize = size; _askedColor = color; string key = s + size + GameInput.PadActive + Lang.Turkish; if (key == _shown) return; _shown = key;
+            _asked = s; _askedSize = size; _askedColor = color; string key = s + size + GameInput.PadActive + Lang.Turkish + KeyBinds.Revision; if (key == _shown) return; _shown = key;
             foreach (var p in _parts) Destroy(p); _parts.Clear(); Width = 0f;
             if (string.IsNullOrEmpty(s)) return;
             s = GameInput.Sticks(Lang.T(s)); var items = new List<(RectTransform rt, float w)>(); bool gold = false; int i = 0;
@@ -94,10 +102,7 @@ namespace Arpeggio
                     int e = s.IndexOf(']', i); if (e < 0) e = s.Length - 1;
                     string k = GameInput.Name(s.Substring(i + 1, e - i - 1)); i = e + 1;
                     if (GameInput.PadActive) { float pw = PadButtons.Draw(k, transform, size * 1.55f, out var pad); items.Add((pad, pw)); _parts.Add(pad.gameObject); if (KeysOnly) break; continue; }
-                    float h = size * 1.5f, w = Mathf.Max(h, k.Length * size * 0.62f + size * 0.75f);
-                    var cap = UiKit.Picture("Key", transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, h), ProceduralUiIcons.KeyCap, Color.white); cap.type = Image.Type.Sliced; cap.pixelsPerUnitMultiplier = 64f / h;
-                    UiKit.Label("K", cap.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, size * 0.02f), new Vector2(w, h), k, Mathf.RoundToInt(size * (k.Length > 1 ? 0.72f : 0.94f)), UiKit.Ivory, TextAnchor.MiddleCenter, false, true).horizontalOverflow = HorizontalWrapMode.Overflow;
-                    items.Add((cap.rectTransform, w)); _parts.Add(cap.gameObject); if (KeysOnly) break; continue;
+                    float w = UiKit.KeyCap(k, transform, size, out var cap); items.Add((cap, w)); _parts.Add(cap.gameObject); if (KeysOnly) break; continue;
                 }
                 int n = i; while (n < s.Length && s[n] != '[' && s[n] != '*') n++;
                 if (n > i && !KeysOnly)
