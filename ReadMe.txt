@@ -25,7 +25,8 @@ Slow computer?   Settings > Picture quality. The game also picks a level by itse
 -----------
 The Guardian of Silence has stolen one voice from each town of a sakura valley. You are Kuro-Neko, a samurai cat with a
 flute and only one note left, Do. Every voice you bring home (Re, Mi, Sol, La) adds its own instrument to the music for
-good. At the summit you play the song of the five voices with everything you have found, and then face the Guardian.
+good: Re the flute, Mi the viola, Sol the strings, La the harp. Do brings the drum. At the summit you play the song of the
+five voices with everything you have found, and then face the Guardian.
 
 How to win:      find the four missing voices, play the song at the summit, defeat the Guardian of Silence.
 How to lose:     without Life the cat wakes up at the last Spirit Spring. Notes and skills are never lost.
@@ -82,7 +83,7 @@ group's own.
 5. HELP FROM OUTSIDE THE GROUP
 ------------------------------
 Two external playtesters tried the Milestone 2 build. Their findings are in the Milestone 2 report.
-Four more people from outside the group played builds informally and told us what they noticed. Such
+Demirhan Yorulmaz, İnci Sena, Emir Taha Gülcü and Ege Beçin played builds informally and told us what they noticed. Such
 remarks led to clearer guidance in the bamboo and the wind and to the repair of a visible mistake (the hat stayed in the
 cat's paw after defending).
 Nobody outside the group wrote code or made assets for the game.

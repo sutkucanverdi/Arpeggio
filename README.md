@@ -53,12 +53,27 @@ All keys can be changed in the settings. On a slow computer the game lowers the 
 - The song of the five voices at the summit: a rhythm stage with five strings, played with everything you have found. Play it really well and the Guardian loses his armor.
 - A Guardian fight in two movements, and free roaming after the ending.
 
-## New since version 1.0
+### The voices and their instruments
+
+| Voice | Where | Joins the music as |
+|---|---|---|
+| Do | the shore where the journey begins | drum |
+| Re | Koi Lanterns, the lantern town | flute |
+| Mi | Waterfall Temple | viola |
+| Sol | Bamboo Pass | strings |
+| La | Pillow Town | harp |
+
+A new instrument steps forward for a few seconds, then it plays along in every region for the rest of the journey.
+
+## New in the update of 29 December 2026 (Milestone 3)
 
 - The Short Demo, own key bindings, and three picture qualities with smooth edges.
 - Raiders have closed the road in four places. Only Wind Dash breaks through.
 - A new chase in Bamboo Pass, and a new crossing in the Echo Caves with a rolling drum and a singing bridge.
 - The summit song is played on a great flute.
+- A new journey begins with music. Before, the valley stayed silent until the first voice was heard.
+
+What we found while testing, with cause and repair: [Milestone3_Test_Findings.md](Docs/Milestone3_Test_Findings.md). Sources, help from outside the group and known limitations: [ReadMe.txt](ReadMe.txt).
 
 ## Open the Unity project
 
@@ -74,6 +89,7 @@ The playtested Milestone 2 build stays available as its own release: [milestone2
 ## Credits
 
 - Game design, story and development: Semih Utku Canverdi and Elif Beliz Özçimen.
+- Thanks to the players from outside the group who tried builds and told us what they noticed: Demirhan Yorulmaz, İnci Sena, Emir Taha Gülcü and Ege Beçin.
 - Lullaby "Valley Nocturne": Elif Beliz Özçimen, made with OpenAI Codex, rendered with FluidSynth and the TimGM6mb soundfont.
 - Region themes and sound effects: computed in code, written with a generative AI tool. Details are in [CREDITS.txt](Assets/Resources/Music/CREDITS.txt).
 - 3D nature models: Quaternius (CC0), see [the licence](Assets/ThirdParty/Quaternius/License_CC0.txt).
