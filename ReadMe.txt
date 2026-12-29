@@ -42,7 +42,7 @@ The song:        if you play 80 % of its notes or more, the Guardian loses his a
 All keys can be changed in Settings > Key bindings. The game shows the keys on the screen when they are needed.
 
                                Keyboard and mouse          Xbox controller
-Move / climb                   A D / W S (or arrows)       left stick
+Move / climb                   A D / W S (or arrows)       left stick (a light push walks)
 Jump, again in the air         Space                       A
 Hat: glide in the air,
      shield on the ground      hold F                      hold LT

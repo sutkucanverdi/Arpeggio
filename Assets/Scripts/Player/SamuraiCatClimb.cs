@@ -30,7 +30,7 @@ namespace Arpeggio
                 if (s == _left && _climbLock > 0f || p.y < s.Bottom - 0.4f || p.y > s.Top - 0.45f) continue;
                 float x = s.X(p.y), side = s.Side != 0 ? s.Side : p.x < x ? -1f : 1f, off = p.x - (x + side * s.Reach);
                 if (Mathf.Abs(off) > (s.Side == 0 ? 0.70f : 0.40f) || s.Side != 0 && off * side < -0.35f) continue;
-                if (inputX * -side < 0.3f && up < 0.5f && !(s.Side == 0 && _leapTime > 0f)) continue;
+                if (inputX * -side < 0.2f && up < 0.5f && !(s.Side == 0 && _leapTime > 0f)) continue;
                 if (GroundBelow(0f, out var hit) && hit.distance < 1.28f && up < 0.5f) continue; // feet still on the ground
                 _climb = s; _climbSide = side; _climbed = 0f; _verticalVel = 0f; _leapTime = 0f; _hop = 0f; _jumpBufferTimer = 0f; _coyoteTimer = 0f; _launched = false; _platform = null; CloseHat();
                 _canDoubleJump = true; _thirdStep = ArpeggioSession.Count("up_step") > 0; _wasGrounded = false;
@@ -55,14 +55,14 @@ namespace Arpeggio
             if (_climb == null && (_cc.isGrounded && GameInput.Climb < 0.5f || !TryGrab(inputX))) return false;
             if (!_climb.isActiveAndEnabled) { EndClimb(); return false; }
 
-            Vector3 p = transform.position; float up = GameInput.Climb, side = _climbSide; bool pole = _climb.Side == 0, toward = inputX * -side > 0.3f;
+            Vector3 p = transform.position; float up = GameInput.Climb, side = _climbSide; bool pole = _climb.Side == 0, toward = inputX * -side > 0.2f;
             _facingSign = -side; transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _facingSign >= 0f ? 90f : -90f, 0f), dt * 20f);
             _verticalVel = 0f; _currentHorizVel = 0f; _stride = 0f;
 
             if (GameInput.LeapDown)
             {
                 if (toward && !pole && _climb.Top - p.y > 2.6f) { _hop = 0.24f; ArpeggioMusicManager.Instance?.PlayHarmonicJump(false); GameFeelManager.Instance?.Dust(p + Vector3.up * 0.3f, side, 4, 0.36f, 1.6f); }
-                else { Leap(pole && Mathf.Abs(inputX) > 0.3f ? Mathf.Sign(inputX) : side); return true; }
+                else { Leap(pole && Mathf.Abs(inputX) > 0.2f ? Mathf.Sign(inputX) : side); return true; }
             }
             float speed = up > 0f ? up * ClimbUp : up * ClimbDown; if (_hop > 0f) { _hop -= dt; speed = 11.5f; }
 

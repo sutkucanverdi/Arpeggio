@@ -116,7 +116,9 @@ namespace Arpeggio
             bool climb = _hero != null && _hero.IsClimbing; if (climb) { _airTime = 0f; _reach += _hero.ClimbSpeed * dt * 2.1f; }
             _hold = Mathf.MoveTowards(_hold, climb ? 1f : 0f, dt * 9f); bool air = !_grounded && _airTime > 0.06f && !carried && !climb, glide = _hero != null && _hero.IsGliding; _open = Mathf.MoveTowards(_open, glide ? 1f : 0f, dt * (glide ? 6f : 7f)); float hang = Mathf.Sin(Time.time * 2.4f); bool guard = _hero != null && _hero.IsBlocking; _guardK = Mathf.MoveTowards(_guardK, guard ? 1f : 0f, dt * (guard ? 14f : 8f)); _clang = Mathf.MoveTowards(_clang, 0f, dt * 5f);
             float run = Mathf.Clamp01(_speed / 5f) * (air ? 0f : 1f), breathe = Mathf.Sin(_breath); _pushK = Mathf.MoveTowards(_pushK, _hero != null && _hero.IsPushing ? 1f : 0f, dt * 7f); run = Mathf.Max(run, _pushK * Mathf.Clamp01(_speed) * 0.62f);
-            _phase += _speed * dt / strideLength * Mathf.PI * 2f;
+            // At a walk the hero takes short steps that still reach the ground, instead of a run in slow motion.
+            float legs = _hero != null && !air ? Mathf.Max(run, 0.68f * Mathf.Clamp01(_speed / 0.9f)) : run, stride = _hero != null ? strideLength * Mathf.Lerp(0.62f, 1f, Mathf.InverseLerp(1.2f, 6f, _speed)) : strideLength;
+            _phase += _speed * dt / stride * Mathf.PI * 2f;
             float s = Mathf.Sin(_phase), c = Mathf.Cos(_phase), quick = 1f - Mathf.Exp(-22f / heaviness * dt), soft = 1f - Mathf.Exp(-10f * dt);
             float strike = _strikeLen > 0f ? 1f - _strike / _strikeLen : 1f; bool striking = _strike > 0f;
             float swing = striking ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(strike * 1.5f)) : 0f;
@@ -177,9 +179,9 @@ namespace Arpeggio
             }
             else
             {
-                float stance = (1f - run) * (3f + 6f * (heaviness - 1f)) + _windup * 10f;
-                Pose(legR, E(-s * 46f * run - _land * 42f - stance, 0f, 3f), quick); Pose(legL, E(s * 46f * run - _land * 42f + stance, 0f, -3f), quick);
-                Pose(shinR, E(Mathf.Max(0f, c) * 78f * run + _land * 78f + 5f), quick); Pose(shinL, E(Mathf.Max(0f, -c) * 78f * run + _land * 78f + 5f), quick);
+                float stance = (1f - legs) * (3f + 6f * (heaviness - 1f)) + _windup * 10f;
+                Pose(legR, E(-s * 46f * legs - _land * 42f - stance, 0f, 3f), quick); Pose(legL, E(s * 46f * legs - _land * 42f + stance, 0f, -3f), quick);
+                Pose(shinR, E(Mathf.Max(0f, c) * 78f * legs + _land * 78f + 5f), quick); Pose(shinL, E(Mathf.Max(0f, -c) * 78f * legs + _land * 78f + 5f), quick);
             }
 
             // --- arms
@@ -211,8 +213,8 @@ namespace Arpeggio
             else
             {
                 float gest = _talk * (0.5f + 0.5f * Mathf.Sin(Time.time * 3.1f));
-                ar = E(s * 40f * run + 4f + breathe * 2f - gest * 38f - kneel * 34f, 0f, 9f + gest * 10f); fr = E(-24f - run * 52f - guardArm - gest * 42f);
-                al = E(-s * 40f * run + 4f + breathe * 2f, 0f, -9f); fl = E(-20f - run * 52f - _talk * 34f * Mathf.Abs(Mathf.Sin(Time.time * 1.9f)));
+                ar = E(s * 40f * legs + 4f + breathe * 2f - gest * 38f - kneel * 34f, 0f, 9f + gest * 10f); fr = E(-24f - run * 52f - guardArm - gest * 42f);
+                al = E(-s * 40f * legs + 4f + breathe * 2f, 0f, -9f); fl = E(-20f - run * 52f - _talk * 34f * Mathf.Abs(Mathf.Sin(Time.time * 1.9f)));
             }
             if (_guardK > 0.01f && !striking) { al = Quaternion.Slerp(al, E(-74f + _clang * 22f, 6f, -4f), _guardK); fl = Quaternion.Slerp(fl, E(-22f - _clang * 34f), _guardK); ar = Quaternion.Slerp(ar, E(26f, 0f, 20f), _guardK); fr = Quaternion.Slerp(fr, E(-46f), _guardK); }
             if (_pushK > 0.01f && !striking) { al = Quaternion.Slerp(al, E(-104f + s * 5f, 8f, -8f), _pushK); fl = Quaternion.Slerp(fl, E(-14f), _pushK); ar = Quaternion.Slerp(ar, E(-104f - s * 5f, -8f, 8f), _pushK); fr = Quaternion.Slerp(fr, E(-14f), _pushK); }

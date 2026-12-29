@@ -52,7 +52,7 @@ namespace Arpeggio
             glow.intensity = Mathf.Lerp(glow.intensity, (_home ? _up < stones.Length ? 4.6f + 1.4f * Mathf.Sin(Time.time * 3f) : 2.4f : 3f) + _beat * 7f, 1f - Mathf.Exp(-12f * dt)); Hint(gm, cat); if (_home) return;
 
             Vector3 c = cat.transform.position; float dx = c.x - _p.x, dy = c.y - (_p.y - radius); bool level = dy > -1.4f && dy < 1.5f, beside = level && dx > 0f && dx < radius + Reach && cat.IsGrounded;
-            if (beside && GameInput.Move < -0.3f && !cat.IsBlocking) { cat.LeanOn(); if (_v > -PushPace) _v = Mathf.MoveTowards(_v, -PushPace, 9f * dt); }
+            if (beside && GameInput.Move < -0.2f && !cat.IsBlocking) { cat.LeanOn(); if (_v > -PushPace) _v = Mathf.MoveTowards(_v, -PushPace, 9f * dt); }
             if (level && cat.IsDashing && cat.FacingSign < 0f && dx > 0f && dx < radius + 1.2f && _v > -5f) { _v = -5f; Thump(0.7f); }
 
             float lean = (Way(_p.x + 0.4f) - Way(_p.x - 0.4f)) / 0.8f; bool downhill = _p.x < slopeStart;

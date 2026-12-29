@@ -73,14 +73,15 @@ namespace Arpeggio
         public static void NamesChanged() => OnDeviceChanged?.Invoke();
 
         // ==================== PLAYING ====================
-        /// <summary>-1 to 1. A light push on the stick walks, a full push runs.</summary>
+        /// <summary>-1 to 1. The further the stick is pushed, the faster the cat goes: slow steps, a walk, and near the edge a run.</summary>
         public static float Move
         {
             get
             {
                 float x = (KeyBinds.KeyHeld(GameAction.Right) ? 1f : 0f) - (KeyBinds.KeyHeld(GameAction.Left) ? 1f : 0f); if (Pad == null || x != 0f) return x;
                 float d = Pad.dpad.ReadValue().x; if (Mathf.Abs(d) > 0.4f) return Mathf.Sign(d);
-                float s = Pad.leftStick.ReadValue().x, a = Mathf.Abs(s); return a < 0.25f ? 0f : Mathf.Sign(s) * Mathf.Lerp(0.42f, 1f, Mathf.InverseLerp(0.25f, 0.72f, a));
+                Vector2 s = Pad.leftStick.ReadValue(); float most = Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y)), a = most < 0.01f ? 0f : Mathf.Abs(s.x) * s.magnitude / most; // a full push at a slant still runs
+                if (a < 0.18f) return 0f; return Mathf.Sign(s.x) * (a < 0.62f ? Mathf.Lerp(0.17f, 0.42f, Mathf.InverseLerp(0.18f, 0.62f, a)) : Mathf.Lerp(0.42f, 1f, Mathf.InverseLerp(0.62f, 0.90f, a)));
             }
         }
 

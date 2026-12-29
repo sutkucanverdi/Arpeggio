@@ -25,7 +25,7 @@ All keys can be changed in the settings. On a slow computer the game lowers the 
 
 | Action | Keyboard and mouse | Xbox controller |
 |---|---|---|
-| Move | A / D | Left stick |
+| Move | A / D | Left stick: a light push walks, a full push runs |
 | Climb golden rungs | W / S | Left stick |
 | Jump, and again in the air | Space | A |
 | Glide with the straw hat: break a long fall, ride a rising wind | hold F in the air | hold LT |
@@ -71,6 +71,7 @@ A new instrument steps forward for a few seconds, then it plays along in every r
 - Raiders have closed the road in four places. Only Wind Dash breaks through.
 - A new chase in Bamboo Pass, and a new crossing in the Echo Caves with a rolling drum and a singing bridge.
 - The summit song is played on a great flute.
+- With a controller the cat walks as slowly or as fast as you push the stick, with steps to match.
 - A new journey begins with music. Before, the valley stayed silent until the first voice was heard.
 
 What we found while testing, with cause and repair: [Milestone3_Test_Findings.md](Docs/Milestone3_Test_Findings.md). Sources, help from outside the group and known limitations: [ReadMe.txt](ReadMe.txt).

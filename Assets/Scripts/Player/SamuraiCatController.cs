@@ -255,7 +255,7 @@ namespace Arpeggio
                 _thirdStep = ArpeggioSession.Count("up_step") > 0;
                 ReadGround();
                 float pace = Mathf.Abs(_currentHorizVel);
-                if (pace > 1f && !_isDashing && (_stride += pace * dt) > (pace > 7f ? 2.3f : 1.5f)) { _stride = 0f; ArpeggioMusicManager.Instance?.PlayStep(); if (pace > 7f) GameFeelManager.Instance?.Dust(transform.position, -Mathf.Sign(_currentHorizVel), 1, 0.34f, 1.2f); }
+                if (pace > 1f && !_isDashing && (_stride += pace * dt) > (pace > 7f ? 2.3f : pace > 4f ? 1.5f : 0.9f)) { _stride = 0f; ArpeggioMusicManager.Instance?.PlayStep(); if (pace > 7f) GameFeelManager.Instance?.Dust(transform.position, -Mathf.Sign(_currentHorizVel), 1, 0.34f, 1.2f); }
             }
             else
             {
