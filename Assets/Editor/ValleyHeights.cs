@@ -226,7 +226,7 @@ namespace Arpeggio.Editor
             }), _vm["Prop"], Vector3.zero).name = "ElderRoots";
             Way(60f, 66f, 14f, E); Way(67.4f, 69f, 25f, E); Way(60f, 69f, 40.5f, E);
             ClimbWall(60f, 4.0f, 10f, -1, true, true, E); ClimbWall(67.2f, 14f, 11f, -1, true, true, E); ClimbWall(69f, 33f, 7.5f, 1, true, true, E);
-            Bough(69f, 25f, 12f, 1.0f, true, E); Bough(69f, 33f, 11.5f, 0.9f, true, E); Bough(60f, 35.5f, 8f, 0.75f, false, E); ClimbPole(84.6f, 4.2f, 31.5f, 1, 0.5f);
+            Bough(69f, 25f, 12f, 1.0f, true, E); Bough(69f, 33f, 11.5f, 0.9f, true, E); Bough(60f, 35.5f, 8f, 0.75f, false, E); ClimbPole(84.6f, 4.2f, 31.5f, 1, 0.5f, 1.1f);
             Lamp(new Vector3(63f, 17f, -1.4f), C(1f, 0.74f, 0.42f), 11f, 5f); Lamp(new Vector3(64.6f, 24f, -1.4f), C(1f, 0.74f, 0.42f), 10f, 4f); Lamp(new Vector3(75f, 28f, -2f), RoseGlow, 12f, 4f); Lamp(new Vector3(75f, 36f, -2f), RoseGlow, 12f, 4f);
             // The crown: cloud upon cloud of blossom
             float[] h = { 8.2f, 10.5f, 9.4f, 11.5f }, sp = { 3.6f, 4.6f, 3.2f, 5.2f }, ln = { 0.5f, -0.35f, -0.6f, 0.3f }; int[] ids = { 0, 1, 3, 5 }; var g = new System.Random(4);
@@ -301,7 +301,7 @@ namespace Arpeggio.Editor
             for (float y = 34f; y < 64f; y += 9f) { MistSheet(_looks[SanctuaryZone.BambooPass].mist, 674f, y, 11f, 52f, 16f); MistSheet(_vm["ShaftWarm"], 670f, y + 6f, 6f, 6f, 26f, 22f); Lamp(new Vector3(674f, y + 3f, -2.2f), C(0.90f, 1f, 0.56f), 13f, 4f); }
             Guide(new Rect(656f, 23f, 34f, 50f), NoteId.Sol, S(DoGuide.Kind.Go, 672f, 26f, 676f, 28f, 678.6f, 26.2f), S(DoGuide.Kind.Climb, 680.4f, 26.4f, 680.4f, 34.6f, 673.6f, 34f), S(DoGuide.Kind.Climb, 664.6f, 34f, 664.6f, 43.2f, 671f, 42.6f), S(DoGuide.Kind.Drum, 677.4f, 42.6f, 680f, 47f, 683f, 44.8f, 0), S(DoGuide.Kind.Drum, 683f, 44.8f, 681f, 49f, 679f, 47.1f, 1), S(DoGuide.Kind.Drum, 679f, 47.1f, 681f, 51f, 683.2f, 49.4f, 0), S(DoGuide.Kind.Go, 683.2f, 49.4f, 681f, 53.6f, 677.6f, 51.6f), S(DoGuide.Kind.Wind, 665.6f, 50.4f, 665.6f, 62.6f, 671.6f, 61f), S(DoGuide.Kind.Go, 671.6f, 61f, 674f, 63f, 677f, 61f), S(DoGuide.Kind.Fall, 684f, 61f, 684f, 50f, 686f, 26.2f));
             Hint(676f, 683f, 26f, "The voice sings in the *crown* of the bamboo."); // the pole, the cloth and the echoes say the rest
-            Deck(663.6f, 49.3f, 8f, B); Place(ValleyMeshes.ClimbPoleStem(23.2f), _vm["Prop"], new Vector3(661.6f, 25.7f, 2.3f)); Hint(660f, 670.4f, 50f, "Wind lifts an *open hat*. Leap into it and hold [F]."); Streamer(669.7f, 51.6f, 0.75f, new Vector2(667.9f, 53.4f), 2.7f); // whoever misses the first wind lands under it
+            Deck(663.6f, 49.3f, 8f, B); Place(ValleyMeshes.ClimbPoleStem(47f), _vm["Prop"], new Vector3(661.6f, 1.9f, 2.3f)); Hint(660f, 670.4f, 50f, "Wind lifts an *open hat*. Leap into it and hold [F]."); Streamer(669.7f, 51.6f, 0.75f, new Vector2(667.9f, 53.4f), 2.7f); // whoever misses the first wind lands under it
             Trail("trail_crown_", P(674.6f, 27.4f), P(677.6f, 27.4f), P(680.4f, 28.3f), P(680.4f, 30.3f), P(680.4f, 32.3f), P(680.4f, 34.3f), P(678.2f, 36.9f), P(675.8f, 36.5f), P(664.6f, 36.4f), P(664.6f, 38.4f), P(664.6f, 40.4f), P(664.6f, 42.4f), P(667.2f, 45.0f), P(669.8f, 44.6f), P(680.6f, 46.0f), P(683f, 46.6f), P(681f, 48.9f), P(679f, 48.9f), P(681.2f, 51.2f), P(683.2f, 51.2f), P(680.6f, 53.8f), P(672.4f, 52.9f), P(670.2f, 53.0f), P(665.6f, 52.6f), P(665.6f, 55.0f), P(665.6f, 57.4f), P(665.6f, 59.8f), P(666.4f, 62.4f), P(669.2f, 63.6f), P(671.8f, 62.6f));
         }
 

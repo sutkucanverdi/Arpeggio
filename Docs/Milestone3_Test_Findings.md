@@ -80,6 +80,8 @@ A team member played the current version and wrote down what was wrong or unclea
 | 24 | With a controller the cat could not walk slowly. The lightest push already gave almost half of the running speed | A team member playing with a controller | The stick was read in a narrow range: 42 % of the running speed at the first touch, all of it at about three quarters of the way | The speed follows the stick from slow steps to a run, and the legs take shorter steps at a walk. Measured with a simulated controller: 1.6 m/s at the lightest push, 3.1 at half, 9.2 at a full push |
 | 25 | At the first barricade the button E opened a talk with Master Toker, who was far away, and the picture showed the roof of a house | A team member while playing | If the cat slid out of his reach while they talked, the end of the talk still gave the button back to him | The button returns only if the cat is still in reach, and whatever is far away lets go of it. Reproduced by a script before the fix, gone after it |
 | 26 | The cat ran on the back of the giant koi | A team member while playing | The legs followed the speed of the fish | The cat rides on one knee, leans with the fish and leaps off at the shore |
+| 27 | One bamboo stalk at the entrance of Bamboo Crown ended in the air beside the cliff | A player's report, noted by Elif Beliz Özçimen (branch `m3/valley-nocturne`), then found by a script | The support of a deck started at the height of the ground, but the cliff ends before it | The stalk goes down into the mist |
+| 28 | The climbing pole on the lantern pier hung one metre above the planks | The same script, which looked under all 401 stalks and poles | The pole began above the pier and had no foot | The pole stands on the pier |
 
 Changes that came from the same notes: own key bindings, places that need Wind Dash, more realistic temple gates, arrows that visibly spring off the hat, new lines for Master Toker, new sounds for his scene with the ninja, a slightly easier final song. The crossing with the crystals in the Echo Caves was replaced: a fallen drum is pushed home and struck, and a lever lets down a bridge of wooden bars. The Short Demo was rebuilt because it jumped from place to place: it is now the first chapter, without jumps, and ends with a film and a page of its own.
 
@@ -99,6 +101,7 @@ Changes that came from the same notes: own key bindings, places that need Wind D
 | Random input after items 22 and 23 were fixed, 2 sessions, about 4 minutes: title and valley, duel | Nothing new |
 | The steps of the live demo by a script: title, first chapter up to the first climb, change to the summit, 40 seconds of the song | 1 minute 18 seconds without a pause |
 | Everything that answers to E in the valley (33 things, 3 places each) after item 25 | All 99 tries answered |
+| Foot of every bamboo stalk and climbing pole in the valley (401) after items 27 and 28 | None ends in the air where the player can see it. Eight feet hang out of sight, far below the road or behind the ground |
 | Random input after items 25 and 26, 1 session, 100 seconds | Nothing new |
 | Frames per second on Intel UHD graphics, 8 places | High 16 to 25 (with the new edge smoothing), Medium 30 to 47, Low 59 to 88 |
 
