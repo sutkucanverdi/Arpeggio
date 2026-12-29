@@ -33,8 +33,8 @@ How to lose:     without Life the cat wakes up at the last Spirit Spring. Notes 
                  Water and deep falls cost Life. At the summit the duel starts again, and the song stays played.
 What you see:    lanterns are Life, blue crystals are Energy, the five medals are the voices you have found.
                  A line on the right names the next step when it changes. The map [M] and the notebook [N] show the rest.
-The song:        if you play 80 % of its notes or more, the Guardian loses his armor and critical hits become
-                 twice as likely (50 % instead of 25 %).
+The song:        if you play 80% of its notes or more, the Guardian loses his armor and critical hits become
+                 twice as likely (50% instead of 25%).
 
 
 3. CONTROLS
@@ -46,9 +46,9 @@ Move / climb                   A D / W S (or arrows)       left stick (a light p
 Jump, again in the air         Space                       A
 Hat: glide in the air,
      shield on the ground      hold F                      hold LT
-Spirit Slash                   J or left click             X
-Spirit Arc                     K or right click            B
-Wind Dash                      L or Shift                  RT
+Spirit Slash                   left click or J             X
+Spirit Arc                     right click or K            B
+Wind Dash                      Shift or L                  RT
 Chord Smash                    Q                           RB
 Talk, use, save                E                           Y
 Listen to a voice              hold E                      hold Y
@@ -94,6 +94,7 @@ Nobody outside the group wrote code or made assets for the game.
 ------------------
 Bond, J. G. (2023). Introduction to Game Design, Prototyping, and Development (3rd ed.). Pearson.
 Games that inspired us: Ori and the Will of the Wisps (Moon Studios, 2020), Guitar Hero (Harmonix, 2005).
+We did not follow any tutorials, videos or other websites. The pages of the assets we used are linked in section 4.
 
 
 7. KNOWN BUGS AND LIMITATIONS

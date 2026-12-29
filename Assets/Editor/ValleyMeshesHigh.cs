@@ -102,6 +102,12 @@ namespace Arpeggio.Editor
             return pen;
         });
 
+        /// <summary>The top of an eave, from the wall outwards. The cat walks on it, so it meets the floor behind it.</summary>
+        public static Vector2[] EaveLine(float w, float storey, int i, int side)
+        {
+            var p = new Vector2[7]; for (int k = 0; k <= 6; k++) { float t = k / 6f; p[k] = new Vector2((side < 0 ? 0.1f : w - 0.1f) + side * (3.1f - i * 0.12f) * t, (i + 1) * storey - 1.25f * (1f - Mathf.Pow(1f - t, 1.6f))); } return p;
+        }
+
         /// <summary>Lantern Tower, cut open towards the player. x runs 0..w, y = 0 is the ground floor. holes: open part of the floor above each storey.</summary>
         public static Mesh TowerCut(float w, float storey, Vector2[] holes) => Get("TowerCut", () =>
         {
@@ -125,7 +131,7 @@ namespace Arpeggio.Editor
                 if (i > 0) { var h = holes[i - 1]; foreach (var (a, b) in new[] { (1f, h.x), (h.y, w - 1f) }) { if (b - a < 0.05f) continue; pen.Ink(Wood * 0.9f); pen.Box(new Vector3((a + b) * 0.5f, y - 0.22f, 0.3f), new Vector3(b - a, 0.44f, 5.8f), 0.04f); pen.Ink(Wood * 1.25f); for (float x = a + 0.35f; x < b - 0.2f; x += 0.7f) pen.Box(new Vector3(x, 0.0f + y, 0.3f), new Vector3(0.62f, 0.03f, 5.7f)); pen.Ink(red); pen.Box(new Vector3((a + b) * 0.5f, y - 0.28f, -2.68f), new Vector3(b - a, 0.52f, 0.20f), 0.05f); for (float x = a + 0.6f; x < b; x += 1.6f) { pen.Ink(Gilt, 0.2f); pen.Ellipsoid(new Vector3(x, y - 0.28f, -2.80f), new Vector3(0.13f, 0.13f, 0.05f), 10, 6); } } }
                 foreach (int side in new[] { -1, 1 }) // eaves
                 {
-                    float x0 = side < 0 ? 0.1f : w - 0.1f, y0 = y + storey + 0.55f, reach = 3.1f - i * 0.12f; if (i == n - 1) continue; int ribs = 0;
+                    float x0 = side < 0 ? 0.1f : w - 0.1f, y0 = y + storey - 0.13f, reach = 3.1f - i * 0.12f; if (i == n - 1) continue; int ribs = 0;
                     for (float z = -3.3f; z <= 3.9f; z += 0.30f, ribs++) { var p = new List<Vector3>(); float lift = Mathf.Pow(Mathf.Abs(z - 0.3f) / 3.6f, 4f) * 0.45f; for (int k = 0; k <= 6; k++) { float t = k / 6f; p.Add(new Vector3(x0 + side * reach * t, y0 - 1.25f * (1f - Mathf.Pow(1f - t, 1.6f)) + lift * t, z)); } var c = tile * (ribs % 2 == 0 ? 1.15f : 0.7f); pen.Ink(c); pen.Tube(p, _ => ribs % 2 == 0 ? 0.13f : 0.10f, 6); }
                     pen.Ink(dark); pen.Box(new Vector3(x0 + side * reach * 0.96f, y0 - 1.36f, 0.3f), new Vector3(0.16f, 0.14f, 7.2f)); Lantern(pen, new Vector3(x0 + side * reach * 0.92f, y0 - 1.42f, -3.2f), 0.40f, Rgb(1f, 0.46f, 0.26f));
                 }

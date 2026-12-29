@@ -82,8 +82,38 @@ A team member played the current version and wrote down what was wrong or unclea
 | 26 | The cat ran on the back of the giant koi | A team member while playing | The legs followed the speed of the fish | The cat rides on one knee, leans with the fish and leaps off at the shore |
 | 27 | One bamboo stalk at the entrance of Bamboo Crown ended in the air beside the cliff | A player's report, noted by Elif Beliz Özçimen (branch `m3/valley-nocturne`), then found by a script | The support of a deck started at the height of the ground, but the cliff ends before it | The stalk goes down into the mist |
 | 28 | The climbing pole on the lantern pier hung one metre above the planks | The same script, which looked under all 401 stalks and poles | The pole began above the pier and had no foot | The pole stands on the pier |
+| 29 | After a failed part of the final song, notes of the old part stayed on the road and under the flute | A team member while playing | The song went back in time, but notes that already lay on the road were only hidden near their own beat | All notes are cleared before the part starts again, and the screen counts down. A script failed three times on purpose: no old note was left |
+| 30 | A double jump in the low hall of the Echo Caves cost a life, and the stone spikes above seemed to be the reason | Akın Akca while playing | The spikes only decorate. The danger area of the pool one floor higher reached six metres down, through the ceiling | The area ends inside the rock. Eleven double jumps along the hall by a script: no life lost, and the pool itself still costs one |
+| 31 | The cat fell through the small roofs on the sides of the Lantern Tower, which look like a floor | Akın Akca while playing | The roofs were only a picture | The cat can stand and walk on all six |
+| 32 | The dragon attacked on the first deck of the Bamboo Crown | Akın Akca while playing | The deck hangs over the last raft of the chase, just inside the height where the dragon hunts | It no longer hunts on these decks. On the rafts it still does |
+| 33 | Quest news and the warning before the chase were easy to miss, and the tips named J, K and L although the mouse and Shift are easier | Akın Akca while playing | Small words on a soft shadow. The first key of an action was always the one shown | Quest news has larger words and slides in from the side with light and sparks, the edges of the screen turn faintly red while the dragon hunts, and the tips name left click, right click and Shift |
+| 34 | At the summit the button for the song was offered only near the first bell. Whoever walked on found no way to begin | A team member while playing | The button worked within 3.4 metres of one spot, but the stage goes on for 15 metres. After a fall it could also stay away, here and beside the lost voices | It works from the first bell to the end of the stage, and it comes back after a fall. Tried by a script at nine places |
 
 Changes that came from the same notes: own key bindings, places that need Wind Dash, more realistic temple gates, arrows that visibly spring off the hat, new lines for Master Toker, new sounds for his scene with the ninja, a slightly easier final song. The crossing with the crystals in the Echo Caves was replaced: a fallen drum is pushed home and struck, and a lever lets down a bridge of wooden bars. The Short Demo was rebuilt because it jumped from place to place: it is now the first chapter, without jumps, and ends with a film and a page of its own.
+
+### How the final song became easier
+
+People who played the song for the first time said that it was hard. The team member who had played it many times had got used to it and did not notice this any more. The values changed twice on 29 December. Speed and number of notes (150) stayed the same.
+
+| Value | 27 December | 29 December, first change | 29 December, final |
+|---|---|---|---|
+| Time around a note in which it counts | 0.13 seconds before or after | 0.15 | 0.165, and 0.20 in the first part |
+| Time for "Perfect" | 0.055 seconds | 0.060 | 0.060 |
+| Harmony lost by a missed note | 5 % of the bar | 3.8 % | 2.8 % |
+| Harmony lost by a wrong hole | 1.2 % of the bar | 1.2 % | 0.8 % |
+| Harmony won by a note in a streak | Always the same | Up to 1.75 times as much, after 30 notes without a miss | The same |
+| Part of the notes that breaks the Guardian's armor | 85 % | 80 % | 80 % |
+| Notes on X and B together | Some | None | None |
+
+Why these values: an imagined beginner who hits about half of the notes was calculated 1500 times. With the values of 27 December the song broke three times, with the final values less than once on average. For a practised player almost nothing changes. This is a calculation with assumed numbers, not a test with people. In the game itself a script that plays like a beginner hit 91 of 150 notes, and the song was not interrupted. New players have not tried the final values yet.
+
+The screen before the song now says in a line of its own that 80 % of the notes break the Guardian's armor. Before, this stood in small letters behind another sentence.
+
+Help that was already there: after each break the time around a note grows by 18 %, and after the third break the song is not interrupted any more. So nobody can get stuck in it, and the Guardian can also be fought with his armor on.
+
+### Item 33 needed two tries
+
+First the warning stood in large red letters in the middle of the screen, and the quest news on a dark plate. Both were easy to see, but in the game they looked like foreign objects and broke the mood, so a team member had them removed the same evening. In the final version the words come in without a box, with a short shower of light, and the danger is shown by a faint red at the edges.
 
 | Check after the changes | Result |
 |---|---|
@@ -103,6 +133,8 @@ Changes that came from the same notes: own key bindings, places that need Wind D
 | Everything that answers to E in the valley (33 things, 3 places each) after item 25 | All 99 tries answered |
 | Foot of every bamboo stalk and climbing pole in the valley (401) after items 27 and 28 | None ends in the air where the player can see it. Eight feet hang out of sight, far below the road or behind the ground |
 | Random input after items 25 and 26, 1 session, 100 seconds | Nothing new |
+| All 13 danger areas of the valley after item 30 | No other one reaches into a place where the cat can stand |
+| Random input after items 29 to 34, 6 sessions, about 8 minutes: valley, summit | Once the hurt cat was reported as hidden for more than half a second, right after a fall. The same input again and another session did not show it. Otherwise nothing new |
 | Frames per second on Intel UHD graphics, 8 places | High 16 to 25 (with the new edge smoothing), Medium 30 to 47, Low 59 to 88 |
 
 Not tested: these fixes have not been played by a person yet, and nobody has checked the new sounds by ear.

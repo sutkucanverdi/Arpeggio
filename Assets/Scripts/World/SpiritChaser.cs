@@ -50,11 +50,14 @@ namespace Arpeggio
             if (rafts != null) foreach (var r in rafts) if (r != null) r.ResetNow();
         }
 
+        /// <summary>The first decks of the Bamboo Crown hang over the last raft. It does not hunt up there.</summary>
+        private bool Crown(float x, float y) => rafts != null && rafts.Length > 0 && rafts[rafts.Length - 1] != null && x > endX - 8f && y > rafts[rafts.Length - 1].transform.position.y + 11f;
+
         private void Update()
         {
             if (_cat == null || (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive)) return;
             float dt = Time.deltaTime, cx = _cat.transform.position.x, cy = _cat.transform.position.y;
-            bool inside = cx > startX && cx < endX && (rafts == null || rafts.Length == 0 || rafts[0] == null || cy < rafts[0].transform.position.y + 15f); // it does not hunt in the crowns
+            bool inside = cx > startX && cx < endX && (rafts == null || rafts.Length == 0 || rafts[0] == null || cy < rafts[0].transform.position.y + 15f) && !Crown(cx, cy);
 
             if (!_hunting && inside)
             {

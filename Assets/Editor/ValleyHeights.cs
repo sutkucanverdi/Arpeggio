@@ -119,9 +119,9 @@ namespace Arpeggio.Editor
         private static Material CaveWater() { var m = MakeMat("Valley_CaveWater", Shader.Find("Arpeggio/Water"), Color.white); m.SetColor("_Deep", C(0.03f, 0.08f, 0.24f, 0.96f)); m.SetColor("_Shallow", C(0.10f, 0.34f, 0.60f, 0.90f)); m.SetColor("_Sky", C(0.10f, 0.20f, 0.42f)); m.SetColor("_Foam", C(0.55f, 0.85f, 1f)); m.SetFloat("_Clear", 2.4f); m.SetFloat("_Calm", 0.75f); UnityEditor.EditorUtility.SetDirty(m); return m; }
 
         /// <summary>Still water in a cave. Falling in costs one Life.</summary>
-        private static void Pool(float x0, float x1, float y)
+        private static void Pool(float x0, float x1, float y, float deep = 6f)
         {
-            Place(ValleyMeshes.Get($"Pool_{x0:F0}_{y:F0}", () => { var pen = new MeshPen(); pen.Face(new Vector3(0f, 0f, -2.5f), new Vector3(x1 - x0, 0f, -2.5f), new Vector3(x1 - x0, 0f, 6.5f), new Vector3(0f, 0f, 6.5f), Vector3.up); return pen; }), CaveWater(), new Vector3(x0, y, 0f), 0f, 1f, null, false).name = "Pool"; Hazard(x0, x1, y - 0.3f, BlueGlow);
+            Place(ValleyMeshes.Get($"Pool_{x0:F0}_{y:F0}", () => { var pen = new MeshPen(); pen.Face(new Vector3(0f, 0f, -2.5f), new Vector3(x1 - x0, 0f, -2.5f), new Vector3(x1 - x0, 0f, 6.5f), new Vector3(0f, 0f, 6.5f), Vector3.up); return pen; }), CaveWater(), new Vector3(x0, y, 0f), 0f, 1f, null, false).name = "Pool"; Hazard(x0, x1, y - 0.3f, BlueGlow, false, deep);
         }
 
         private static void HangingBell(float x, float y, float chain, string flag, string message, out ResonanceBellTarget bell)
@@ -245,6 +245,10 @@ namespace Arpeggio.Editor
             Place(ValleyMeshes.TowerCut(w, s, holes), _vm["Prop"], new Vector3(x0, y0, 0f)).name = "LanternTower";
             Solid("Base", new Vector3(x0 + 8f, y0 - 3f, 0f), new Vector3(21f, 6f, 2f)); Way(229.6f, 250.4f, y0, T); Solid("WallL", new Vector3(x0 + 0.5f, y0 + 17.6f, 0f), new Vector3(1f, 20.8f + 6f, 4f)); Solid("WallR", new Vector3(x0 + 15.5f, y0 + 10.5f, 0f), new Vector3(1f, 21f, 4f)); Solid("WallR2", new Vector3(x0 + 15.5f, y0 + 28f, 0f), new Vector3(1f, 5.6f, 4f)); Solid("Roof", new Vector3(x0 + 8f, y0 + 28.6f, 0f), new Vector3(w, 1f, 4f));
             for (int i = 0; i < 3; i++) { float y = y0 + (i + 1) * s; foreach (var (a, b) in new[] { (1f, holes[i].x), (holes[i].y, w - 1f) }) if (b - a > 0.05f) { Solid("Floor", new Vector3(x0 + (a + b) * 0.5f, y - 0.22f, 0f), new Vector3(b - a, 0.44f, 2f)); Way(x0 + a, x0 + b, y, T); } }
+            for (int i = 0; i < 3; i++) foreach (int side in new[] { -1, 1 }) // the eaves carry the cat
+            {
+                var eave = ValleyMeshes.EaveLine(w, s, i, side); for (int k = 0; k + 1 < eave.Length; k++) { Vector2 a = eave[k], b = eave[k + 1], d = b - a, up = new Vector2(-d.y, d.x).normalized; if (up.y < 0f) up = -up; var c = (a + b) * 0.5f - up * 0.10f; Solid("Eave", new Vector3(x0 + c.x, y0 + c.y, 0f), new Vector3(d.magnitude + 0.06f, 0.2f, 2f)).transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg); }
+            }
             ClimbPole(239.2f, 3.1f, 10.6f, 2, 0f); BeatStep(241.4f, 12.4f, 0, T); BeatStep(245.2f, 14.7f, 1, T); ClimbWall(233f, 17.2f, 9.2f, 1, false, false, T);
             BuildBeastEnemy(root, new Vector3(237f, 3f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(236f, 10f, 0f), EnemyArchetype.FerretNinja, mats); BuildBeastEnemy(root, new Vector3(240f, 17f, 0f), EnemyArchetype.LynxRonin, mats); BuildBeastEnemy(root, new Vector3(238f, 17f, 0f), EnemyArchetype.WolfArcher, mats);
             for (int i = 0; i < 4; i++) foreach (float x in new[] { 236f, 244f }) Lamp(new Vector3(x, y0 + i * s + 4.4f, -1.2f), C(1f, 0.60f, 0.32f), 10f, 4.2f);
@@ -279,7 +283,7 @@ namespace Arpeggio.Editor
             Carve(m, "EchoCaves", new Rect(338f, -58f, 120f, 84f), look.rock, 7, 1);
             foreach (var (a, b, y) in new[] { (390f, 411f, -22f), (378f, 390f, -24.5f), (373f, 380f, -27f), (352f, 357.4f, -23f), (346f, 364f, -43f), (367.4f, 374f, -42.4f), (389.4f, 396.6f, -42f), (400.4f, 418f, -42.6f), (416f, 424f, -42.6f), (424f, 444f, -22f), (409f, 416f, -22f) }) Way(a, b, y, Q);
             WellOfEchoes(); BuildSpiritSaveWell(root, new Vector3(396f, -22f, 0f), "EchoHallWell", "Echo Hall Spirit Spring", false, crystal, mats); BuildSpiritSaveWell(root, new Vector3(355.5f, -43f, 0f), "DeepStageWell", "Sunken Stage Spirit Spring", false, crystal, mats);
-            DrumCrossing(_valley.Find("EchoCaves").GetComponent<MeshCollider>(), 392.6f, -22f, 391.4f, 376.2f, -27f, -31.6f, Q, P(369.4f, -26f), P(364.8f, -24.9f), P(360.4f, -23.9f)); Pool(357.4f, 373f, -31.6f); GoldString(365f, -18.6f, 2); ClimbPole(348.6f, -42.9f, 22.5f, 1, 0f);
+            DrumCrossing(_valley.Find("EchoCaves").GetComponent<MeshCollider>(), 392.6f, -22f, 391.4f, 376.2f, -27f, -31.6f, Q, P(369.4f, -26f), P(364.8f, -24.9f), P(360.4f, -23.9f)); Pool(357.4f, 373f, -31.6f, 2.4f); GoldString(365f, -18.6f, 2); ClimbPole(348.6f, -42.9f, 22.5f, 1, 0f);
             SingingBridge(371.4f, -42.4f, 373.2f, 390.2f, -42.36f, -42.04f, Q); Pool(364.4f, 400.4f, -45.2f);
             Place(ValleyMeshes.Instrument(1), _vm["Prop"], new Vector3(384f, -37.6f, 2.6f), 0f, 4.6f).name = "SunkenBiwa"; Place(ValleyMeshes.Instrument(2), _vm["Prop"], new Vector3(368.7f, -40.75f, 2.5f), 0f, 1.7f).name = "SunkenTaiko"; Place(ValleyMeshes.Instrument(0), _vm["Prop"], new Vector3(394f, -35f, 3.8f), 0f, 3.4f).name = "SunkenFlute";
             ClimbPole(418.4f, -42.5f, 9.6f, 1, 0f); BeatStep(422f, -33.2f, 0, Q); BeatStep(418.2f, -30.8f, 1, Q); ClimbWall(424f, -30.4f, 8.4f, -1, false, true, Q);

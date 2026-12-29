@@ -62,7 +62,7 @@ namespace Arpeggio
             var gm = GameManager.Instance; float dt = Time.deltaTime; if (gm == null || gm.Player == null || dt <= 0f) return; if (_cat == null) { _cat = gm.Player; _body = _cat.GetComponent<CharacterMotion>(); }
             if (_bloom >= 0f) { Bloom(dt); return; }
             Vector3 c = _cat.transform.position; bool near = gm.IsGameplayActive && _open() && Mathf.Abs(c.x - _home.x) < Reach && Mathf.Abs(c.y - _ground) < 2.4f;
-            if (near && !_near) { _near = true; Near = this; _cat.SetNearbyInteractable(this, _prompt); } else if (!near && _near) Leave();
+            if (near && (!_near || !_held && !_cat.Reaches(this))) { _near = true; Near = this; _cat.SetNearbyInteractable(this, _prompt); } else if (!near && _near) Leave();
 
             bool hold = _near && GameInput.UseHeld && (_held || _cat.IsGrounded && _cat.IsNearest(this));
             if (hold && !_held) Begin(c); else if (!hold && _held) { Free(); if (_near) _cat.SetNearbyInteractable(this, _prompt); }

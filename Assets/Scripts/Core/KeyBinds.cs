@@ -95,7 +95,8 @@ namespace Arpeggio
         /// <summary>The name of the button that does what the token stands for.</summary>
         public static string Name(string token, GameAction a, bool pad)
         {
-            if (pad) return HasPad(a) ? Code(a, PadSlot) : "LS"; string first = Code(a, 0), second = Code(a, 1); string code = first == token || second == token ? token : first != "" ? first : second; return Show(code);
+            if (pad) return HasPad(a) ? Code(a, PadSlot) : "LS"; string first = Code(a, 0), second = Code(a, 1); if (second != "" && (a == GameAction.Slash || a == GameAction.Arc || a == GameAction.Dash)) return Show(second); // the mouse and Shift lie better in the hand
+            string code = first == token || second == token ? token : first != "" ? first : second; return Show(code);
         }
 
         /// <summary>What is printed on a key.</summary>

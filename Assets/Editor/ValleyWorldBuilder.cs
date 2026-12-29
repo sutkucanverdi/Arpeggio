@@ -272,9 +272,9 @@ namespace Arpeggio.Editor
             Note(x - half, x + half, y, y, ValleyRoute.Kind.Pad, zone);
         }
 
-        private static void Hazard(float x0, float x1, float top, Color splash, bool gentle = false)
+        private static void Hazard(float x0, float x1, float top, Color splash, bool gentle = false, float deep = 6f)
         {
-            var b = Solid("Hazard", new Vector3((x0 + x1) * 0.5f, top - 3f, 0f), new Vector3(x1 - x0, 6f, 6f)); b.isTrigger = true;
+            var b = Solid("Hazard", new Vector3((x0 + x1) * 0.5f, top - deep * 0.5f, 0f), new Vector3(x1 - x0, deep, 6f)); b.isTrigger = true;
             b.gameObject.AddComponent<HazardVolume>().Configure(splash, gentle);
         }
 

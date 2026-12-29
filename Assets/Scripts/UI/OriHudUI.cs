@@ -36,6 +36,7 @@ namespace Arpeggio
         private Image _echoOrb; private KeyLine _top, _catKey; private RectTransform _catKeyRt, _questRt;
         private string _prompt = "", _hint = ""; private CanvasGroup _toastFade; private float _toastTime, _zoneAge = 99f, _questAge = 99f, _echoShown, _echoPulse, _calm = 1f;
 
+        private const float QuestX = -346f; private readonly Image[] _spark = new Image[26]; private Image _questFlash, _questRule, _questSweep; private float _dread;
         private static readonly NoteId[] Scale = { NoteId.Do, NoteId.Re, NoteId.Mi, NoteId.Sol, NoteId.La };
         private static readonly Color Life = new Color(1f, 0.66f, 0.32f), Energy = new Color(0.40f, 0.86f, 1f);
 
@@ -81,12 +82,18 @@ namespace Arpeggio
             UiKit.Picture("Rule", z, new Vector2(0.5f, 0.5f), new Vector2(0f, -26f), new Vector2(420f, 3f), ProceduralUiIcons.SoftGlow, new Color(1f, 0.82f, 0.50f));
             _zoneLine = UiKit.Label("Line", z, new Vector2(0.5f, 0.5f), new Vector2(0f, -58f), new Vector2(1300f, 40f), "", 28, new Color(0.96f, 0.90f, 0.86f));
 
-            // Quest news
-            _questRt = UiKit.Box("QuestNews", transform, new Vector2(1f, 0.70f), new Vector2(-300f, 0f), new Vector2(540f, 150f)); _questGroup = _questRt.gameObject.AddComponent<CanvasGroup>(); _questGroup.alpha = 0f;
-            UiKit.Picture("Band", _questRt, new Vector2(0.5f, 0.5f), new Vector2(40f, 0f), new Vector2(880f, 270f), ProceduralUiIcons.SoftGlow, new Color(0f, 0f, 0.03f, 0.86f));
-            _questKind = UiKit.Label("Kind", _questRt, new Vector2(0.5f, 0.5f), new Vector2(0f, 48f), new Vector2(520f, 30f), "", 22, UiKit.Gold, TextAnchor.MiddleRight);
-            _questTitle = UiKit.Label("Title", _questRt, new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(520f, 44f), "", 36, UiKit.Ivory, TextAnchor.MiddleRight, true);
-            _questGoal = UiKit.Label("Goal", _questRt, new Vector2(0.5f, 0.5f), new Vector2(0f, -28f), new Vector2(520f, 34f), "", 24, UiKit.Soft, TextAnchor.MiddleRight);
+            // Quest news: no box, only words that slide in from the side in a shower of light
+            Vector2 mr = new Vector2(1f, 0.5f), qm = new Vector2(0.5f, 0.5f); _questRt = UiKit.Box("QuestNews", transform, new Vector2(1f, 0.70f), new Vector2(QuestX, 0f), new Vector2(600f, 180f)); _questGroup = _questRt.gameObject.AddComponent<CanvasGroup>(); _questGroup.alpha = 0f;
+            UiKit.Picture("Shade", _questRt, qm, new Vector2(70f, 0f), new Vector2(980f, 330f), ProceduralUiIcons.SoftGlow, new Color(0.03f, 0.01f, 0.09f, 0.50f));
+            _questFlash = UiKit.Picture("Flash", _questRt, qm, new Vector2(90f, 8f), new Vector2(820f, 300f), ProceduralUiIcons.SoftGlow, Color.clear);
+            _questRule = UiKit.Picture("Rule", _questRt, mr, new Vector2(0f, -17f), new Vector2(10f, 7f), ProceduralUiIcons.Streak, new Color(1f, 0.82f, 0.46f)); _questRule.rectTransform.pivot = mr;
+            _questKind = UiKit.Label("Kind", _questRt, qm, new Vector2(0f, 60f), new Vector2(600f, 34f), "", 27, UiKit.Gold, TextAnchor.MiddleRight);
+            _questTitle = UiKit.Label("Title", _questRt, qm, new Vector2(0f, 16f), new Vector2(600f, 54f), "", 44, UiKit.Ivory, TextAnchor.MiddleRight, true);
+            _questGoal = UiKit.Label("Goal", _questRt, qm, new Vector2(0f, -54f), new Vector2(600f, 70f), "", 28, UiKit.Ivory, TextAnchor.UpperRight);
+            foreach (var (t, small) in new[] { (_questTitle, 28), (_questGoal, 21) }) { t.resizeTextForBestFit = true; t.resizeTextMinSize = small; t.resizeTextMaxSize = t.fontSize; t.verticalOverflow = VerticalWrapMode.Truncate; }
+            foreach (var t in new[] { _questKind, _questTitle, _questGoal }) { var o = t.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.03f, 0f, 0.07f, 0.62f); o.effectDistance = new Vector2(1.5f, -1.5f); }
+            _questSweep = UiKit.Picture("Sweep", _questRt, qm, Vector2.zero, new Vector2(190f, 96f), ProceduralUiIcons.SoftGlow, Color.clear);
+            for (int i = 0; i < _spark.Length; i++) _spark[i] = UiKit.Picture("Spark", _questRt, qm, Vector2.zero, Vector2.one * 34f, i % 5 == 4 ? ProceduralUiIcons.NoteGlyph : ProceduralUiIcons.Star, Color.clear);
 
             // Guardian
             var boss = UiKit.Box("Boss", transform, top, new Vector2(0f, -62f), new Vector2(760f, 90f)); _boss = boss.gameObject;
@@ -148,7 +155,7 @@ namespace Arpeggio
 
         private void Prompt(string s) { _prompt = s ?? ""; Guide(); }
         private void Hint(string s) { _hint = s ?? ""; Guide(); }
-        private void Guide() { string s = _prompt.Length > 0 ? _prompt : _hint; if (s.Length > 0) { _top.Set(s, 36, UiKit.Ivory); if (_top.Width > 1240f) _top.Set(s, Mathf.FloorToInt(36f * 1240f / _top.Width), UiKit.Ivory); _top.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(Mathf.Max(0f, 560f - (960f - _top.Width * 0.5f)), LineY); _topBand.rectTransform.sizeDelta = new Vector2(_top.Width * 1.5f + 260f, 170f); } _catKey.Set(_prompt, 24, UiKit.Ivory); }
+        private void Guide() { if (_top == null) return; string s = _prompt.Length > 0 ? _prompt : _hint; if (s.Length > 0) { _top.Set(s, 36, UiKit.Ivory); if (_top.Width > 1240f) _top.Set(s, Mathf.FloorToInt(36f * 1240f / _top.Width), UiKit.Ivory); _top.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(Mathf.Max(0f, 560f - (960f - _top.Width * 0.5f)), LineY); _topBand.rectTransform.sizeDelta = new Vector2(_top.Width * 1.5f + 260f, 170f); } _catKey.Set(_prompt, 24, UiKit.Ivory); }
         private void Toast(string s, float t) { _toast.Set(s, 28, new Color(1f, 0.93f, 0.78f)); _toastTime = t; _toastBand.rectTransform.sizeDelta = new Vector2(_toast.Width * 1.5f + 200f, 120f); }
         /// <summary>How much of a region's name is on screen right now.</summary>
         public float TitleShown => _zoneGroup.alpha;
@@ -163,6 +170,23 @@ namespace Arpeggio
             if ((_roadCheck -= dt) > 0f || _questAge < 6.5f || _zoneAge < 5f || _prompt.Length > 0) return; _roadCheck = 0.5f;
             var m = Quests.Main(); bool news = m.goal != _road; if (!news && !(_still > 12f && _sinceRoad > 40f)) return;
             _road = m.goal; _sinceRoad = 0f; _questKind.text = "THE ROAD"; _questTitle.text = m.title; _questGoal.text = UiKit.Shine(m.goal); _questAge = 0f;
+        }
+
+        /// <summary>The news slides in from the right and swings to a stop, light runs over the words and sparks fly off; then it is quiet until it leaves.</summary>
+        private void QuestLight()
+        {
+            float a = _questAge; if (a > 6.2f) { _questGroup.alpha = 0f; return; }
+            float u = Mathf.Clamp01(a / 0.62f) - 1f, come = 1f + 2.2f * u * u * u + 1.2f * u * u, go = UiKit.Ease((a - 5.2f) / 0.6f); // a little too far, and back
+            _questGroup.alpha = UiKit.Ease(a / 0.25f) * (1f - go) * _calm; _questRt.anchoredPosition = new Vector2(QuestX + (1f - come) * 720f + go * 260f, 0f);
+            _questFlash.color = new Color(1f, 0.88f, 0.56f, 0.62f * UiKit.Ease(a / 0.30f) * Mathf.Exp(-Mathf.Max(0f, a - 0.35f) * 2.6f));
+            _questRule.rectTransform.sizeDelta = new Vector2(620f * UiKit.Ease((a - 0.35f) / 0.6f), 7f); float w = Mathf.Clamp01((a - 0.45f) / 0.75f); _questSweep.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(320f, 320f - Mathf.Min(600f, _questTitle.preferredWidth + 60f), w), 16f); _questSweep.color = new Color(1f, 0.95f, 0.78f, 0.55f * Mathf.Sin(w * Mathf.PI));
+            for (int i = 0; i < _spark.Length; i++)
+            {
+                float r1 = Mathf.Repeat(i * 0.618f, 1f), r2 = Mathf.Repeat(i * 0.377f + 0.21f, 1f), t = (a - 0.22f - r1 * 0.55f) / (0.8f + r2 * 0.7f); if (t <= 0f || t >= 1f) { if (_spark[i].enabled) _spark[i].enabled = false; continue; }
+                _spark[i].enabled = true; float ang = (r2 * 2f - 1f) * 1.2f + (i % 2 == 0 ? Mathf.PI * 0.5f : -Mathf.PI * 0.5f), far = (70f + 90f * r1) * (1f - (1f - t) * (1f - t)); var rt = _spark[i].rectTransform;
+                rt.anchoredPosition = new Vector2(290f - 540f * Mathf.Repeat(i * 0.731f, 1f) + Mathf.Cos(ang) * far, 8f + Mathf.Sin(ang) * far - 46f * t * t); rt.localScale = Vector3.one * ((0.7f + 1.1f * r2) * (1f - t * 0.6f)); rt.localRotation = Quaternion.Euler(0f, 0f, i % 5 == 4 ? 14f * Mathf.Sin(a * 5f + i) : a * 120f + i * 40f);
+                var c = i % 3 == 0 ? Color.white : new Color(1f, 0.80f, 0.40f); c.a = Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.6f)); _spark[i].color = c;
+            }
         }
 
         private void QuestNews(Quest q, string kind)
@@ -183,7 +207,8 @@ namespace Arpeggio
             // Down to the last bead: it beats like a heart, and so does the edge of the screen.
             var cat = gm.Player; bool last = cat != null && cat.LifeCells == 1 && cat.MaxLifeCells > 1; float h = Time.unscaledTime % 0.75f, beat = last ? Mathf.Exp(-h * 9f) + 0.6f * (h > 0.19f ? Mathf.Exp(-(h - 0.19f) * 9f) : 0f) : 0f;
             Hang(dt, beat);
-            _painNow = Mathf.MoveTowards(_painNow, 0f, dt * 2.2f); _pain.color = new Color(0.96f, 0.10f, 0.24f, Mathf.Max(_painNow * 0.34f, last ? 0.05f + 0.10f * beat : 0f)); _pain.enabled = _pain.color.a > 0.004f;
+            _painNow = Mathf.MoveTowards(_painNow, 0f, dt * 2.2f); _dread = Mathf.MoveTowards(_dread, SpiritChaser.Hunting ? 1f : 0f, dt * 1.4f); // the dragon hunts: a faint red breathes in from the edges
+            _pain.color = new Color(0.96f, 0.10f, 0.24f, Mathf.Max(_painNow * 0.34f, last ? 0.05f + 0.10f * beat : 0f, UiKit.Ease(_dread) * (0.30f + 0.08f * Mathf.Sin(Time.unscaledTime * 3.2f)))); _pain.enabled = _pain.color.a > 0.004f;
             if (_boss.activeSelf && gm.Boss != null)
             {
                 float want = (float)gm.Boss.CurrentHp / Mathf.Max(1, gm.Boss.MaxHp); if (want < _bossShown - 0.0005f && _bossPop <= 0.4f) { _bossPop = 1f; _bossHold = 0.35f; } if (want > _bossShown) _bossGhost.fillAmount = want;
@@ -191,7 +216,7 @@ namespace Arpeggio
                 _bossBar.localScale = new Vector3(1f + _bossPop * 0.012f, 1f + _bossPop * 0.22f, 1f); _bossTip.rectTransform.anchoredPosition = new Vector2(-346f + 692f * _bossShown, 0f); var tip = Color.Lerp(_bossFill.color, Color.white, 0.6f); tip.a = _bossShown > 0.01f && _bossShown < 0.995f ? 0.55f + 0.45f * _bossPop : 0f; _bossTip.color = tip;
             }
             _zoneAge += dt; _zoneGroup.alpha = UiKit.Ease(_zoneAge / 0.9f) * UiKit.Ease((5f - _zoneAge) / 1.2f) * _calm;
-            Road(gm, dt); _questAge += dt; float qa = UiKit.Ease(_questAge / 0.4f) * UiKit.Ease((5.4f - _questAge) / 0.7f) * _calm; _questGroup.alpha = qa; _questRt.anchoredPosition = new Vector2(-300f + (1f - qa) * 90f, 0f);
+            Road(gm, dt); _questAge += dt; QuestLight();
 
             if (!Mathf.Approximately(_echoShown, ArpeggioSession.Echoes)) { _echoShown = Mathf.MoveTowards(_echoShown, ArpeggioSession.Echoes, dt * Mathf.Max(30f, Mathf.Abs(ArpeggioSession.Echoes - _echoShown) * 5f)); _echoPulse = 1f; }
             _echoPulse = Mathf.MoveTowards(_echoPulse, 0f, dt * 2.5f); _echo.text = Mathf.RoundToInt(_echoShown).ToString();

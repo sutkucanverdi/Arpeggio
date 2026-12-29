@@ -15,10 +15,10 @@ namespace Arpeggio
     public class SummitConcert : MonoBehaviour, IInteractable
     {
         public const string DoneFlag = "song_road"; // kept from older saves
-        public const float StartX = -68f, GateX = -0.6f, CenterX = -34f, Ground = -1.6f;
+        public const float StartX = -68f, GateX = -0.6f, CenterX = -34f, Ground = -1.6f, StageEnd = -22f;
         public const float GoldPart = 0.80f; // this much of the song played breaks the Guardian's armor
         private const float BeatSeconds = 0.5f, Metres = 5.5f, StringGap = 1.0f, NearZ = -2.7f, FarZ = 26f, Height = Ground + 0.82f, CountIn = 8f, PartBeats = 32f, LastBeat = 171f, MouthX = -4.1f;
-        private const float Perfect = 0.060f, Good = 0.15f;
+        private const float Perfect = 0.060f, Good = 0.165f, Miss = 0.028f, Stray = 0.008f; // whoever hits a little more than half of the notes is not interrupted
 
         public enum Stage { Closed, Waiting, Ready, Playing, Broken, Over }
 
@@ -55,6 +55,8 @@ namespace Arpeggio
         /// <summary>How much of the song so far was really played.</summary>
         public float Share { get { int seen = 0, hit = 0; foreach (var n in _notes) { if (n.beat > Beat + 0.5f && n.state == 0) break; if (n.state == 0) continue; seen++; if (n.hit) hit++; } return seen == 0 ? 1f : hit / (float)seen; } }
         public int Part { get; private set; }
+        /// <summary>The beat of the first note, at the beginning and after a break: until then the screen counts.</summary>
+        public float StartsAt { get; private set; } = CountIn;
         public int Breaks { get; private set; }
         public string Word { get; private set; } = ""; public int WordLane { get; private set; } public float WordAt { get; private set; } = -9f; public Color WordColor { get; private set; }
         public float PartAt { get; private set; } = -9f;
@@ -97,7 +99,7 @@ namespace Arpeggio
 
         private IEnumerator TakeStage()
         {
-            for (float t = 0f; t < 2.5f && !_cat.StrollTo(Spot.x); t += Time.deltaTime) yield return null;
+            for (float t = 0f; t < 1.3f && !_cat.StrollTo(Spot.x); t += Time.deltaTime) yield return null; // from far away the dark takes over the rest of the way
             ScreenFader.EnsureInstance().FadeAction(Enter, 0.30f, 0.45f);
         }
 
@@ -120,7 +122,7 @@ namespace Arpeggio
         // ==================== THE SONG ====================
         private void Begin()
         {
-            Now = Stage.Playing; Played = Streak = BestStreak = Breaks = 0; Part = 0; Harmony = 0.6f; _firstOpen = 0; _lead = 1f; PartAt = -9f; foreach (var n in _notes) { n.state = 0; n.let = 0f; n.hit = false; } Beat = 0f; ArpeggioMusicManager.Instance?.ConcertPlay(0f); GameManager.Instance?.NotifyStateChanged();
+            Now = Stage.Playing; Played = Streak = BestStreak = Breaks = 0; Part = 0; StartsAt = CountIn; Harmony = 0.6f; _firstOpen = 0; _lead = 1f; PartAt = -9f; foreach (var n in _notes) { n.state = 0; n.let = 0f; n.hit = false; } Beat = 0f; ArpeggioMusicManager.Instance?.ConcertPlay(0f); GameManager.Instance?.NotifyStateChanged();
         }
 
         private void Update()
@@ -130,7 +132,8 @@ namespace Arpeggio
             switch (Now)
             {
                 case Stage.Waiting:
-                    Vector3 c = _cat.transform.position; bool near = Mathf.Abs(c.x - Spot.x) < 3.4f && Mathf.Abs(c.y - Ground) < 2.4f; if (near == _near) return; _near = near;
+                    Vector3 c = _cat.transform.position; bool near = c.x > Spot.x - 3.4f && c.x < StageEnd && Mathf.Abs(c.y - Ground) < 2.4f; // from the first bell to the end of the stage: whoever walks on can still begin
+                    if (near == _near && (!near || _cat.Reaches(this))) return; _near = near; // after a fall the cat has forgotten what was in reach
                     if (near) _cat.SetNearbyInteractable(this, "Press [E] to *play the song* of the five voices"); else _cat.ClearNearbyInteractable(this); break;
                 case Stage.Ready: if (_root == null || !_root.gameObject.activeSelf) return; Keys(dt); Draw(dt); if (GameInput.StageReady && !ScreenFader.EnsureInstance().IsTransitioning) Begin(); break;
                 case Stage.Playing: Run(dt, music); break;
@@ -139,12 +142,12 @@ namespace Arpeggio
             }
         }
 
-        private float Slack => Good * (1f + 0.18f * Mathf.Min(Breaks, 3)); // whoever has had to start again gets a little more time
+        private float Slack => Good * (Part == 0 ? 1.2f : 1f) * (1f + 0.18f * Mathf.Min(Breaks, 3)); // the first part is for warming up, and whoever has had to start again gets a little more time
 
         private void Run(float dt, ArpeggioMusicManager music)
         {
             float heard = music != null ? music.ConcertSeconds / BeatSeconds : Beat; Beat += dt / BeatSeconds; Beat = Mathf.Abs(heard - Beat) > 0.3f ? heard : Mathf.Lerp(Beat, heard, Mathf.Min(1f, dt * 6f));
-            int part = Mathf.Clamp(Mathf.FloorToInt((Beat - CountIn) / PartBeats), 0, 4); if (part > Part) { Wake(Part); Part = part; } if (PartAt < 0f || part != _shownPart) { _shownPart = part; PartAt = Time.time; }
+            int part = Mathf.Clamp(Mathf.FloorToInt((Beat - CountIn) / PartBeats), Part, 4); if (part > Part) { Wake(Part); Part = part; } if (PartAt < 0f || part != _shownPart) { _shownPart = part; PartAt = Time.time; }
             Keys(dt); Judge(); music?.ConcertLead(_lead); Draw(dt);
             if (Harmony <= 0f && Breaks < 3) { StartCoroutine(BreakOff(music)); return; }
             if (Beat >= LastBeat) StartCoroutine(Finish(music));
@@ -166,7 +169,7 @@ namespace Arpeggio
             Note best = null; float off = 9f; for (int k = _firstOpen; k < _notes.Count; k++) { var n = _notes[k]; float d = (n.beat - Beat) * BeatSeconds; if (d > Slack) break; if (n.lane == lane && n.state == 0 && Mathf.Abs(d) < off) { off = Mathf.Abs(d); best = n; } }
             if (best == null || off > Slack)
             {
-                if (Beat < CountIn - 1f) { _lit[lane] = 0.8f; return; } Streak = 0; Harmony = Mathf.Max(0.01f, Harmony - 0.012f); _lit[lane] = 0.5f; ArpeggioMusicManager.Instance?.PlayDeadString(); return; // a string struck at nothing
+                if (Beat < StartsAt - 1f) { _lit[lane] = 0.8f; return; } Streak = 0; Harmony = Mathf.Max(0.01f, Harmony - Stray); _lit[lane] = 0.5f; ArpeggioMusicManager.Instance?.PlayDeadString(); return; // a string struck at nothing
             }
             bool perfect = off < Perfect; Played++; Streak++; BestStreak = Mathf.Max(BestStreak, Streak); Harmony = Mathf.Min(1f, Harmony + (perfect ? 0.026f : 0.018f) * (0.75f + 0.25f * Times)); _lead = 1f; _lit[lane] = 1.3f; best.state = best.hold > 0f ? 1 : 2; best.gone = Time.time; best.hit = true;
             Say(perfect ? "Perfect" : "Good", lane, perfect ? UiKit.Gold : UiKit.Ivory); Spark(lane, perfect ? 1f : 0.6f); GameInput.Rumble(0.10f, perfect ? 0.40f : 0.25f, 0.07f); if (Streak % 10 == 0 && Streak <= 30) ArpeggioMusicManager.Instance?.PlayEcho();
@@ -177,7 +180,7 @@ namespace Arpeggio
             for (int k = _firstOpen; k < _notes.Count; k++)
             {
                 var n = _notes[k]; if (n.beat > Beat + 1f) break; float late = (Beat - n.beat) * BeatSeconds;
-                if (n.state == 0 && late > Slack) { n.state = 3; n.gone = Time.time; Streak = 0; Harmony = Mathf.Max(0f, Harmony - 0.038f); _lead = 0f; Say("Missed", n.lane, new Color(1f, 0.45f, 0.50f)); }
+                if (n.state == 0 && late > Slack) { n.state = 3; n.gone = Time.time; Streak = 0; Harmony = Mathf.Max(0f, Harmony - Miss); _lead = 0f; Say("Missed", n.lane, new Color(1f, 0.45f, 0.50f)); }
                 else if (n.state == 1)
                 {
                     float left = (n.beat + n.hold - Beat) * BeatSeconds; if (left <= 0f) { n.state = 2; n.let = 1f; Harmony = Mathf.Min(1f, Harmony + 0.02f); Spark(n.lane, 0.8f); }
@@ -203,8 +206,9 @@ namespace Arpeggio
         {
             Now = Stage.Broken; Breaks++; Streak = 0; music?.ConcertStop(0.25f); music?.PlayHush(0.8f); OriFollowCamera.Instance?.Shake(0.14f, 0.3f); _body.act = CharacterMotion.Act.None; for (float t = 0f; t < 2.4f; t += Time.deltaTime) { yield return null; while (_held) yield return null; }
             float from = CountIn + Part * PartBeats; foreach (var n in _notes) if (n.beat >= from - 0.01f) { if (n.hit) Played--; n.hit = false; n.state = 0; n.let = 0f; }
-            _firstOpen = 0; while (_firstOpen < _notes.Count && _notes[_firstOpen].beat < from - 0.01f) { Show(_notes[_firstOpen], false); if (_notes[_firstOpen].state < 2) _notes[_firstOpen].state = 3; _firstOpen++; }
-            Harmony = 0.6f; _lead = 1f; Beat = from - 6f; _body.act = CharacterMotion.Act.Flute; Now = Stage.Playing; music?.ConcertPlay(Beat * BeatSeconds); _shownPart = -1;
+            foreach (var n in _notes) Show(n, false); // the song goes back in time: nothing of what lay ahead may stay on the road
+            _firstOpen = 0; while (_firstOpen < _notes.Count && _notes[_firstOpen].beat < from - 0.01f) { if (_notes[_firstOpen].state < 2) _notes[_firstOpen].state = 3; _firstOpen++; }
+            Harmony = 0.6f; _lead = 1f; Beat = from - 6f; StartsAt = from; _body.act = CharacterMotion.Act.Flute; Now = Stage.Playing; music?.ConcertPlay(Beat * BeatSeconds); _shownPart = -1;
         }
 
         private IEnumerator Finish(ArpeggioMusicManager music)

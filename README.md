@@ -30,9 +30,9 @@ All keys can be changed in the settings. On a slow computer the game lowers the 
 | Jump, and again in the air | Space | A |
 | Glide with the straw hat: break a long fall, ride a rising wind | hold F in the air | hold LT |
 | Straw hat as a shield: costs 1 Energy a blow, nothing at the exact moment | hold F on the ground | hold LT |
-| Spirit Slash | J or left click | X |
-| Spirit Arc | K or right click | B |
-| Wind Dash | L or Shift | RT |
+| Spirit Slash | Left click or J | X |
+| Spirit Arc | Right click or K | B |
+| Wind Dash | Shift or L | RT |
 | Chord Smash | Q | RB |
 | Talk, use, save | E | Y |
 | Listen to a lost voice until it comes along | Hold E | Hold Y |
