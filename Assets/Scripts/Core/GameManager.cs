@@ -121,7 +121,7 @@ namespace Arpeggio
             {
                 IsTitleOpen = true;
                 CurrentZone = SanctuaryZone.Courtyard;
-                DemoTour.End(); ArpeggioSession.ResetNewRun();
+                ArpeggioSession.ResetNewRun();
             }
             else if (sceneRole == ArpeggioSceneRole.MountainSanctuary)
             {
@@ -326,16 +326,6 @@ namespace Arpeggio
             }
         }
 
-        /// <summary>The short demo: the first chapter of the real journey. It is not saved unless the player walks on from its last page.</summary>
-        public void BeginDemo()
-        {
-            ArpeggioSession.ResetNewRun(); ArpeggioSession.PlayNowhere(); DemoTour.Begin(); PullFromSession(); ArpeggioMusicManager.Instance?.SyncWithSession(); IsTitleOpen = false; NotifyStateChanged();
-            PlayCutscene(CutsceneId.Intro, () => LoadSceneWithFade(SceneMountainSanctuary));
-        }
-
-        /// <summary>The demo carries the cat to another place: nothing can be pressed on the way.</summary>
-        public void SetTravelling(bool on) { IsTransitioning = on; if (!on) _resumeFrame = Time.frameCount + 1; NotifyStateChanged(); }
-
         /// <summary>-1 = the journey that was played last.</summary>
         public void ContinueSavedGame(int slot = -1)
         {
@@ -379,7 +369,7 @@ namespace Arpeggio
             ArpeggioMusicManager.Instance?.PlayShrineChime();
             GameFeelManager.Instance?.SpawnSoundRing(well.transform.position + Vector3.up * 1.4f, new Color(1f, 0.88f, 0.36f), 4.4f, 0.55f);
             GameFeelManager.Instance?.SpawnSparkBurst(well.transform.position + Vector3.up * 1.5f, new Color(1f, 0.92f, 0.55f), 22, 5.4f, 0.14f);
-            ShowSubtleToast(DemoTour.On ? "Life and Energy are full" : ArpeggioSession.HasFlag("knows_spring") ? "*Saved.*   Life and Energy are full" : "*Saved.*   Life and Energy are full. If you fall, you wake up here", ArpeggioSession.HasFlag("knows_spring") ? 3f : 5f); ArpeggioSession.SetFlag("knows_spring");
+            ShowSubtleToast(ArpeggioSession.HasFlag("knows_spring") ? "*Saved.*   Life and Energy are full" : "*Saved.*   Life and Energy are full. If you fall, you wake up here", ArpeggioSession.HasFlag("knows_spring") ? 3f : 5f); ArpeggioSession.SetFlag("knows_spring");
             NotifyStateChanged();
         }
 
@@ -389,7 +379,6 @@ namespace Arpeggio
 
             if (sceneRole == ArpeggioSceneRole.BossSanctum)
             {
-                if (DemoTour.On && boss != null && boss.IsActive) DemoTour.BossHp = boss.CurrentHp;
                 ArpeggioSession.ResetVitalsForBossRetry();
                 ArpeggioSession.SpawnAtCheckpointOnNextLoad = true;
                 ShowSubtleToast("The song breaks off. Once more!", 1.4f);

@@ -48,8 +48,7 @@ namespace Arpeggio
     {
         Intro = 0,
         PreBoss = 1,
-        Victory = 2,
-        HeHearsIt = 3
+        Victory = 2
     }
 
     public enum ArpeggioSceneRole

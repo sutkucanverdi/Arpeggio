@@ -20,9 +20,8 @@ namespace Arpeggio
         {
             switch (id)
             {
-                case CutsceneId.Intro: return DemoTour.On ? ShortPrologue(d) : Prologue(d);
+                case CutsceneId.Intro: return Prologue(d);
                 case CutsceneId.PreBoss: return AtTheSummit(d);
-                case CutsceneId.HeHearsIt: return HeHearsIt(d);
                 default: return Finale(d);
             }
         }
@@ -134,75 +133,6 @@ namespace Arpeggio
             yield return 1f; d.Say("Four voices were out there, somewhere in the quiet.", 3.6f); yield return 3.8f; d.Title("ARPEGGIO", "The Song the Valley Forgot", 3.6f); yield return 2.4f; d.FadeTo(1f, 1.4f); yield return 1.5f;
         }
 
-        // ==================== 1b. THE SAME STORY IN FORTY SECONDS, FOR THE SHORT DEMO ====================
-        private static IEnumerator<float> ShortPrologue(CinemaDirector d)
-        {
-            // Everyone plays at the lake
-            d.FadeTo(1f, 0.6f); Music.FilmMix(2f, 0f, 0f, 0f, 0f, 0f); yield return 0.8f;
-            var lake = d.Go("lake"); lake.Part("TitleKuroNeko").gameObject.SetActive(false); lake.Part("Party").gameObject.SetActive(true); lake.Part("Do").gameObject.SetActive(false); var kuro = lake.Actor("Kuro"); kuro.seat = 1f; kuro.act = CharacterMotion.Act.Sleep; kuro.head.Find("Flute").gameObject.SetActive(false);
-            string[] players = { "Ponta", "Kame", "Gama", "Koto" }; foreach (var p in players) lake.Actor(p).sway = 1f; for (int i = 0; i < 4; i++) Float(d, lake.Part("Voice_" + i), 7f, 1.2f, 0.36f);
-            Music.RestartSong(0.02f); Music.FilmMix(3f, 0.9f, 0.8f, 0.8f, 0.8f, 0.8f); d.FadeTo(0f, 1.2f); d.Shot(6.4f, V(3.4f, 3.0f, -15.5f), V(6.2f, 2.7f, 0f), V(7.0f, 2.7f, -10.5f), V(7.0f, 2.4f, 0f), 44f, 40f);
-            yield return 0.9f; d.Say("In this valley, four towns shared one song.", 4.4f); yield return 5.1f;
-
-            // The one who could not bear it
-            var top = d.Go("summit"); var guard = top.Actor("Guardian"); Music.FilmMix(1.2f, 0.45f, 0.35f, 0.35f, 0.35f, 0.35f); Music.SetWind(0.5f); d.SetGrade(-0.15f, -10f);
-            d.Shot(4.8f, V(-4.6f, 0.9f, -9.4f), V(1.2f, 3.0f, 2f), V(-1.6f, 1.2f, -6.6f), V(2.4f, 2.9f, 0f), 44f, 38f); d.Focus(() => guard.head.position, 60f); yield return 0.4f; d.Say("The *Guardian of Silence* took every voice of it.", 5.4f);
-            yield return 1.4f; Face(guard.transform, 252f, d, 0.7f); d.Over(1.3f, k => guard.Windup = UiKit.Ease(k)); yield return 1.3f; guard.Strike(2, 0.5f); Music.PlayHush(1.1f); d.Shake(0.10f); yield return 0.25f; d.Flash(new Color(0.55f, 0.36f, 0.95f, 0.75f), 0.55f); yield return 0.55f;
-            float[] left = { 0.55f, 0.55f, 0.55f, 0.55f }; float[] cut = { 0.95f, 0.95f, 0.95f, 1.5f }; d.SetGrade(0f, 0f); int n = 0;
-            foreach (int i in new[] { 3, 2, 1, 0 })
-            {
-                float len = cut[n++]; var town = d.Go(Towns[i]); var who = town.Actor("Player"); var voice = town.Part("Voice"); TownShot(d, i, len + 0.2f, 0.92f); left[i] = 0f; who.act = CharacterMotion.Act.None; who.sway = 0f; who.LookAt = voice;
-                Hush.Inside = true; Hush.Gray = 0.95f; Hush.Softness = 1.6f; Hush.Center = who.transform.position + Vector3.up * 1.4f; d.Over(len, k => Hush.Radius = Mathf.Lerp(-1f, 60f, k * k * k * k + k * 0.06f));
-                Vector3 from = voice.localPosition; voice.localScale = Vector3.one * 0.42f; d.Over(len, k => { voice.localPosition = from + V(k * k * 9f, k * k * 7f, k * 5f); voice.localRotation = Quaternion.Euler(0f, k * 900f, k * 60f); });
-                Music.PlayHush(0.8f); Music.FilmMix(6f, i == 0 ? 0f : 0.5f, left[0], left[1], left[2], left[3]); yield return len;
-            }
-            Music.FilmMix(1.6f, 0f, 0f, 0f, 0f, 0f);
-
-            // The one he missed
-            d.Go("lake"); lake.Part("Koi").gameObject.SetActive(false); Hush.Inside = false; for (int i = 0; i < 4; i++) lake.Part("Voice_" + i).gameObject.SetActive(false); foreach (var p in players) lake.Part(p).gameObject.SetActive(false);
-            var lap = lake.Part("LapFlute"); var doVoice = lake.Part("Do"); doVoice.gameObject.SetActive(true); doVoice.position = lap.position + Vector3.up * 0.1f; doVoice.localScale = Vector3.zero; Hush.Center = lap.position; Hush.Softness = 0.35f; Hush.Radius = -5f; Music.SetWind(0.9f); kuro.act = CharacterMotion.Act.None;
-            d.Focus(() => kuro.head.position, 80f); d.Shot(5.4f, V(4.8f, 2.2f, -4.8f), V(6.3f, 1.75f, 0.9f), V(5.5f, 2.0f, -2.6f), V(6.2f, 1.78f, 0.8f), 36f, 32f); yield return 0.5f; d.Say("Only *Do* was left, asleep in the flute of one small cat.", 4.8f);
-            yield return 1.2f; Float(d, doVoice, 4.4f, 0.75f, 0.24f); kuro.LookAt = doVoice; d.Over(2f, k => Hush.Radius = Mathf.Lerp(-0.4f, 0.55f, k)); yield return 3.7f;
-
-            // One note is enough to begin
-            Vector3 asleep = doVoice.position; d.Over(1.1f, k => { doVoice.position = Vector3.Lerp(asleep, kuro.head.position + V(-0.1f, 0.1f, -0.3f), UiKit.Ease(k)); doVoice.localScale = Vector3.one * 0.24f * (1f - k * k); });
-            lap.gameObject.SetActive(false); kuro.head.Find("Flute").gameObject.SetActive(true); kuro.act = CharacterMotion.Act.Flute; kuro.LookAt = null; d.Over(0.9f, k => kuro.seat = 1f - UiKit.Ease(k)); Music.SetWind(0.25f); Hush.Softness = 1.3f; Hush.Center = kuro.transform.position + V(0f, 1.3f, -0.3f);
-            d.Shot(2.6f, V(5.0f, 2.1f, -4.2f), V(6.3f, 2.2f, 0.9f), V(5.4f, 2.2f, -3.6f), V(6.3f, 2.3f, 0.9f), 36f, 36f); yield return 1.2f; Music.PlayNoteTone(NoteId.Do, 1.5f); Hush.Edge = 1.6f; d.Over(1.3f, k => Hush.Radius = Mathf.Lerp(0.3f, 3.6f, UiKit.Ease(k))); yield return 1.35f;
-            Music.RestartSong(0.02f); Music.FilmMix(1.2f, 0.9f, 0f, 0f, 0f, 0f); d.Focus(null, 0f); d.Shot(4.6f, V(3.0f, 3.4f, -10f), V(6.0f, 2.8f, 2f), V(-2.0f, 7.4f, -16f), V(3.0f, 4.6f, 8f), 40f, 46f); d.Over(3.8f, k => { Hush.Radius = Mathf.Lerp(3.6f, 190f, k * k * k); Hush.Softness = Mathf.Lerp(1.3f, 9f, k); Hush.Edge = 1.6f * (1f - k); });
-            lake.Part("Koi").gameObject.SetActive(true); lake.Part("Koi").GetComponent<TitleKoi>().Leap(); yield return 0.4f; d.Say("It was only one note. It was enough to begin.", 3.8f); yield return 4.1f;
-
-            // The road
-            Hush.Clear(); var cliff = d.Go("cliff"); var hero = cliff.Actor("Kuro"); Music.SetWind(0.15f); Walk(hero.transform, V(2.7f, 1.55f, 0f), d, 3.6f); d.Shot(5.4f, V(-4.6f, 3.4f, -7.4f), V(3.0f, 2.6f, 4f), V(-1.4f, 3.0f, -6.6f), V(5.6f, 2.9f, 6f), 42f, 40f); d.Focus(() => hero.head.position, 45f);
-            yield return 0.6f; d.Title("ARPEGGIO", "The Song the Valley Forgot", 3.8f); yield return 3.0f; d.FadeTo(1f, 1.1f); yield return 1.2f;
-        }
-
-        // ==================== 1c. ONE VOICE IS HOME, AND HE HEARS IT: THE END OF THE SHORT DEMO ====================
-        private static IEnumerator<float> HeHearsIt(CinemaDirector d)
-        {
-            d.FadeTo(1f, 0.8f); Music.FilmMix(1.2f, 0.25f, 0.2f, 0f, 0f, 0f); yield return 0.9f;
-
-            // The lantern town gets its flute back
-            var town = d.Go("koi"); var ponta = town.Actor("Player"); var voice = town.Part("Voice"); Vector3 home = voice.localPosition; ponta.act = CharacterMotion.Act.None; ponta.LookAt = voice; TownShot(d, 0, 6.6f);
-            Hush.Inside = false; Hush.Gray = 0.95f; Hush.Center = ponta.transform.position + Vector3.up * 1.5f; Hush.Softness = 1.2f; Hush.Radius = -3f; Hush.Edge = 1.3f; voice.localScale = Vector3.one * 0.42f; voice.localPosition = home + V(-5f, 6f, 3f);
-            d.FadeTo(0f, 0.9f); yield return 0.7f; d.Over(1.5f, k => voice.localPosition = home + V(-(1f - k) * 5f, (1f - k) * (1f - k) * 6f, (1f - k) * 3f)); d.Say("That night the lantern town heard its *flute* again.", 4.6f); yield return 1.45f;
-            ponta.act = CharacterMotion.Act.Flute; ponta.sway = 1f; Music.PlayNoteTone(NoteId.Re, 0.9f); Music.FilmMix(2.5f, 0.75f, 1f, 0f, 0f, 0f); d.Over(3f, k => Hush.Radius = Mathf.Lerp(0f, 90f, k * k * k)); yield return 4.4f;
-
-            // Far up, where it should be quiet
-            Hush.Clear(); var top = d.Go("summit"); var guard = top.Actor("Guardian"); Vector3 g = guard.transform.localPosition; guard.kneel = 1f; guard.transform.localRotation = Quaternion.Euler(0f, 156f, 0f); d.SetGrade(-0.15f, -10f); Music.FilmMix(1.3f, 0.06f, 0f, 0f, 0f, 0f); Music.SetWind(0.7f);
-            Hush.Inside = true; Hush.Gray = 0.9f; Hush.Softness = 2.2f; Hush.Center = guard.transform.position + Vector3.up * 1.5f; Hush.Radius = 7f;
-            d.Shot(6.4f, V(-4.6f, 0.9f, -9.4f), V(1.2f, 3.0f, 2f), V(-1.8f, 1.2f, -7.0f), V(2.3f, 2.3f, 0f), 44f, 38f); d.Focus(() => guard.head.position, 60f); yield return 0.9f; d.Say("And on the summit, the silence had a hole in it.", 4.2f);
-            yield return 1.5f; Music.PlayNoteTone(NoteId.Re, 0.28f); Music.FilmMix(2.6f, 0.05f, 0.34f, 0f, 0f, 0f); yield return 3.2f;
-
-            // He lifts his head
-            Face(guard.transform, 214f, d, 1.2f); d.Over(1.8f, k => guard.kneel = 1f - UiKit.Ease(k)); d.Shot(7.6f, g + V(-3.4f, 1.0f, -5.2f), g + V(-0.1f, 1.75f, 0f), g + V(-2.2f, 1.5f, -3.9f), g + V(0f, 2.0f, 0f), 38f, 33f); d.Focus(() => guard.head.position, 78f);
-            yield return 1.5f; guard.Talking = true; d.Say("*Guardian:*  A flute. I left no flutes.", 2.9f); yield return 2.3f; guard.Talking = false; yield return 0.8f; guard.Talking = true; d.Say("*Guardian:*  So somebody down there still listens.", 3.3f); yield return 2.7f; guard.Talking = false; yield return 0.5f;
-
-            // One stroke, and it is quiet again
-            Face(guard.transform, 252f, d, 0.7f); d.Shot(3.4f, V(-4.2f, 1.0f, -8.8f), V(1.4f, 2.8f, 1f), V(-3.2f, 1.1f, -7.8f), V(1.9f, 2.7f, 0f), 42f, 39f); d.Focus(() => guard.head.position, 60f); d.Over(1.1f, k => guard.Windup = UiKit.Ease(k)); yield return 1.1f;
-            guard.Strike(2, 0.5f); Music.PlayHush(1.1f); d.Shake(0.10f); yield return 0.25f; d.Flash(new Color(0.55f, 0.36f, 0.95f, 0.75f), 0.55f); Music.FilmMix(0.5f, 0f, 0f, 0f, 0f, 0f); yield return 0.9f; d.FadeTo(1f, 0.8f); yield return 1.0f;
-            Music.SetWind(0.2f); Music.RestartSong(0.02f); Music.FilmMix(1.4f, 0.5f, 0.8f, 0f, 0f, 0f); d.Title("THE JOURNEY GOES ON", "One voice is home. Three are still out there.", 4.4f); yield return 4.5f;
-        }
-
         // ==================== 2. THE GUARDIAN ====================
         private static IEnumerator<float> AtTheSummit(CinemaDirector d)
         {
@@ -270,8 +200,6 @@ namespace Arpeggio
             Music.FilmMix(2f, 1f, 1f, 1f, 1f, 1f); d.Focus(null, 0f); d.Shot(12.4f, V(1.0f, 2.6f, -12.5f), V(6.4f, 2.5f, 0f), V(7.6f, 2.9f, -10.8f), V(7.4f, 2.5f, 0f), 42f, 42f); for (int n = 0; n < 3; n++) Hop(lake.Part("Kitten" + n), d, 0.4f * n, 0.20f, 34);
             yield return 1.0f; d.Say("That night the valley played badly, loudly, and together.", 4.2f); yield return 4.8f; Music.PlayMiss(); foreach (var p in new[] { "Ponta", "Kame", "Gama", "Toma", "Hane", "Guardian" }) Hop(lake.Part(p), d, p.Length * 0.03f, p == "Guardian" ? 0.07f : 0.15f, 4);
             yield return 0.6f; d.Say("Nobody asked the Guardian to leave. He laughed first.", 4.4f); yield return 5.6f;
-
-            if (DemoTour.On) { d.FadeTo(1f, 1.4f); Music.FilmMix(0.4f, 0.5f, 0f, 0f, 0f, 0f); yield return 1.5f; yield break; } // the short demo ends on its own page, the credits wait on the title screen
 
             d.Shot(32f, V(7.6f, 2.9f, -10.8f), V(7.4f, 2.5f, 0f), V(-3f, 13f, -17f), V(-4f, 15f, 24f), 42f, 50f); yield return 3.4f; d.Over(3f, k => d.SetGrade(-0.95f * k, 0f));
             d.Credits("<size=84>ARPEGGIO</size>\n*The Song the Valley Forgot*\n\n\n*Game design, story and development*\nSemih Utku Canverdi\nElif Beliz Özçimen\n\n*Made for*\nSENG216, Group 6\n\n*Region themes and effects*\nComposed in code with a generative AI tool\n\n*Nature models*\nQuaternius\n\n*Made in*\nUnity 6\n\n\n\nThank you for listening.\n*Wrong notes included.*", 25f);

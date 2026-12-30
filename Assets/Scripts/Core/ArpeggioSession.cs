@@ -61,8 +61,6 @@ namespace Arpeggio
         /// <summary>What a save card shows.</summary>
         public class SlotInfo { public int slot, voices, echoes; public string wellId, wellName; public float minutes; public DateTime when; public bool finished; public bool[] notes; }
 
-        /// <summary>A run that belongs to no place: the short demo.</summary>
-        public static void PlayNowhere() => Playing = false;
         public static void PlayIn(int slot) { Slot = Mathf.Clamp(slot, 0, SlotCount - 1); Playing = true; }
         /// <summary>A place counts as taken only if its journey can really be opened.</summary>
         public static bool HasSlot(int slot) => Read(slot) != null;
@@ -249,7 +247,6 @@ namespace Arpeggio
 
         private static bool Write(int slot)
         {
-            if (DemoTour.On) return false; // the short demo leaves no trace
             try
             {
                 var payload = new SavePayload

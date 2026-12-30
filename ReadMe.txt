@@ -14,9 +14,6 @@ Playable build:  extract the whole folder and open Arpeggio.exe. Unity is not ne
                  Windows may show a SmartScreen warning because the game is not signed.
 Unity project:   open the project folder with Unity 6000.6.6f1, open Assets/Scenes/00_MainMenu.unity and press Play.
 
-Short of time?   Choose "Short Demo" on the title screen. It is the first chapter of the game, from the opening to the
-                 first voice that comes home. It has a clear end page, and from there you can walk on, go straight to
-                 the final song and the Guardian, or return to the title.
 Language:        English is the default. Turkish is the first row of Settings.
 Slow computer?   Settings > Picture quality. The game also picks a level by itself.
 

@@ -14,7 +14,7 @@ namespace Arpeggio.Editor
     /// <summary>
     /// Builds the three scenes of the game from code. Never edit them by hand: change the builder and run it again from the Arpeggio menu.
     /// 0. 00_MainMenu:          the living title screen, the save places and the opening film.
-    /// 1. 01_MountainSanctuary: the whole valley (see ValleyWorldBuilder), its people, voices, skills and side quests, and the short demo.
+    /// 1. 01_MountainSanctuary: the whole valley (see ValleyWorldBuilder), its people, voices, skills and side quests.
     /// 2. 02_BossSanctum:       the summit with the song of the five voices, the Guardian of Silence and the ending.
     /// </summary>
     public static partial class ArpeggioSceneBuilder
@@ -170,9 +170,7 @@ namespace Arpeggio.Editor
             BuildOriHud(canvasObj.transform, font);
             var mapUi = BuildOriWorldMap(canvasObj.transform, isBossScene: false);
 
-            BuildVictoryOverlay(canvasObj.transform); // the last page of the short demo
-            _route = null; // the film locations are no part of the road
-            gm.ConfigureSceneRefs(cat, gate, null, null, BuildCinema(m => { LanternTown(1500f, m); SummitSet(1700f, m); }, mats), mapUi);
+            gm.ConfigureSceneRefs(cat, gate, null, null, BuildCinema(null, mats), mapUi);
 
             EditorSceneManager.SaveScene(scene, MountainScenePath);
         }
@@ -180,7 +178,7 @@ namespace Arpeggio.Editor
         // ==================== SCENE 2: 02_BossSanctum ====================
         private static void BuildBossSanctumScene(Mesh slashMesh, Mesh crystalMesh, Dictionary<string, Material> mats)
         {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); _serial += 2; // every piece of land draws its trees from its number: these two keep the summit as it was composed
 
             // Cool moonlit indigo-lavender twilight matching Bg_03_MoonlitBossSummit (bright enough to read all 3D stonework & sakura!)
             var sun = BuildLightingAndPostProcess(

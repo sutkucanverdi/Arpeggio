@@ -183,3 +183,13 @@ New: the game now also shows the signs of a PlayStation controller. It recognise
 | Settings and key bindings, pause during scenes and films | All passed |
 
 Not tested: these fixes have not been played by a person yet, and nobody has tried a real PlayStation controller.
+
+The Short Demo was taken out of the game on 30 December 2026, after Milestone 3 was handed in. Findings 23, 40, 41 and 47 speak about the version that still had it.
+
+The whole journey was then walked by a script again, and it stopped at the Lantern Tower:
+
+| # | What went wrong | Cause | Fix |
+|---|---|---|---|
+| 53 | Every leap from the last house landed on the lowest roof of the Lantern Tower, in front of a wall, with the way in out of sight below | Since finding 31 the cat can stand on that roof | The roof over the door is gone and a lantern hangs there. All eight test leaps now end at the door. The other five roofs still carry the cat |
+
+After this fix the script went from the shore to the summit with all five voices.

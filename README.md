@@ -19,8 +19,6 @@ The Guardian of Silence has stolen a voice from each town in a sakura valley. Yo
 
 Windows may show a SmartScreen warning because the game is not signed.
 
-Short of time? *Short Demo* on the title screen is the first chapter, from the opening to the first voice that comes home. From its last page you can walk on, or go straight to the summit.
-
 All keys can be changed in the settings. On a slow computer the game lowers the picture quality by itself; the settings can change it too.
 
 | Action | Keyboard and mouse | Xbox controller |
@@ -69,7 +67,7 @@ A new instrument steps forward for a few seconds, then it plays along in every r
 
 ## New in the update of 29 December 2026 (Milestone 3)
 
-- The Short Demo, own key bindings, and three picture qualities with smooth edges.
+- Own key bindings, and three picture qualities with smooth edges.
 - Raiders have closed the road in four places. Only Wind Dash breaks through.
 - A new chase in Bamboo Pass, and a new crossing in the Echo Caves with a rolling drum and a singing bridge.
 - The summit song is played on a great flute.
