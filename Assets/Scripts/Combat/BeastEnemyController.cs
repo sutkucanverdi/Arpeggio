@@ -84,7 +84,7 @@ namespace Arpeggio
             float dt = Time.deltaTime; if (IsDead) { Fall(dt); return; }
             Paint(dt); var gm = GameManager.Instance; if (gm != null && !gm.IsGameplayActive) return;
             if (_player == null) { _player = gm != null ? gm.Player : null; if (_player == null) return; if (archetype == EnemyArchetype.FerretNinja && _body != null) Physics.IgnoreCollision(_body, _player.GetComponent<CharacterController>(), true); } // he slips past the cat
-            _cool -= dt; _t += _state == State.Windup && Time.timeScale > 0f ? Mathf.Min(Time.unscaledDeltaTime, 0.05f) : dt; // a hit-stop must not push a blow off the beat
+            _cool -= dt; _t += _state == State.Windup && Time.timeScale > 0f && !GameFeelManager.InSlowMotion ? Mathf.Min(Time.unscaledDeltaTime, 0.05f) : dt; // a hit-stop must not push a blow off the beat, but in slow motion he is as slow as the cat
 
             Vector3 p = _player.transform.position, me = transform.position; float dx = p.x - me.x, far = Mathf.Abs(dx), dy = p.y - me.y;
             bool sees = far <= detectRange && Mathf.Abs(dy) <= 6.5f;

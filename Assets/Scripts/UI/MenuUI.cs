@@ -123,7 +123,7 @@ namespace Arpeggio
             Heading(_page, "Rest", "A rest is also music."); var gm = GameManager.Instance;
             var m = MenuList.Make(_page, new Vector2(0.5f, 0.5f), new Vector2(0f, 186f), 38, 66f, false); m.Back = () => Show(Page.None, Page.None);
             m.Add(() => "Continue", _ => Show(Page.None, Page.None)).Add(() => "Notebook", _ => Show(Page.Journal, Page.Pause));
-            if (gm.SceneRole == ArpeggioSceneRole.MountainSanctuary) m.Add(() => "Map", _ => { Show(Page.None, Page.None); gm.SetMapOpen(true); });
+            if (gm.SceneRole == ArpeggioSceneRole.MountainSanctuary && gm.CanOpenMap) m.Add(() => "Map", _ => { Show(Page.None, Page.None); gm.SetMapOpen(true); });
             m.Add(() => "Controls", _ => Show(Page.Controls, Page.Pause)).Add(() => "Settings", _ => Show(Page.Settings, Page.Pause)); if (DemoTour.On) { bool up = gm.SceneRole == ArpeggioSceneRole.BossSanctum; m.Add(() => up ? "Skip this part" : "Challenge the Guardian", _ => { Show(Page.None, Page.None); if (up) DemoTour.SkipPart(); else DemoTour.ToTheSummit(); }); } else m.Add(() => "Save to another place", _ => Show(Page.Copy, Page.Pause));
             m.Add(() => GameManager.Instance != null && GameManager.Instance.SceneRole == ArpeggioSceneRole.BossSanctum ? "Begin the duel again" : "Return to the last Spirit Spring", _ => { Show(Page.None, Page.None); gm.ResetRun(); }).Add(() => "Title Screen", _ => { Show(Page.None, Page.None); gm.ReturnToMainMenu(); });
             UiKit.Label("Note", _page, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1200f, 34f), DemoTour.On ? "The short demo is not saved. Your own journeys stay as they are." : "What you find is saved by itself. You wake up at the last Spirit Spring you lit.", 22, UiKit.Soft);
@@ -216,7 +216,7 @@ namespace Arpeggio
         private void UpdateDojo(float dt)
         {
             int d = (GameInput.Right ? 1 : 0) - (GameInput.Left ? 1 : 0), n = _medals.Count, old = _pick; if (d != 0) _pick = (_pick + d + n) % n; if (GameInput.DownStep && _pick < 4) _pick = Mathf.Min(n - 1, _pick + 4); if (GameInput.Up && _pick >= 4) _pick -= 4;
-            var mouse = Mouse.current; bool press = false; if (mouse != null && !GameInput.PadActive) for (int i = 0; i < n; i++) if (RectTransformUtility.RectangleContainsScreenPoint(_medals[i].rectTransform, mouse.position.ReadValue())) { if (mouse.delta.ReadValue().sqrMagnitude > 0f) _pick = i; press = _pick == i && mouse.leftButton.isPressed; }
+            var mouse = Mouse.current; bool press = false; if (mouse != null && !GameInput.PadActive) for (int i = 0; i < n; i++) if (RectTransformUtility.RectangleContainsScreenPoint(_medals[i].rectTransform, mouse.position.ReadValue())) { if (mouse.delta.ReadValue().sqrMagnitude > 0f || mouse.leftButton.wasPressedThisFrame) _pick = i; press = _pick == i && mouse.leftButton.isPressed; }
             if (_pick != old) { _hold = 0f; _message = ""; ArpeggioMusicManager.Instance?.PlayTick(_pick); ShowTechnique(); }
             press |= GameInput.ConfirmHeld; if (!press) _said = 0f; _hold = press && _said == 0f ? _hold + dt : Mathf.Max(0f, _hold - dt * 3f);
             _bigRing.rectTransform.localScale = Vector3.one * (1f + _hold * 0.22f); _halo.color = Color.Lerp(new Color(0.5f, 0.64f, 1f, 0.32f), new Color(1f, 0.66f, 0.26f, 0.85f), _hold / 0.55f); _bigRing.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -_hold * 60f); _bigIcon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, _hold * 60f);
@@ -242,6 +242,10 @@ namespace Arpeggio
         public static float Music { get => Get("music", 0.8f); set => Set("music", value); }
         public static float Effects { get => Get("effects", 0.8f); set => Set("effects", value); }
         public static bool Vibration { get => Get("vibration", 1f) > 0.5f; set => Set("vibration", value ? 1f : 0f); }
+        /// <summary>Whose signs the screen shows: 0 = as the controller says, 1 = Xbox, 2 = PlayStation.</summary>
+        public static int PadLook { get { if (_padLook < 0) _padLook = Mathf.Clamp(Mathf.RoundToInt(Get("pad_look", 0f)), 0, 2); return _padLook; } set { _padLook = value; Set("pad_look", value); } }
+        private static int _padLook = -1; // asked for in every frame
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ResetStatics() => _padLook = -1;
         public static bool Shake { get => Get("shake", 1f) > 0.5f; set => Set("shake", value ? 1f : 0f); }
         public static void ToggleFullscreen() { if (Screen.fullScreen) Screen.SetResolution(1280, 720, FullScreenMode.Windowed); else Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow); }
     }

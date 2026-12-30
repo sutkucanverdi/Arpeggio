@@ -64,6 +64,7 @@ namespace Arpeggio
         public float CurrentSpeedX => _currentHorizVel;
         public float VerticalVelocity => _verticalVel;
         public bool IsCarried => _carrier != null;
+        public bool IsCarriedBy(Transform seat) => _carrier != null && _carrier == seat;
         /// <summary>Down on one knee on the back of a big animal. While carried without riding, the cat is in the middle of a leap.</summary>
         public bool Riding { get; set; }
         /// <summary>Degrees that the back below the cat points upwards.</summary>

@@ -42,6 +42,8 @@ All keys can be changed in the settings. On a slow computer the game lowers the 
 | Pause | Esc | Menu |
 | The five strings of the summit song | D F Space J K | LB X A B RB |
 
+On a PlayStation controller the buttons are in the same places, and the game shows their own signs. If it does not recognise the controller, choose it in *Settings > Controller buttons*. So far this was tried with a simulated controller only.
+
 ## What is in version 1.0
 
 - One connected valley with twelve named places, climbs upwards and caves below, side quests, hidden letters and golden strings.

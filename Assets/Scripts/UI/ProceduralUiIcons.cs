@@ -67,7 +67,7 @@ namespace Arpeggio
                 return _keyCap = Sprite.Create(s.texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(31, 31, 31, 31));
             }
         }
-        // ---- Xbox controller ----
+        // ---- controllers ----
         private static Sprite _padDisc, _padStick, _padCross, _padArm, _padView, _padMenu, _padBody;
         private static float Soft(float d, float px) => Mathf.Clamp01(0.5f - d * px);
         private static float BoxD(float x, float y, float w, float h, float r) { float qx = Mathf.Abs(x) - w + r, qy = Mathf.Abs(y) - h + r; return Mathf.Min(Mathf.Max(qx, qy), 0f) + new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude - r; }
@@ -79,6 +79,13 @@ namespace Arpeggio
         public static Sprite PadArm => _padArm != null ? _padArm : (_padArm = Shape((x, y) => Soft(BoxD(x - 0.55f, y, 0.31f, 0.29f, 0.10f), 40f), 96));
         public static Sprite PadView => _padView != null ? _padView : (_padView = Shape((x, y) => { float back = BoxD(x + 0.18f, y - 0.18f, 0.52f, 0.46f, 0.08f), front = BoxD(x - 0.18f, y + 0.18f, 0.52f, 0.46f, 0.08f); return Mathf.Max(front > 0.06f ? Soft(Mathf.Abs(back) - 0.07f, 40f) : 0f, Soft(Mathf.Abs(front) - 0.07f, 40f)); }, 64));
         public static Sprite PadMenu => _padMenu != null ? _padMenu : (_padMenu = Shape((x, y) => Mathf.Max(Soft(BoxD(x, y, 0.72f, 0.09f, 0.08f), 40f), Mathf.Max(Soft(BoxD(x, y - 0.44f, 0.72f, 0.09f, 0.08f), 40f), Soft(BoxD(x, y + 0.44f, 0.72f, 0.09f, 0.08f), 40f))), 64));
+        private static Sprite _padX, _padO, _padSquare, _padTriangle;
+        private static float LineD(float x, float y, float ax, float ay, float bx, float by) { Vector2 p = new Vector2(x - ax, y - ay), d = new Vector2(bx - ax, by - ay); return (p - d * Mathf.Clamp01(Vector2.Dot(p, d) / d.sqrMagnitude)).magnitude; }
+        /// <summary>The four signs of a PlayStation controller.</summary>
+        public static Sprite PadX => _padX != null ? _padX : (_padX = Shape((x, y) => Soft(Mathf.Min(LineD(x, y, -0.62f, -0.62f, 0.62f, 0.62f), LineD(x, y, -0.62f, 0.62f, 0.62f, -0.62f)) - 0.13f, 24f), 64));
+        public static Sprite PadO => _padO != null ? _padO : (_padO = Shape((x, y) => Soft(Mathf.Abs(Mathf.Sqrt(x * x + y * y) - 0.70f) - 0.12f, 24f), 64));
+        public static Sprite PadSquare => _padSquare != null ? _padSquare : (_padSquare = Shape((x, y) => Soft(Mathf.Abs(BoxD(x, y, 0.62f, 0.62f, 0.06f)) - 0.12f, 24f), 64));
+        public static Sprite PadTriangle => _padTriangle != null ? _padTriangle : (_padTriangle = Shape((x, y) => Soft(Mathf.Min(LineD(x, y, -0.74f, -0.50f, 0.74f, -0.50f), Mathf.Min(LineD(x, y, -0.74f, -0.50f, 0f, 0.76f), LineD(x, y, 0.74f, -0.50f, 0f, 0.76f))) - 0.12f, 24f), 64));
         /// <summary>Outline of the controller: a rounded body melting into two grips.</summary>
         public static Sprite PadBody
         {

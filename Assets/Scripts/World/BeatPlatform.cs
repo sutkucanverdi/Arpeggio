@@ -11,6 +11,8 @@ namespace Arpeggio
         [SerializeField] private Transform visual;
         [SerializeField] private Renderer face;
         [SerializeField] private Light glow;
+        private const float Grace = 0.7f; private static float _stoodStill = -9f;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ResetStatics() => _stoodStill = -9f;
         private float _k = -1f; private MaterialPropertyBlock _mpb; private bool _on;
 
         public bool Solid => _on;
@@ -27,6 +29,8 @@ namespace Arpeggio
         private void Update()
         {
             float left = Left(group); bool on = left > 0f || left > -0.10f; // a breath early, so nobody falls through a step that is already lit
+            // The song plays on behind a menu or the map. A step that is there stays there, and a moment longer, so that nobody comes back into the air.
+            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive) _stoodStill = Time.unscaledTime; if (!on && _on && Time.unscaledTime - _stoodStill < Grace) on = true;
             if (on != _on || _k < 0f)
             {
                 _on = on; top.enabled = on; if (_k < 0f) _k = on ? 1f : 0f;

@@ -57,6 +57,10 @@ Map / notebook                 M / N                       View / LB
 Pause                          Esc                         Menu
 The song at the summit         D F Space J K               LB X A B RB
 
+PlayStation controller: the buttons are in the same places, and the game shows their own signs.
+If it does not recognise the controller, choose it in Settings > Controller buttons.
+So far this was tried with a simulated controller only.
+
 
 4. ASSETS WE DID NOT MAKE
 -------------------------

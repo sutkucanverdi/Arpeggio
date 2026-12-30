@@ -78,6 +78,9 @@ namespace Arpeggio
             OnChanged?.Invoke(q, "Quest complete");
         }
 
+        /// <summary>How often finished quests have raised a counter. The same counter also holds what the master taught.</summary>
+        public static int Given(string bonus) { int n = 0; foreach (var q in All) if (q.bonus == bonus && IsDone(q.id)) n++; return n; }
+
         public static int DoneCount() { int n = 0; foreach (var q in All) if (IsDone(q.id)) n++; return n; }
 
         public static List<Quest> Known()
@@ -109,14 +112,16 @@ namespace Arpeggio
         public string id, name, effect;
         public int[] cost;
         public Func<UnityEngine.Sprite> icon;
-        public int Level => ArpeggioSession.Count(id);
-        public bool Maxed => Level >= cost.Length;
+        public int most; // 0 = no limit. No lesson is sold that would change nothing any more
+        /// <summary>What the master has taught, without the gifts of the valley: whoever helps first can still learn everything afterwards.</summary>
+        public int Level => Math.Max(0, ArpeggioSession.Count(id) - Quests.Given(id));
+        public bool Maxed => Level >= cost.Length || most > 0 && ArpeggioSession.Count(id) >= most;
         public int NextCost => Maxed ? 0 : cost[Level];
 
         public static readonly Technique[] All =
         {
-            new Technique { id = "up_life", name = "Fuller Heart", effect = "One more Life cell", cost = new[] { 100, 200, 320 }, icon = () => ProceduralUiIcons.HeartGlyph },
-            new Technique { id = "up_energy", name = "Deeper Breath", effect = "One more Energy cell", cost = new[] { 100, 200, 320 }, icon = () => ProceduralUiIcons.CrystalGlyph },
+            new Technique { id = "up_life", name = "Fuller Heart", effect = "One more Life cell", cost = new[] { 100, 200, 320 }, most = 5, icon = () => ProceduralUiIcons.HeartGlyph },
+            new Technique { id = "up_energy", name = "Deeper Breath", effect = "One more Energy cell", cost = new[] { 100, 200, 320 }, most = 5, icon = () => ProceduralUiIcons.CrystalGlyph },
             new Technique { id = "up_edge", name = "Sharper Edge", effect = "The third strike of a combo hits harder", cost = new[] { 150, 260 }, icon = () => ProceduralUiIcons.SlashGlyph },
             new Technique { id = "up_arc", name = "Long Echo", effect = "Spirit Arc deals more damage", cost = new[] { 150, 240 }, icon = () => ProceduralUiIcons.ArcGlyph },
             new Technique { id = "up_wind", name = "Quick Wind", effect = "Wind Dash returns sooner", cost = new[] { 120, 200 }, icon = () => ProceduralUiIcons.DashGlyph },

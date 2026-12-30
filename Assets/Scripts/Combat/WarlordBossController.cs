@@ -352,6 +352,9 @@ namespace Arpeggio
             IsStaggered = false; _kneel = 0f; Drop();
         }
 
+        /// <summary>The short demo walks past the rest of the duel: nothing of a blow that had begun stays behind, and the colors come back.</summary>
+        public void StepAside() { ClearAttacks(); _run.Clear(); IsChanging = false; _quiet = 0f; Hush.Clear(); IsActive = false; gameObject.SetActive(false); }
+
         private IEnumerator TakeTheMusic()
         {
             var music = ArpeggioMusicManager.Instance; var feel = GameFeelManager.Instance; _deck.Clear(); Place(X);
@@ -385,10 +388,10 @@ namespace Arpeggio
                 return true;
             }
 
-            int half = maxHp / 2, before = _hp; _hp = Mathf.Max(SecondMovement ? 0 : half, _hp - dmg * (IsStaggered ? 2 : 1));
+            int half = maxHp / 2; _hp = Mathf.Max(SecondMovement ? 0 : half, _hp - dmg * (IsStaggered ? 2 : 1));
             if (!IsStaggered) { _pressed = Time.time - _pressedAt < 1.6f ? _pressed + 1 : 1; _pressedAt = Time.time; }
             _motion?.Hurt(); _flashTimer = 0.10f; { float from = _player != null && _player.transform.position.x > X ? -1f : 1f; music?.PlayEnemyHit(IsStaggered || dmg >= 3); feel?.Hit(chest - Vector3.right * from * 0.8f, from, IsStaggered ? Gold : new Color(1f, 0.65f, 0.85f), IsStaggered || dmg >= 3); feel?.Petals(chest, 4, 3.4f, from); } GameManager.Instance?.NotifyStateChanged();
-            if (!SecondMovement && _hp <= half && before > half) { IsChanging = true; ClearAttacks(); Begin(TakeTheMusic()); }
+            if (!SecondMovement && _hp <= half) { IsChanging = true; ClearAttacks(); Begin(TakeTheMusic()); } // also when a second try in the short demo begins at exactly half
             else if (_hp <= 0) StartCoroutine(Fall());
             return true;
         }

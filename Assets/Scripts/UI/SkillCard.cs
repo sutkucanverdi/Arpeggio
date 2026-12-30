@@ -28,7 +28,7 @@ namespace Arpeggio
             _of = skill; _on = true; _age = 0f; GameManager.Instance.SetDialogueOpen(true); GameManager.Instance.SetPrompt(string.Empty); ArpeggioMusicManager.Instance?.PlayShrineChime();
             switch (skill)
             {
-                case AbilityType.WindDash: Fill("WIND DASH", "Rush forward, even in the air. Cross wide gaps and slip past a blade.", "Press *[L]* to dash", "Free. Works once in every jump.", ProceduralUiIcons.DashGlyph); break;
+                case AbilityType.WindDash: Fill("WIND DASH", "Rush forward, even in the air. Cross wide gaps and slip past a blade.", "Press *[L]* to dash", "Costs 1 Energy. Works once in every jump.", ProceduralUiIcons.DashGlyph); break;
                 case AbilityType.SpiritArc: Fill("SPIRIT ARC", "Send a sound that flies. It rings bells that hang too high for your sword.", "Press *[K]* to send it", "Costs 1 Energy. Sword hits fill it again.", ProceduralUiIcons.ArcGlyph); break;
                 default: Fill("CHORD SMASH", "Strike the ground with a whole chord. It throws back everyone around you.", "Press *[Q]* to strike", "Costs 2 Energy. Sword hits fill it again.", ProceduralUiIcons.SmashGlyph); break;
             }

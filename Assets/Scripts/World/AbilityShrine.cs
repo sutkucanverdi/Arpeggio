@@ -13,6 +13,11 @@ namespace Arpeggio
         [SerializeField] private Light glow;
         [SerializeField] private GameObject beam; // light over the gate, seen from far away
 
+        /// <summary>An instrument is on its way into the pack, and its card comes next.</summary>
+        public static bool Giving { get; private set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ResetStatics() => Giving = false;
+        private void OnDisable() { if (_claimed && _given < 1f) Giving = false; }
+
         private bool _claimed;
         private float _given; private Vector3 _home; private SamuraiCatController _to; private float _note;
         public AbilityType GrantsAbility => grantsAbility;
@@ -47,7 +52,7 @@ namespace Arpeggio
             }
             // The instrument flies into the cat's pack.
             _given = Mathf.Min(1f, _given + Time.deltaTime / 0.9f); float e = UiKit.Ease(_given); Vector3 from = transform.TransformPoint(_home); t.position = Vector3.Lerp(from, _to.GetSackWorldPosition(), e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 1.2f; t.localScale = Vector3.one * Mathf.Lerp(1f, 0.05f, e * e); t.Rotate(0f, 0f, Time.deltaTime * 520f);
-            glow.intensity = Mathf.Lerp(6f, 0.5f, _given); if (_given >= 1f) { instrument.gameObject.SetActive(false); _to.PulseBackpackSack(); GameFeelManager.Instance?.SpawnSparkBurst(_to.GetSackWorldPosition(), new Color(0.62f, 0.94f, 1f), 18, 4.6f, 0.13f); SkillCard.Instance?.Show(grantsAbility); }
+            glow.intensity = Mathf.Lerp(6f, 0.5f, _given); if (_given >= 1f) { Giving = false; instrument.gameObject.SetActive(false); _to.PulseBackpackSack(); GameFeelManager.Instance?.SpawnSparkBurst(_to.GetSackWorldPosition(), new Color(0.62f, 0.94f, 1f), 18, 4.6f, 0.13f); SkillCard.Instance?.Show(grantsAbility); }
         }
 
         private void OnTriggerEnter(Collider other)
@@ -70,7 +75,7 @@ namespace Arpeggio
         public void Interact(SamuraiCatController player)
         {
             if (_claimed) return;
-            _claimed = true; beam.SetActive(false);
+            _claimed = Giving = true; beam.SetActive(false);
             player.ClearNearbyInteractable(this);
             GameManager.Instance?.UnlockAbility(grantsAbility);
             GameFeelManager.Instance?.SpawnSoundRing(transform.position + Vector3.up * 1.3f, new Color(0.45f, 0.95f, 1f), 3.6f, 0.5f);

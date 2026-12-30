@@ -42,10 +42,16 @@ namespace Arpeggio
             Load();
         }
 
+        private void OnEnable() => Lang.Changed += Again;
+        private void OnDisable() => Lang.Changed -= Again;
+        /// <summary>The language was changed in the pause menu: the same sentence goes on in the new one.</summary>
+        private void Again() { if (!_playing) return; float part = _chars.Count > 0 ? _shown / _chars.Count : 0f; Spell(); _shown = part * _chars.Count; Draw(); }
+
+        private void Spell() { _chars.Clear(); bool g = false; foreach (char c in Lang.T(_lines[_at])) { if (c == '*') g = !g; else _chars.Add((c, g)); } }
+
         private void Load()
         {
-            _chars.Clear(); bool g = false; foreach (char c in Lang.T(_lines[_at])) { if (c == '*') g = !g; else _chars.Add((c, g)); }
-            _shown = 0f; if (_who.Motion != null) _who.Motion.Talking = true;
+            Spell(); _shown = 0f; if (_who.Motion != null) _who.Motion.Talking = true;
         }
 
         private void Update()

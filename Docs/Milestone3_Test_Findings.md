@@ -138,3 +138,48 @@ First the warning stood in large red letters in the middle of the screen, and th
 | Frames per second on Intel UHD graphics, 8 places | High 16 to 25 (with the new edge smoothing), Medium 30 to 47, Low 59 to 88 |
 
 Not tested: these fixes have not been played by a person yet, and nobody has checked the new sounds by ear.
+
+## Third round, 30 December 2026
+
+This round came after the Milestone 3 document was finished, so the 34 findings named there do not include it. A friend of a team member tested version 1.0 and sent a list of 17 points with the places in the code. An AI assistant then read the code for every point and wrote one automated check for each point that can be tested. The same checks ran on the old and on the new code.
+
+| # | What went wrong | Fix |
+|---|---|---|
+| 35 | A death or "begin again" in the first half second of a scene stopped the game for good | A request during a fade was dropped. It now waits until the fade is over |
+| 36 | Leaving the summit song for the title screen, or beginning again, left the music silent | The stage now stops its song and gives the music back when it closes |
+| 37 | The map did not stop time, and it opened on the koi, during a lost voice, while a skill was given and on the stage of the song | Time stands still behind the map, and it stays closed at these moments |
+| 38 | A step of the song could vanish under the cat behind the menu or the map | A step that is there stays there, and 0.7 seconds longer |
+| 39 | A voice of an old region could play on when three regions were crossed quickly | A theme and its four voices now always stop together. The old fault was seen in the code but did not show in 14 tries |
+| 40 | Skipping the duel in the Short Demo left danger marks, dark notes and gray colors behind | The Guardian clears them before he leaves |
+| 41 | In the Short Demo, after a defeat at exactly half of the Guardian's life, he could not be hurt any more | The next blow starts the second movement |
+| 42 | "Return to the last Spirit Spring" on the back of the koi still ended on the far shore | The koi lets go of a cat that has left, and finishes its leap alone |
+| 43 | Quest gifts used up the lessons of Master Toker: 8 cells or 10, depending on the order | Gifts and lessons are counted apart. Ten cells either way, and no lesson is sold that would add nothing |
+| 44 | The card of the Wind Dash said it was free, but it costs 1 Energy | The card tells the price |
+| 45 | In slow motion the raiders drew back their blows at full speed | They are now as slow as the rest of the world |
+| 46 | One line at the summit portal stayed English in the Turkish version | Translated |
+| 47 | In the Short Demo the cat could already move behind the black picture before the summit | It waits until the picture is there |
+| 48 | On the title screen the koi leapt through the red boat | It leaps through the open water behind it |
+| 49 | After a change of language the sentence on the screen stayed in the old one | It changes at once |
+| 50 | A quick tap on a volume bar made a sound but changed nothing | The bar follows the tap |
+| 51 | In the lessons, holding the mouse on a medal did nothing until the mouse moved | The click itself chooses the medal |
+| 52 | A journey saved in an older version woke up at the old place of its spring after a fall | The place is read again when the journey is loaded |
+
+Two points were not changed:
+
+- **The Guardian's answer to hiding behind the hat** counts anew with every attack. This is meant so: two blows of one attack taken behind the hat bring the heavy one next.
+- **The cat's position in depth** is corrected by switching its collider off for a moment. In 200 seconds of random input this never happened on the ground, so it stays as it is.
+
+New: the game now also shows the signs of a PlayStation controller. It recognises a DualShock 4 and a DualSense by itself, and the settings have a line "Controller buttons" for the rest.
+
+| Check | Result |
+|---|---|
+| The checks for items 35 to 47 and 49 to 52, on the old and on the new code | Old code: every one showed its fault except number 39. New code: all passed |
+| The leap of the koi on the title screen and in the opening film, by pictures | It passes behind the red boat and falls back into the water |
+| PlayStation signs with a simulated DualShock 4 and DualSense, 8 checks | All passed |
+| Random input, 7 sessions, about 18 minutes: title, valley, summit, two of them with a gamepad | Nothing new |
+| Final song by a script, once in full and once with notes left out | Both reached the duel and the last film |
+| Duel by a script | Won, second movement included |
+| Short Demo by a script, with a jump over the middle of the walk | Both ways to the end work, the saves stay untouched |
+| Settings and key bindings, pause during scenes and films | All passed |
+
+Not tested: these fixes have not been played by a person yet, and nobody has tried a real PlayStation controller.

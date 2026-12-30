@@ -70,14 +70,25 @@ namespace Arpeggio
 
         public void TransitionToScene(string sceneName, float fadeOutDuration = 0.45f, float fadeInDuration = 0.50f)
         {
-            if (_isTransitioning || string.IsNullOrEmpty(sceneName)) return;
-            StartCoroutine(TransitionCo(sceneName, fadeOutDuration, fadeInDuration));
+            if (string.IsNullOrEmpty(sceneName)) return;
+            StartCoroutine(InTurn(() => TransitionCo(sceneName, fadeOutDuration, fadeInDuration)));
         }
 
         public void FadeAction(Action midpointAction, float fadeOutDuration = 0.35f, float fadeInDuration = 0.42f, Action onComplete = null)
         {
-            if (_isTransitioning) return;
-            StartCoroutine(FadeActionCo(midpointAction, fadeOutDuration, fadeInDuration, onComplete));
+            StartCoroutine(InTurn(() => FadeActionCo(midpointAction, fadeOutDuration, fadeInDuration, onComplete)));
+        }
+
+        /// <summary>
+        /// Whoever asks while another fade still runs (the first half second of every scene) waits for a turn. The game has already stopped for this fade:
+        /// if it were dropped, nothing would ever start the game again. What a scene asked for ends with that scene.
+        /// </summary>
+        private IEnumerator InTurn(Func<IEnumerator> fade)
+        {
+            var asked = SceneManager.GetActiveScene();
+            while (_isTransitioning) yield return null;
+            if (asked != SceneManager.GetActiveScene()) yield break;
+            _isTransitioning = true; yield return fade();
         }
 
         private IEnumerator FadeActionCo(Action midpointAction, float fadeOutDuration, float fadeInDuration, Action onComplete)

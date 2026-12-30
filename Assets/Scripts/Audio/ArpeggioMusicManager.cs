@@ -208,16 +208,19 @@ namespace Arpeggio
                 if (clip == null) { Debug.LogError($"[ArpeggioMusicManager] Missing audio clip Resources/Music/Region_{_regionName}"); _regionLoad = null; }
                 else if (clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
                 else if (clip.loadState == AudioDataLoadState.Failed) _regionLoad = null;
-                else if (clip.loadState == AudioDataLoadState.Loaded) { _regionLoad = null; _regionSources[_regionAt].clip = clip; StartRegion(_regionSources[_regionAt]); }
+                else if (clip.loadState == AudioDataLoadState.Loaded) { _regionLoad = null; Quit(_regionAt); _regionSources[_regionAt].clip = clip; StartRegion(_regionSources[_regionAt]); }
             }
             for (int i = 0; i < 2; i++)
             {
                 var s = _regionSources[i]; bool on = i == _regionAt && _regionLoad == null && _regionName != "";
                 float now = _regionLevel[i] = Mathf.MoveTowards(_regionLevel[i], on ? Mathf.Min(1f, level) : 0f, Time.unscaledDeltaTime * (on ? 0.45f : 0.6f)); s.volume = now * Behind(-1);
-                if (!on && now <= 0f && s.isPlaying) { s.Stop(); s.clip = null; for (int k = 0; k < 4; k++) { _voiceParts[i, k].Stop(); _voiceParts[i, k].clip = null; } }
+                if (!on && now <= 0f && s.isPlaying) Quit(i);
             }
             UpdateParts(level);
         }
+
+        /// <summary>A theme leaves together with its four voices. Whoever crosses three regions quickly must not hear a voice of the first one in the third.</summary>
+        private void Quit(int i) { _regionSources[i].Stop(); _regionSources[i].clip = null; for (int k = 0; k < 4; k++) { _voiceParts[i, k].Stop(); _voiceParts[i, k].clip = null; } }
 
         // --- What a voice does for the world. Silence has put a blanket over every region's song; each voice that comes home
         //     lifts it a little and adds an instrument of its own. While it is new, everybody else plays behind it.
@@ -314,15 +317,20 @@ namespace Arpeggio
         }
         public void ConcertPlay(float from)
         {
-            ConcertReady(); _concertOn = true; _concertFade = 1f; _concertDown = 0f; _leadWant = _leadNow = 1f; _concertStart = AudioSettings.dspTime + 0.15; _concertFrom = from;
+            ConcertReady(); _concertOn = true; _concertHeld = false; _concertFade = 1f; _concertDown = 0f; _leadWant = _leadNow = 1f; _concertStart = AudioSettings.dspTime + 0.15; _concertFrom = from;
             foreach (var s in new[] { _concertLead, _concertBand }) { s.Stop(); if (s.clip == null) continue; s.timeSamples = Mathf.Clamp((int)(from * s.clip.frequency), 0, s.clip.samples - 1); s.PlayScheduled(_concertStart); }
         }
         private float _concertFrom;
         /// <summary>Which second of the song is heard now.</summary>
         public float ConcertSeconds { get { if (_concertBand == null || _concertBand.clip == null) return 0f; double wait = _concertStart - AudioSettings.dspTime; return (wait > 0 ? _concertFrom - (float)wait : _concertBand.timeSamples / (float)_concertBand.clip.frequency) - HeardLate; } }
         public void ConcertLead(float level) => _leadWant = level;
-        public void ConcertHold(bool on) { if (_concertLead == null || !_concertOn) return; foreach (var s in new[] { _concertLead, _concertBand }) if (on) s.Pause(); else s.UnPause(); }
-        public void ConcertStop(float seconds) { _concertOn = false; _concertDown = 1f / Mathf.Max(0.05f, seconds); }
+        private bool _concertHeld;
+        public void ConcertHold(bool on) { if (_concertLead == null || !_concertOn) return; _concertHeld = on; foreach (var s in new[] { _concertLead, _concertBand }) if (on) s.Pause(); else s.UnPause(); }
+        public void ConcertStop(float seconds)
+        {
+            _concertOn = false; _concertDown = 1f / Mathf.Max(0.05f, seconds); if (!_concertHeld) return;
+            _concertHeld = false; _concertFade = 0f; _concertLead.Stop(); _concertBand.Stop(); // left from the pause menu: there is nothing to fade
+        }
         private void TickConcert()
         {
             if (_concertLead == null) return; float level = Mathf.Min(1f, musicVolume * GameSettings.Music * 1.25f * ConcertMix); _concertFade = Mathf.MoveTowards(_concertFade, 0f, Time.unscaledDeltaTime * _concertDown); _leadNow = Mathf.MoveTowards(_leadNow, _leadWant, Time.unscaledDeltaTime * (_leadWant > _leadNow ? 40f : 9f));

@@ -83,7 +83,12 @@ namespace Arpeggio
             Instance = this; arenaDoor.enabled = false; bridgeWalk.enabled = false; edge.enabled = true; foreach (var p in bridge) p.gameObject.SetActive(false);
         }
 
-        private void OnDestroy() { if (Instance == this) Instance = null; foreach (var m in new[] { _road, _noteMat, _tailMat, _ringMat }) if (m != null) Destroy(m); }
+        private void OnDestroy()
+        {
+            // Whoever leaves in the middle (title screen, or the duel from the beginning) takes the song along: the music lives longer than this scene.
+            var music = ArpeggioMusicManager.Instance; if (Instance == this && music != null && Now != Stage.Closed && !Arrived) { music.ConcertStop(0.3f); music.EndFilm(); }
+            if (Instance == this) Instance = null; foreach (var m in new[] { _road, _noteMat, _tailMat, _ringMat }) if (m != null) Destroy(m);
+        }
 
         /// <summary>The song was sung before: the bridge stands, and the arena is shut.</summary>
         public void Skip() { Now = Stage.Over; Arrived = true; arenaDoor.enabled = true; Span(true); foreach (var b in bells) b.Wake(false); }

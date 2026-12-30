@@ -172,6 +172,7 @@ namespace Arpeggio
                     ArpeggioSession.SpawnAtCheckpointOnNextLoad = false;
                     // The valley may have grown since the save was made: go to where that spring stands now.
                     Vector3 at = ArpeggioSession.CheckpointPos; foreach (var w in FindObjectsByType<SpiritSaveWell>()) if (w.WellId == ArpeggioSession.CheckpointWellId) at = w.RespawnPosition;
+                    ArpeggioSession.SetInitialCheckpoint(ArpeggioSession.CheckpointSceneName, ArpeggioSession.CheckpointWellId, ArpeggioSession.CheckpointWellName, at); // and whoever falls later wakes up there as well
                     player.TeleportAndRestore(at, ArpeggioSession.SavedLifeCells, ArpeggioSession.SavedEnergyCells);
                     ShowSubtleToast($"Welcome back.   *{ArpeggioSession.CheckpointWellName}*", 3.2f);
                 }
@@ -490,10 +491,14 @@ namespace Arpeggio
 
         public void ToggleWorldMap() => SetMapOpen(!IsMapOpen);
 
+        /// <summary>Not on the back of the koi, not while a voice is heard, a skill is given or a lever is pulled, and not on the stage of the song.</summary>
+        public bool CanOpenMap => !AbilityShrine.Giving && !(SummitConcert.Instance != null && SummitConcert.Instance.OnStage) && !(player != null && (player.IsCarried || player.Listening || player.Working));
+
+        /// <summary>Time stands still while the map is open: boats, rafts and the steps of the song wait for the cat.</summary>
         public void SetMapOpen(bool open)
         {
-            if (IsMapOpen == open) return;
-            IsMapOpen = open;
+            if (IsMapOpen == open || open && !CanOpenMap) return;
+            IsMapOpen = open; Time.timeScale = open ? 0f : 1f;
             if (worldMapUI != null)
                 worldMapUI.SetMapVisible(open);
             NotifyStateChanged();

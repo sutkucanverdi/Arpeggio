@@ -45,7 +45,7 @@ namespace Arpeggio
             var hop = new GameObject("KoiRide").transform; Vector3 stood = cat.transform.position; hop.position = stood; cat.BeginCarried(hop);
             ArpeggioMusicManager.Instance?.PlayShrineChime(); GameManager.Instance?.ShowSubtleToast("The old koi remembers your master.", 3f);
 
-            // Out of the lake beside the pier; the cat jumps onto its back.
+            // Out of the lake beside the pier; the cat jumps onto its back. Whoever goes back to a spring on the way is no longer the koi's guest: the fish finishes its leap alone.
             bool wet = true;
             for (float t = 0f; t < 1f; t += Time.deltaTime / 0.55f)
             {
@@ -53,15 +53,16 @@ namespace Arpeggio
                 if (wet && koi.position.y > waterY - 2f) { wet = false; Splash(koi.position.x); }
                 hop.position = Vector3.Lerp(stood, seat.position, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 1.6f; yield return null;
             }
-            float r = 0f; const float leave = 0.80f; cat.Riding = true; ArpeggioMusicManager.Instance?.PlayLand(0.5f);
-            for (; r < leave; r += Time.deltaTime / duration) { Place(r); hop.position = seat.position; cat.RideTilt = Mathf.DeltaAngle(0f, koi.eulerAngles.z); yield return null; }
+            float r = 0f; const float leave = 0.80f; if (cat.IsCarriedBy(hop)) { cat.Riding = true; ArpeggioMusicManager.Instance?.PlayLand(0.5f); }
+            for (; r < leave; r += Time.deltaTime / duration) { Place(r); hop.position = seat.position; if (cat.IsCarriedBy(hop)) cat.RideTilt = Mathf.DeltaAngle(0f, koi.eulerAngles.z); yield return null; }
 
             // The cat leaps ashore while the fish falls back into its own water.
-            cat.Riding = false; cat.Tumble(); ArpeggioMusicManager.Instance?.PlayHarmonicJump(true); Vector3 off = hop.position; bool riding = true, dry = true; float a = 0f; GameFeelManager.Instance?.SpawnSoundRing(off, new Color(0.75f, 0.95f, 1f), 2.4f, 0.4f);
+            Vector3 off = hop.position; bool riding = cat.IsCarriedBy(hop), dry = true; float a = 0f;
+            if (riding) { cat.Riding = false; cat.Tumble(); ArpeggioMusicManager.Instance?.PlayHarmonicJump(true); GameFeelManager.Instance?.SpawnSoundRing(off, new Color(0.75f, 0.95f, 1f), 2.4f, 0.4f); }
             while (riding || koi.position.y > waterY - 9f)
             {
                 r += Time.deltaTime / duration; Place(r); if (dry && koi.position.y < waterY + 1.5f) { dry = false; Splash(koi.position.x); }
-                if (riding)
+                if (riding && (riding = cat.IsCarriedBy(hop)))
                 {
                     a += Time.deltaTime / 0.7f; hop.position = Vector3.Lerp(off, landing, a) + Vector3.up * Mathf.Sin(Mathf.Clamp01(a) * Mathf.PI) * 1.8f;
                     if (a >= 1f) { riding = false; cat.EndCarried(landing); GameFeelManager.Instance?.Dust(landing, 0f); }

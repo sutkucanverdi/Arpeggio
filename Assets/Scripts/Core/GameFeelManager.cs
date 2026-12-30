@@ -84,6 +84,9 @@ namespace Arpeggio
         /// <summary>For the last blow of a duel.</summary>
         public void SlowMotion(float scale, float seconds) { if (_time != null) StopCoroutine(_time); _time = StartCoroutine(SlowCo(scale, seconds)); }
 
+        /// <summary>The world runs slowly on purpose, and everybody in it. A hit-stop does not count.</summary>
+        public static bool InSlowMotion => Instance != null && Instance._slow;
+
         public void EndSlowMotion() { if (!_slow || _time == null) return; StopCoroutine(_time); _time = null; _slow = false; Normal(); }
 
         private IEnumerator SlowCo(float scale, float seconds)
@@ -94,7 +97,7 @@ namespace Arpeggio
         }
 
         private static float Rested => Resting ? 0f : Time.unscaledDeltaTime;
-        private static bool Resting => GameManager.Instance != null && GameManager.Instance.IsMenuOpen;
+        private static bool Resting => GameManager.Instance != null && (GameManager.Instance.IsMenuOpen || GameManager.Instance.IsMapOpen);
         private static void Normal() => Time.timeScale = Resting ? 0f : 1f;
         private void OnDisable() { if (_time != null) Time.timeScale = 1f; }
 

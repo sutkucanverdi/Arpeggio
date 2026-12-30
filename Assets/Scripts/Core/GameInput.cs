@@ -8,7 +8,7 @@ using UnityEngine.InputSystem.Controls;
 namespace Arpeggio
 {
     /// <summary>
-    /// One place for every button in the game. Keyboard, mouse and Xbox controller work side by side;
+    /// One place for every button in the game. Keyboard, mouse and an Xbox or PlayStation controller work side by side;
     /// whichever was touched last decides which button names the screen shows.
     /// </summary>
     [DefaultExecutionOrder(-300)] // everybody else reads the result in the same frame
@@ -18,11 +18,11 @@ namespace Arpeggio
         public static bool PadActive { get; private set; }
         public static event Action OnDeviceChanged;
 
-        private static GameInput _runner; private static Vector2Int _nav, _held; private static float _repeat, _low, _high, _rumble;
+        private static bool _signs; private static GameInput _runner; private static Vector2Int _nav, _held; private static float _repeat, _low, _high, _rumble;
         private static Keyboard Kb => Keyboard.current; private static Gamepad Pad => Gamepad.current; private static Mouse Ms => Mouse.current;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { PadActive = false; OnDeviceChanged = null; _runner = null; _nav = _held = Vector2Int.zero; _repeat = _low = _high = _rumble = 0f; }
+        private static void ResetStatics() { PadActive = _signs = false; OnDeviceChanged = null; _runner = null; _nav = _held = Vector2Int.zero; _repeat = _low = _high = _rumble = 0f; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Boot() { if (_runner != null) return; var go = new GameObject("_GameInput"); DontDestroyOnLoad(go); _runner = go.AddComponent<GameInput>(); }
@@ -45,7 +45,7 @@ namespace Arpeggio
         {
             var p = Pad; float dt = Time.unscaledDeltaTime;
             if (Kb != null && Kb.anyKey.wasPressedThisFrame || Ms != null && (Ms.leftButton.wasPressedThisFrame || Ms.rightButton.wasPressedThisFrame || Ms.delta.ReadValue().sqrMagnitude > 16f)) Use(false);
-            if (p != null && PadTouched(p)) Use(true);
+            if (p != null && PadTouched(p)) Use(true); if (PadButtons.PlayStation != _signs) { _signs = !_signs; NamesChanged(); }
 
             // Menus: one step per push, then a steady walk while the stick is held.
             var dir = Vector2Int.zero;
@@ -205,7 +205,7 @@ namespace Arpeggio
             while (i < s.Length)
             {
                 int o = s.IndexOf('[', i), c = o < 0 ? -1 : s.IndexOf(']', o); if (c < 0) { b.Append(s, i, s.Length - i); break; }
-                b.Append(s, i, o - i).Append('[').Append(Name(s.Substring(o + 1, c - o - 1))).Append(']'); i = c + 1;
+                b.Append(s, i, o - i).Append('[').Append(PadActive ? PadButtons.Says(Name(s.Substring(o + 1, c - o - 1))) : Name(s.Substring(o + 1, c - o - 1))).Append(']'); i = c + 1;
             }
             return b.ToString();
         }

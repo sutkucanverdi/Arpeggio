@@ -73,7 +73,7 @@ namespace Arpeggio
         {
             var gm = GameManager.Instance; if (_here == null || _here._moving || gm == null || gm.IsTransitioning || gm.IsVictory || gm.SceneRole != ArpeggioSceneRole.BossSanctum) return;
             if (!ArpeggioSession.HasFlag(SummitConcert.DoneFlag)) { ArpeggioSession.SetFlag(SummitConcert.DoneFlag); ArpeggioMusicManager.Instance?.ConcertStop(0.3f); ArpeggioMusicManager.Instance?.EndFilm(); gm.LoadSceneWithFade(GameManager.SceneBossSanctum); }
-            else if (gm.Boss != null && !gm.Boss.IsDead) { gm.Boss.gameObject.SetActive(false); gm.HandleBossDefeated(); } // he must not stand behind the last page
+            else if (gm.Boss != null && !gm.Boss.IsDead) { gm.Boss.StepAside(); gm.HandleBossDefeated(); } // he must not stand behind the last page
         }
 
         private void Climb()
@@ -97,7 +97,8 @@ namespace Arpeggio
 
             ArpeggioSession.SetFlag(DoStoneBridge.Flag); ArpeggioSession.SetFlag(MasterStrike.Flag); foreach (var a in new[] { AbilityType.WindDash, AbilityType.SpiritArc, AbilityType.ChordSmash }) ArpeggioSession.UnlockAbility(a);
             ArpeggioSession.ResetVitalsForBossRetry(); ArpeggioSession.SpawnAtCheckpointOnNextLoad = false; SceneManager.LoadScene(GameManager.SceneBossSanctum); yield return null; yield return null; music?.SyncWithSession();
-            yield return Fade(_words, 0f, 0.3f); Destroy(_card.gameObject); _words = null; _moving = false; yield return Fade(_black, 0f, 0.8f);
+            var up = GameManager.Instance; up?.SetTravelling(true); // nobody walks around behind the dark
+            yield return Fade(_words, 0f, 0.3f); Destroy(_card.gameObject); _words = null; _moving = false; yield return Fade(_black, 0f, 0.8f); up?.SetTravelling(false);
         }
 
         private void Card()

@@ -58,6 +58,7 @@ namespace Arpeggio
             Slider("Effects", () => GameSettings.Effects, v => GameSettings.Effects = v, () => ArpeggioMusicManager.Instance?.PlayCrit());
             Option("Screen shake", () => GameSettings.Shake ? "On" : "Off", _ => GameSettings.Shake = !GameSettings.Shake);
             Option("Controller vibration", () => GameSettings.Vibration ? "On" : "Off", _ => { GameSettings.Vibration = !GameSettings.Vibration; GameInput.Rumble(0.5f, 0.5f, 0.25f); });
+            Option("Controller buttons", () => GameSettings.PadLook == 1 ? "Xbox" : GameSettings.PadLook == 2 ? "PlayStation" : "Automatic", d => GameSettings.PadLook = (GameSettings.PadLook + d + 3) % 3);
             Option("Display", () => Screen.fullScreen ? "Fullscreen" : "Window", _ => GameSettings.ToggleFullscreen());
             Option("Picture quality", () => PictureQuality.Name, PictureQuality.Choose);
             _buttons[0] = _buttons[1] = Bottom("Back", 0f);
@@ -65,7 +66,7 @@ namespace Arpeggio
 
         private Line Base(string name)
         {
-            float y = 156f - _lines.Count * 72f; var l = new Line { rt = UiKit.Box("Line", _body, Mid, new Vector2(0f, y), new Vector2(1160f, 70f)) }; l.label = UiKit.Label("Name", l.rt, Mid, new Vector2(-330f, 0f), new Vector2(480f, 50f), name, 33, UiKit.Soft, TextAnchor.MiddleLeft, true); _lines.Add(l); return l;
+            float y = 160f - _lines.Count * 64f; var l = new Line { rt = UiKit.Box("Line", _body, Mid, new Vector2(0f, y), new Vector2(1160f, 63f)) }; l.label = UiKit.Label("Name", l.rt, Mid, new Vector2(-330f, 0f), new Vector2(480f, 50f), name, 33, UiKit.Soft, TextAnchor.MiddleLeft, true); _lines.Add(l); return l;
         }
 
         private void Option(string name, Func<string> show, Action<int> step)
@@ -134,7 +135,7 @@ namespace Arpeggio
             if (_drag >= 0)
             {
                 var l = _lines[_drag]; if (!GameInput.ClickHeld) { _drag = -1; l.heard?.Invoke(); GameSettings.Keep(); return true; }
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(l.track, at, null, out var p); l.set(Mathf.Round(Mathf.Clamp01(p.x / TrackW + 0.5f) * 100f) / 100f); return true;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(l.track, at, null, out var p); Slide(l, p.x); return true;
             }
             for (int i = 0; i < 2; i++) if (i != _tab && click && MenuUI.Hit(_tabNames[i].rectTransform, at)) { Tick(); Open(i); return true; }
             for (int i = _tab == 0 ? 1 : 0; i < 2; i++) if (MenuUI.Hit(_buttons[i].rectTransform, at)) { if (GameInput.PointerMoved || click) { _row = Rows; _col = i; } if (click) { Press(i); return true; } return false; }
@@ -144,7 +145,7 @@ namespace Arpeggio
                 {
                     var l = _lines[i]; if (!MenuUI.Hit(l.rt, at)) continue; if (GameInput.PointerMoved || click) _row = i; if (!click) return false;
                     if (l.set == null) { Tick(); l.step(MenuUI.Hit(l.prev, at) ? -1 : 1); return true; }
-                    RectTransformUtility.ScreenPointToLocalPointInRectangle(l.track, at, null, out var p); if (Mathf.Abs(p.x) < TrackW * 0.5f + 26f) _drag = i; return true;
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(l.track, at, null, out var p); if (Mathf.Abs(p.x) < TrackW * 0.5f + 26f) { _drag = i; Slide(l, p.x); } return true; // a quick tap on a touchpad is over before the next picture
                 }
                 return false;
             }
@@ -152,6 +153,7 @@ namespace Arpeggio
             return false;
         }
 
+        private static void Slide(Line l, float x) => l.set(Mathf.Round(Mathf.Clamp01(x / TrackW + 0.5f) * 100f) / 100f);
         private void Sample(Line l, float dt) { _sample -= dt; if (!_slid || _sample > 0f) return; _slid = false; _sample = 0.14f; l.heard?.Invoke(); }
         private static void Tick() => ArpeggioMusicManager.Instance?.PlayTick(3);
         private void Tell(string s, float seconds = 3.5f) { _message.text = s; _said = seconds; }

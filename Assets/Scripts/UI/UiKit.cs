@@ -91,7 +91,7 @@ namespace Arpeggio
 
         public void Set(string s, int size, Color color)
         {
-            _asked = s; _askedSize = size; _askedColor = color; string key = s + size + GameInput.PadActive + Lang.Turkish + KeyBinds.Revision; if (key == _shown) return; _shown = key;
+            _asked = s; _askedSize = size; _askedColor = color; string key = s + size + GameInput.PadActive + PadButtons.PlayStation + Lang.Turkish + KeyBinds.Revision; if (key == _shown) return; _shown = key;
             foreach (var p in _parts) Destroy(p); _parts.Clear(); Width = 0f;
             if (string.IsNullOrEmpty(s)) return;
             s = GameInput.Sticks(Lang.T(s)); var items = new List<(RectTransform rt, float w)>(); bool gold = false; int i = 0;
